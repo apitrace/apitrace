@@ -104,6 +104,18 @@ class D3D9Tracer(DllTracer):
                 print '        _MappedSize = 0;'
                 print '    }'
 
+    def invokeMethod(self, interface, base, method):
+
+        if method.name.startswith('Create') and method.getArgByName('MultiSample') is not None:
+            print r'    if (MultiSample != D3DMULTISAMPLE_NONE) {'
+            print r'        _result = D3DERR_INVALIDCALL;'
+            print r'    } else {'
+            DllTracer.invokeMethod(self, interface, base, method)
+            print r'    }'
+            return
+
+        DllTracer.invokeMethod(self, interface, base, method)
+
         # Clamp capabilities
         if method.name == 'GetDeviceCaps':
             print '    if (SUCCEEDED(_result)) {'
