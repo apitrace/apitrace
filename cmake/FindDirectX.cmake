@@ -7,7 +7,6 @@
 #
 # Where XYZ can be any of:
 #
-#  DDRAW
 #  D3D
 #  D3D8
 #  D3D9
@@ -59,7 +58,6 @@ if (WIN32)
     if (DirectX_ROOT_DIR)
         set (DirectX_INC_SEARCH_PATH "${DirectX_ROOT_DIR}/Include")
         set (DirectX_LIB_SEARCH_PATH "${DirectX_ROOT_DIR}/Lib/${DirectX_ARCHITECTURE}")
-        set (DirectX_BIN_SEARCH_PATH "${DirectX_ROOT_DIR}/Utilities/bin/x86")
     endif ()
 
     # With VS 2011 and Windows 8 SDK, the DirectX SDK is included as part of
@@ -108,7 +106,9 @@ if (WIN32)
         set (DirectX_D3D8_INCLUDE_FOUND TRUE)
         mark_as_advanced (DirectX_D3D8_INCLUDE_FOUND)
     else ()
-        find_dxsdk_header   (D3D8    d3d8.h)
+        set (DirectX_D3D8_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/thirdparty/mingw/d3d8)
+        set (DirectX_D3D8_INCLUDE_FOUND TRUE)
+        mark_as_advanced (DirectX_D3D8_INCLUDE_FOUND)
     endif ()
 
     find_winsdk_header  (D3D9    d3d9.h)
@@ -116,6 +116,20 @@ if (WIN32)
     find_winsdk_header  (D3D11_3 d3d11_3.h)
 
     find_winsdk_header  (D2D1_1  d2d1_1.h)
+
+    if (MINGW)
+        set (DirectX_D3D_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/thirdparty/mingw/d3d)
+        set (DirectX_D3D_INCLUDE_FOUND TRUE)
+        mark_as_advanced (DirectX_D3D_INCLUDE_FOUND)
+
+        set (DirectX_D3D8_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/thirdparty/mingw/d3d8)
+        set (DirectX_D3D8_INCLUDE_FOUND TRUE)
+        mark_as_advanced (DirectX_D3D8_INCLUDE_FOUND)
+
+        set (DirectX_D3D9_INCLUDE_DIR "")
+        set (DirectX_D3D9_INCLUDE_FOUND TRUE)
+        mark_as_advanced (DirectX_D3D9_INCLUDE_FOUND)
+    endif ()
 
     find_program (DirectX_FXC_EXECUTABLE fxc
         HINTS ${DirectX_BIN_SEARCH_PATH}
