@@ -40,7 +40,6 @@ extern const retrace::Entry d3d8_callbacks[];
 extern const retrace::Entry d3d9_callbacks[];
 extern const retrace::Entry dxgi_callbacks[];
 
-
 template< class Device >
 class D3DDumper : public retrace::Dumper {
 public:
@@ -99,6 +98,11 @@ resizeWindow(HWND hWnd, int width, int height);
 
 bool
 processEvents(void);
+
+void frame_complete(trace::Call &call);
+void beginProfile(trace::Call &call, bool isDraw);
+void endProfile(trace::Call &call, bool isDraw);
+void setProfileDevice(IDirect3DDevice9 *);
 
 
 } /* namespace d3dretrace */
