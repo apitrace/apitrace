@@ -58,6 +58,10 @@ createWindowForSwapChain(DXGI_SWAP_CHAIN_DESC *pSwapChainDesc) {
         pSwapChainDesc->Windowed = TRUE;
         pSwapChainDesc->Flags &= ~DXGI_SWAP_CHAIN_FLAG_NONPREROTATED;
     }
+    if (0) {
+        pSwapChainDesc->Windowed = FALSE;
+        pSwapChainDesc->Flags |= DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH;
+    }
     if (pSwapChainDesc->OutputWindow) {
         pSwapChainDesc->OutputWindow = d3dretrace::createWindow(Width, Height);
     }

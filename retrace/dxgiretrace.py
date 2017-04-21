@@ -92,6 +92,7 @@ class D3DRetracer(Retracer):
                 print r'    if (retrace::debug) {'
                 print r'        HRESULT hr = D3D11CreateDevice(NULL, D3D_DRIVER_TYPE_NULL, 0, D3D11_CREATE_DEVICE_DEBUG, NULL, 0, D3D11_SDK_VERSION, NULL, NULL, NULL);'
                 print r'        if (SUCCEEDED(hr)) {'
+                print r'            retrace::warning(call) << "Direct3D 11.x SDK Debug Layer available!\n";'
                 print r'            Flags |= D3D11_CREATE_DEVICE_DEBUG;'
                 print r'        } else {'
                 print r'            retrace::warning(call) << "Direct3D 11.x SDK Debug Layer (d3d11*sdklayers.dll) not available, continuing without debug output\n";'
@@ -137,6 +138,12 @@ class D3DRetracer(Retracer):
                     print r'        return;'
                     print r'    }'
                     return
+
+        if interface is None and methodOrFunction.name in self.createDeviceFunctionNames:
+            print r'    if (FAILED(_result)) {'
+            print r'        retrace::failed(call, _result);'
+            print r'        exit(1);'
+            print r'    }'
 
         Retracer.checkResult(self, interface, methodOrFunction)
 
