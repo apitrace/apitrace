@@ -80,6 +80,7 @@ protected:
 
     struct FunctionSigFlags : public FunctionSig {
         CallFlags flags;
+        bool disassemble = false;
     };
 
     // Helper template that extends a base signature structure, with additional

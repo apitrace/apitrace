@@ -30,10 +30,13 @@
 #include <string.h>
 
 #include <memory>
+#include <regex>
 
 #include "trace_file.hpp"
 #include "trace_dump.hpp"
 #include "trace_parser.hpp"
+
+#include "../../helpers/d3dshader.hpp"
 
 
 #define TRACE_VERBOSE 0
@@ -300,6 +303,12 @@ Parser::parse_function_sig(void) {
             glGetErrorSig = sig;
         }
 
+        static const std::regex reCreateShader(R"(\w+::Create\w+Shader\w*)");
+        if (std::regex_match(sig->name, reCreateShader) &&
+            strcmp(sig->arg_names[1], "pShaderBytecode") == 0) {
+            sig->disassemble = true;
+        }
+
     } else if (file->currentOffset() < sig->fileOffset) {
         /* skip over the signature */
         skip_string(); /* name */
@@ -446,6 +455,39 @@ BitmaskSig *Parser::parse_bitmask_sig() {
 }
 
 
+class Disassembler : public Visitor
+{
+public:
+    Value *result = nullptr;
+
+    void visit(Null *n) override { result = n; }
+    void visit(Bool *n) override  { result = n; }
+    void visit(SInt *n) override  { result = n; }
+    void visit(UInt *n) override  { result = n; }
+    void visit(Float *n) override  { result = n; }
+    void visit(Double *n) override  { result = n; }
+    void visit(String *n) override  { result = n; }
+    void visit(WString *n) override  { result = n; }
+    void visit(Enum *n) override  { result = n; }
+    void visit(Bitmask *n) override  { result = n; }
+    void visit(Struct *n) override  { result = n; }
+    void visit(Array *n) override  { result = n; }
+    void visit(Blob *b) override  {
+        IDisassemblyBuffer *pDisassembly = nullptr;
+        HRESULT hr = DisassembleShader(b->buf, b->size, &pDisassembly);
+        assert(SUCCEEDED(hr));
+        
+        size_t l = pDisassembly->GetBufferSize();
+        char * s = new char[l];
+        memcpy(s, pDisassembly->GetBufferPointer(), l);
+
+        result = new Repr(new String(s), b);
+    }
+    void visit(Pointer *n) override  { result = n; }
+    void visit(Repr *n) override  { result = n; }
+};
+
+
 void Parser::parse_enter(Mode mode) {
     unsigned thread_id;
 
@@ -462,6 +504,14 @@ void Parser::parse_enter(Mode mode) {
     call->no = next_call_no++;
 
     if (parse_call_details(call, mode)) {
+
+        if (sig->disassemble &&
+            call->args[1].value) {
+            Disassembler d;
+            call->args[1].value->visit(d);
+            call->args[1].value = d.result;
+        }
+
         calls.push_back(call);
     } else {
         delete call;

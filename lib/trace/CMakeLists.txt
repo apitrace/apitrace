@@ -28,6 +28,7 @@ add_convenience_library (common
 )
 
 target_link_libraries (common
+    d3dhelpers
     guids
     highlight
     os
