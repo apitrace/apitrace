@@ -197,16 +197,6 @@ class D3DCommonTracer(DllTracer):
             print('    }')
 
     def invokeMethod(self, interface, base, method):
-        if method.name == 'CreateBuffer':
-            if interface.name.startswith('ID3D11'):
-                print(r'    D3D11_SUBRESOURCE_DATA initialData;')
-            else:
-                print(r'    D3D10_SUBRESOURCE_DATA initialData;')
-            print(r'    if (!pInitialData) {')
-            print(r'        pInitialData = &initialData;')
-            print(r'        _initialBufferAlloc(pDesc, &initialData);')
-            print(r'    }')
-
         DllTracer.invokeMethod(self, interface, base, method)
 
         # When D2D is used on top of WARP software rasterizer it seems to do
