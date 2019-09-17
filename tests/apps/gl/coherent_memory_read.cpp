@@ -110,7 +110,7 @@ void check_error(void)
 
 static void require_extension(const char* extension, int gl_version = GLAD_GL_VERSION_4_4)
 {
-    if (!gl_version && !glfwExtensionSupported("extension"))
+    if (!gl_version && !glfwExtensionSupported(extension))
     {
         fprintf(stderr, "error: %s not supported\n", extension);
         glfwTerminate();
@@ -406,7 +406,7 @@ int main(int argc, char** argv)
     glfwInit();
     glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 4);
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
