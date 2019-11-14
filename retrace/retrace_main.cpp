@@ -302,6 +302,9 @@ takeSnapshot(unsigned call_no)
 }
 
 
+extern "C" int vmw_host_log(const char *log);
+
+
 /**
  * Retrace one call.
  *
@@ -314,6 +317,23 @@ retraceCall(trace::Call *call) {
 
     if (ignoreCalls && callsToIgnore.contains(callNo)) {
         return;
+    }
+
+    if (retrace::markers) {
+        std::ostringstream ss;
+#if 0
+        trace::dump(*call, ss,
+                    trace::DUMP_FLAG_NO_COLOR |
+                    trace::DUMP_FLAG_NO_ARG_NAMES |
+                    trace::DUMP_FLAG_NO_MULTILINE);
+#else
+        ss << "d3dretrace call " << call->no << "\n";
+#endif
+        ss << "\n";
+
+        std::string s = ss.str();
+
+        vmw_host_log(s.c_str());
     }
 
     retracer.retrace(*call);

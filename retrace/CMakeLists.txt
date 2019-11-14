@@ -55,6 +55,7 @@ add_library (retrace_common STATIC
     ${ws_os}
 )
 target_link_libraries (retrace_common
+    vmwlog
     image
     common
     ${ZLIB_LIBRARIES}
