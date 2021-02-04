@@ -105,4 +105,3 @@ random(void) {
 }
 
 } /* namespace os */
-
