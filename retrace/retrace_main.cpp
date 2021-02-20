@@ -30,6 +30,7 @@
 #include <limits.h> // for CHAR_MAX
 #include <memory> // for unique_ptr
 #include <iostream>
+#include <sstream>
 #include <regex>
 #include <getopt.h>
 #ifndef _WIN32
@@ -55,6 +56,7 @@
 #include "state_writer.hpp"
 #include "ws.hpp"
 #include "process_name.hpp"
+#include "vmwlog.h"
 
 
 static bool waitOnFinish = false;
@@ -302,9 +304,6 @@ takeSnapshot(unsigned call_no)
 }
 
 
-extern "C" int vmw_host_log(const char *log);
-
-
 /**
  * Retrace one call.
  *
@@ -329,7 +328,6 @@ retraceCall(trace::Call *call) {
 #else
         ss << "d3dretrace call " << call->no << "\n";
 #endif
-        ss << "\n";
 
         std::string s = ss.str();
 

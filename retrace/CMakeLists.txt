@@ -9,6 +9,7 @@ include_directories (
     ${CMAKE_SOURCE_DIR}/dispatch
     ${CMAKE_SOURCE_DIR}/lib/image
     ${CMAKE_SOURCE_DIR}/lib/ubjson
+    ${CMAKE_SOURCE_DIR}/lib/vmwlog
     ${CMAKE_SOURCE_DIR}/thirdparty/dxerr
     ${CMAKE_SOURCE_DIR}/thirdparty/mhook/mhook-lib
 )

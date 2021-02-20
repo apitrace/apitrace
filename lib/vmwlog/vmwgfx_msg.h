@@ -12,7 +12,7 @@
  * NON INFRINGEMENT.  See the GNU General Public License for more
  * details.
  *
- * Based on code from vmware.c and vmmouse.c.
+ * Based on code from vmware.c, vmmouse.c, and vmwgfx_msg.c
  * Author:
  *   Sinclair Yeh <syeh@vmware.com>
  */
@@ -196,7 +196,5 @@
 		"memory", "cc");			\
 })
 #endif /* #if __x86_64__ */
-
-int vmw_host_log(const char *log);
 
 #endif

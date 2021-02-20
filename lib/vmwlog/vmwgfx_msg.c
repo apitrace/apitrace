@@ -25,9 +25,14 @@
  */
 
 
-#include "vmwgfx_msg.h"
+#include "vmwlog.h"
 
 #include <errno.h>
+
+#if defined(__GNUC__) && (defined(__i386__) || defined(__x86_64__))
+
+#include "vmwgfx_msg.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -198,118 +203,6 @@ static int vmw_send_msg(struct rpc_channel *channel, const char *msg)
 
 
 /**
- * vmw_recv_msg: Receives a message from the host
- *
- * Note:  It is the caller's responsibility to call free() on msg.
- *
- * @channel:  channel opened by vmw_open_channel
- * @msg:  [OUT] message received from the host
- * @msg_len: message length
- */
-static int vmw_recv_msg(struct rpc_channel *channel, void **msg,
-			size_t *msg_len)
-{
-	uintptr_t eax, ebx, ecx, edx, si, di, bp;
-	char *reply;
-	size_t reply_len;
-	int retries = 0;
-
-
-	*msg_len = 0;
-	*msg = NULL;
-
-	while (retries < RETRIES) {
-		retries++;
-
-		/* Set up additional parameters */
-		si  = channel->cookie_high;
-		di  = channel->cookie_low;
-
-		VMW_PORT(VMW_PORT_CMD_RECVSIZE,
-			0, si, di,
-			(VMW_HYPERVISOR_PORT | (channel->channel_id << 16)),
-			VMW_HYPERVISOR_MAGIC,
-			eax, ebx, ecx, edx, si, di);
-
-		if ((HIGH_WORD(ecx) & MESSAGE_STATUS_SUCCESS) == 0 ||
-		    (HIGH_WORD(ecx) & MESSAGE_STATUS_HB) == 0) {
-			fprintf(stderr, "Failed to get reply size for host message.\n");
-			return -EINVAL;
-		}
-
-		/* No reply available.  This is okay. */
-		if ((HIGH_WORD(ecx) & MESSAGE_STATUS_DORECV) == 0)
-			return 0;
-
-		reply_len = ebx;
-		reply     = calloc(reply_len + 1, 1);
-		if (!reply) {
-			fprintf(stderr, "Cannot allocate memory for host message reply.\n");
-			return -ENOMEM;
-		}
-
-
-		/* Receive buffer */
-		si  = channel->cookie_high;
-		di  = (uintptr_t) reply;
-		bp  = channel->cookie_low;
-
-		VMW_PORT_HB_IN(
-			(MESSAGE_STATUS_SUCCESS << 16) | VMW_PORT_CMD_HB_MSG,
-			reply_len, si, di,
-			VMW_HYPERVISOR_HB_PORT | (channel->channel_id << 16),
-			VMW_HYPERVISOR_MAGIC, bp,
-			eax, ebx, ecx, edx, si, di);
-
-		if ((HIGH_WORD(ebx) & MESSAGE_STATUS_SUCCESS) == 0) {
-			free(reply);
-
-			if ((HIGH_WORD(ebx) & MESSAGE_STATUS_CPT) != 0) {
-				/* A checkpoint occurred. Retry. */
-				continue;
-			}
-
-			return -EINVAL;
-		}
-
-		reply[reply_len] = '\0';
-
-
-		/* Ack buffer */
-		si  = channel->cookie_high;
-		di  = channel->cookie_low;
-
-		VMW_PORT(VMW_PORT_CMD_RECVSTATUS,
-			MESSAGE_STATUS_SUCCESS, si, di,
-			(VMW_HYPERVISOR_PORT | (channel->channel_id << 16)),
-			VMW_HYPERVISOR_MAGIC,
-			eax, ebx, ecx, edx, si, di);
-
-		if ((HIGH_WORD(ecx) & MESSAGE_STATUS_SUCCESS) == 0) {
-			free(reply);
-
-			if ((HIGH_WORD(ecx) & MESSAGE_STATUS_CPT) != 0) {
-				/* A checkpoint occurred. Retry. */
-				continue;
-			}
-
-			return -EINVAL;
-		}
-
-		break;
-	}
-
-	if (retries == RETRIES)
-		return -EINVAL;
-
-	*msg_len = reply_len;
-	*msg     = reply;
-
-	return 0;
-}
-
-
-/**
  * vmw_host_log: Sends a log message to the host
  *
  * @log: NULL terminated string
@@ -353,3 +246,12 @@ out_open:
 
 	return -EINVAL;
 }
+
+#else
+
+int vmw_host_log(const char *log)
+{
+	return -ENODEV;
+}
+
+#endif
