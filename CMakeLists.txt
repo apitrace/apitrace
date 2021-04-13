@@ -650,11 +650,7 @@ endif ()
 
 # See http://www.vtk.org/Wiki/CMake:CPackPackageGenerators
 if (WIN32)
-    if (CMAKE_VERSION VERSION_LESS 3.1)
-        set (CPACK_GENERATOR "ZIP")
-    else ()
-        set (CPACK_GENERATOR "7Z")
-    endif ()
+    set (CPACK_GENERATOR "7Z")
 elseif (APPLE)
     set (CPACK_GENERATOR "DragNDrop")
 else ()

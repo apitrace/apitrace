@@ -146,7 +146,7 @@ install_pdb (qapitrace RUNTIME DESTINATION bin)
 # XXX: windeployqt can fail if there's weird stuff in the Path env var, so we
 # invoke it with a sanitized Path, via `cmake -E env` that was introduced in
 # CMake 3.1.
-if (WIN32 AND NOT CMAKE_CROSSCOMPILING AND NOT CMAKE_VERSION VERSION_LESS 3.1)
+if (WIN32 AND NOT CMAKE_CROSSCOMPILING)
     # http://stackoverflow.com/a/24676432
     get_target_property (QT_QMAKE_EXECUTABLE Qt5::qmake IMPORTED_LOCATION)
     get_filename_component (QT_BIN_DIR "${QT_QMAKE_EXECUTABLE}" DIRECTORY)
