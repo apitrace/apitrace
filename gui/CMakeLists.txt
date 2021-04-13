@@ -77,16 +77,6 @@ if (POLICY CMP0071)
     cmake_policy (SET CMP0071 NEW)
 endif()
 
-set (CMAKE_AUTOMOC ON)
-
-# Workaround https://github.com/apitrace/apitrace/issues/528
-if (${CMAKE_VERSION} VERSION_LESS 3.9.0 OR
-    ${CMAKE_VERSION} VERSION_EQUAL 3.9.5 OR
-    ${CMAKE_VERSION} VERSION_GREATER 3.9.5)
-    # Silence `Note: No relevant classes found. No output generated.`
-    set (CMAKE_AUTOMOC_MOC_OPTIONS "-nn")
-endif ()
-
 QT5_WRAP_UI(qapitrace_UIS_H ${qapitrace_UIS})
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
@@ -97,6 +87,12 @@ include_directories (
 )
 
 add_executable (qapitrace ${qapitrace_SRCS} ${qapitrace_UIS_H})
+
+set_target_properties (qapitrace PROPERTIES
+    AUTOMOC ON
+    # Silence `Note: No relevant classes found. No output generated.`
+    AUTOMOC_MOC_OPTIONS "-nn"
+)
 
 # Avoid qt5_use_modules. See also:
 # - https://bugreports.qt.io/browse/QTBUG-39457
