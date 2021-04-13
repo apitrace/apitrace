@@ -1,6 +1,6 @@
 /**************************************************************************
  *
- * Copyright 2014 VMware, Inc.
+ * Copyright 2014-2021 VMware, Inc.
  * All Rights Reserved.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -28,85 +28,60 @@
 
 #include <assert.h>
 
-#include <windows.h>
+#include <wrl/client.h>
 
 
-/**
+using Microsoft::WRL::ComPtr;
+
+
+/*
  * Simple smart pointer template for COM interfaces.
  *
- * - https://msdn.microsoft.com/en-us/magazine/dn904668.aspx
- * - https://msdn.microsoft.com/en-us/library/417w8b3b.aspx
- * - https://msdn.microsoft.com/en-us/library/ezzw7k98.aspx
+ * DEPRECATED: Use Microsoft::WRL::ComPtr instead.
+ *
+ * See https://github.com/Microsoft/DirectXTK/wiki/ComPtr
  */
 template< typename T >
-class com_ptr
+class com_ptr : public Microsoft::WRL::ComPtr< T >
 {
-private:
-    T *p;
-
 public:
-    com_ptr(void) :
-        p(nullptr)
+    com_ptr(void)
     {
     }
 
-    com_ptr(T *_p) :
-        p(_p)
+    [[deprecated]]
+    com_ptr(T *_p)
     {
-    }
-
-    ~com_ptr() {
-        T *temp = p;
-        p = nullptr;
-        if (temp) {
-            temp->Release();
-        }
+#ifdef __MINGW32__
+        // Avoid https://sourceforge.net/p/mingw-w64/bugs/892/
+        *this->GetAddressOf() = _p;
+#else
+        Attach(_p);
+#endif
     }
 
     // Used when initializing
     T **
     operator & () {
-        assert(p == nullptr);
-        return &p;
+        assert(this->Get() == nullptr);
+        return this->ReleaseAndGetAddressOf();
+    }
+
+    operator bool() const {
+        return this->Get() != nullptr;
     }
 
     // Implict cast to T*
     operator T * () const {
-        return p;
-    }
-
-    struct no_ref_count : public T
-    {
-    private:
-        ULONG STDMETHODCALLTYPE AddRef(void);
-        ULONG STDMETHODCALLTYPE Release(void);
-    };
-
-    // Methods
-    no_ref_count *
-    operator -> () const {
-        assert(p != nullptr);
-        return static_cast< no_ref_count *>(p);
+        return this->Get();
     }
 
     com_ptr &
     operator = (T *q) {
-        if (p != q) {
-            T *temp = p;
-            p = q;
-            if (temp) {
-                temp->Release();
-            }
-            if (q) {
-                q->AddRef();
-            }
-        }
+        *static_cast<Microsoft::WRL::ComPtr<T> *>(this) = q;
         return *this;
     }
 
     com_ptr(const com_ptr &) = delete;
     com_ptr & operator= (const com_ptr &) = delete;
 };
-
-
-
