@@ -23,6 +23,12 @@ line):
                 with the given (json-quoted) string. If the strings
                 are not identical, the test will fail.
 
+  expect_json:  Parse the output of the previously-executed command as
+                JSON, and compare it with the given JSON object. Only
+                the members of the given object are compared. If the
+                output is not valid JSON, or any of those members is
+                missing or different, the test will fail.
+
   rm_and_mkdir: Remove any existing directory of the given name and
                 then create it. The directory name is always
                 interpreted locally. If this fails for any reason

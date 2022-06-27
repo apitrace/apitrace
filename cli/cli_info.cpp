@@ -161,6 +161,17 @@ command(int argc, char *argv[])
         json.writeString(argv[i]);
         json.endMember();
 
+        json.beginMember("ProcessName");
+        auto &properties = p.getProperties();
+        auto processNameIt = properties.find("process.name");
+        if (processNameIt != properties.end()) {
+            json.writeString(processNameIt->second);
+        } else {
+            // Old traces have no properties
+            json.writeNull();
+        }
+        json.endMember();
+
         json.beginMember("ContainerVersion");
         json.writeInt(p.getVersion());
         json.endMember();

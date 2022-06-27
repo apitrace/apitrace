@@ -1,0 +1,8 @@
+# Old traces don't have the process name.
+apitrace info ../traces/tri.trace
+expect_json {"FileName": "../traces/tri.trace", "ProcessName": null, "FramesCount": 1}
+
+# Windows paths have backslashes, which must be escaped.
+apitrace sed --property=process.name=C:\Games\app.exe -o info.src.trace ../traces/tri.trace
+apitrace info info.src.trace
+expect_json {"FileName": "info.src.trace", "ProcessName": "C:\\Games\\app.exe", "FramesCount": 1}

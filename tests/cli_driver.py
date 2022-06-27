@@ -57,6 +57,18 @@ class CliDriver(Driver):
             diff = ''.join(diff)
             fail("Unexpected output:\n%s\n" % diff)
 
+    def do_expect_json(self, args):
+        expected = json.loads(args)
+        try:
+            actual = json.loads(self.output)
+        except ValueError as ex:
+            fail("Invalid JSON: %s\n%s\n" % (ex, self.output))
+        for name, value in expected.items():
+            if name not in actual:
+                fail("Missing JSON member: %s\n" % name)
+            if actual[name] != value:
+                fail("Unexpected %s: expected %r, got %r\n" % (name, value, actual[name]))
+
     def do_rm_and_mkdir(self, args):
 
         args = args.split()
@@ -84,6 +96,7 @@ class CliDriver(Driver):
         commands = {
             'apitrace': self.do_apitrace,
             'expect': self.do_expect,
+            'expect_json': self.do_expect_json,
             'rm_and_mkdir': self.do_rm_and_mkdir
         }
 
