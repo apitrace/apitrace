@@ -53,6 +53,7 @@
  */
 
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 #include <getopt.h>
 
@@ -65,8 +66,10 @@
 #include <vector>
 
 #include "cli.hpp"
+#include "cli_repack.hpp"
 
 #include "trace_dump.hpp"
+#include "trace_ostream.hpp"
 #include "trace_parser.hpp"
 #include "trace_writer.hpp"
 
@@ -82,17 +85,22 @@ usage(void)
         "    -h, --help               Show detailed help for fixup options and exit\n"
         "    -o, --output=TRACE_FILE  Output trace file (omit to only audit)\n"
         "    -q, --quiet              Don't log every change, only the summary\n"
+        "\n"
+        "Compression of the output trace (Snappy by default):\n"
+        "\n"
     ;
+    usageFormatOptions(std::cout);
 }
 
 const static char *
-shortOptions = "ho:q";
+shortOptions = "ho:qbsz";
 
 const static struct option
 longOptions[] = {
     {"help", no_argument, 0, 'h'},
     {"output", required_argument, 0, 'o'},
     {"quiet", no_argument, 0, 'q'},
+    FORMAT_LONG_OPTIONS,
     {0, 0, 0, 0}
 };
 
@@ -925,7 +933,8 @@ Fixer::summary(std::ostream &os) const
 
 
 static int
-fixup_trace(const char *filename, const std::string &output, bool quiet)
+fixup_trace(const char *filename, const std::string &output, bool quiet,
+            Format format, int quality)
 {
     trace::Writer writer;
     bool writing = !output.empty();
@@ -937,9 +946,26 @@ fixup_trace(const char *filename, const std::string &output, bool quiet)
         return 1;
     }
 
+    // There's no Brotli stream: write Snappy, then repack it.
+    std::string tmpOutput = output + ".tmp";
+    bool repack = writing && format == FORMAT_BROTLI;
+
     if (writing) {
-        if (!writer.open(output.c_str(), fixer.getVersion(), fixer.getProperties())) {
-            std::cerr << "error: failed to create " << output << "\n";
+        const char *writeName = repack ? tmpOutput.c_str() : output.c_str();
+        trace::OutStream *stream = nullptr;
+        switch (format) {
+        case FORMAT_ZLIB:
+            stream = trace::createZLibStream(writeName);
+            break;
+        case FORMAT_ZSTD:
+            stream = trace::createZstdStream(writeName, quality);
+            break;
+        default:
+            stream = trace::createSnappyStream(writeName);
+            break;
+        }
+        if (!writer.open(stream, fixer.getVersion(), fixer.getProperties())) {
+            std::cerr << "error: failed to create " << writeName << "\n";
             return 1;
         }
     }
@@ -949,6 +975,16 @@ fixup_trace(const char *filename, const std::string &output, bool quiet)
     fixer.finish();
 
     fixer.summary(std::cout);
+
+    if (repack) {
+        writer.close();
+        int ret = repackTrace(tmpOutput.c_str(), output.c_str(), format, quality);
+        remove(tmpOutput.c_str());
+        if (ret != EXIT_SUCCESS) {
+            std::cerr << "error: failed to compress " << output << "\n";
+            return 1;
+        }
+    }
 
     if (writing) {
         std::cerr << "Output trace is available as " << output << "\n";
@@ -963,6 +999,9 @@ command(int argc, char *argv[])
 {
     std::string output;
     bool quiet = false;
+    Format format = FORMAT_SNAPPY;
+    int quality = 0;
+    bool formatGiven = false;
 
     int opt;
     while ((opt = getopt_long(argc, argv, shortOptions, longOptions, NULL)) != -1) {
@@ -977,9 +1016,17 @@ command(int argc, char *argv[])
             quiet = true;
             break;
         default:
-            std::cerr << "error: unexpected option `" << (char)opt << "`\n";
-            usage();
-            return 1;
+            switch (parseFormatOption(opt, optarg, format, quality)) {
+            case 1:
+                formatGiven = true;
+                break;
+            case -1:
+                return 1;
+            default:
+                std::cerr << "error: unexpected option `" << (char)opt << "`\n";
+                usage();
+                return 1;
+            }
         }
     }
 
@@ -999,7 +1046,13 @@ command(int argc, char *argv[])
         return 1;
     }
 
-    return fixup_trace(argv[optind], output, quiet);
+    if (formatGiven && output.empty()) {
+        std::cerr << "error: compression options require an output trace file (--output).\n";
+        usage();
+        return 1;
+    }
+
+    return fixup_trace(argv[optind], output, quiet, format, quality);
 }
 
 const Command fixup_command = {
