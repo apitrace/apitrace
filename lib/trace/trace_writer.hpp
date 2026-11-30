@@ -57,6 +57,13 @@ namespace trace {
         bool open(const char *filename,
                   unsigned semanticVersion,
                   const Properties &properties);
+
+        // Writes to the given stream (which determines the compression format),
+        // taking ownership of it, even on failure.
+        bool open(OutStream *file,
+                  unsigned semanticVersion,
+                  const Properties &properties);
+
         void close(void);
 
         unsigned beginEnter(const FunctionSig *sig, unsigned thread_id);

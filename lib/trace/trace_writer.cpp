@@ -62,9 +62,23 @@ Writer::open(const char *filename,
              unsigned semanticVersion,
              const Properties &properties)
 {
+    OutStream *file = createSnappyStream(filename);
+    if (!file) {
+        close();
+        return false;
+    }
+
+    return open(file, semanticVersion, properties);
+}
+
+bool
+Writer::open(OutStream *file,
+             unsigned semanticVersion,
+             const Properties &properties)
+{
     close();
 
-    m_file = createSnappyStream(filename);
+    m_file = file;
     if (!m_file) {
         return false;
     }

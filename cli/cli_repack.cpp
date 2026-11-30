@@ -32,6 +32,7 @@
 #include <memory>
 
 #include "cli.hpp"
+#include "cli_repack.hpp"
 
 #include <brotli/encode.h>
 #include <zlib.h>  // for crc32
@@ -42,6 +43,17 @@
 
 static const char *synopsis = "Repack a trace file with different compression.";
 
+void
+usageFormatOptions(std::ostream &os)
+{
+    os
+        << "    -b,--brotli[=QUALITY]  Use Brotli compression (quality " << BROTLI_MIN_QUALITY << "-" << BROTLI_MAX_QUALITY << ", default " << BROTLI_DEFAULT_QUALITY << ")\n"
+        << "    -s,--snappy            Use Snappy compression (default format; recommended for qapitrace)\n"
+        << "    -z,--zstd[=QUALITY]    Use Zstandard (seekable) compression (quality 1-22)\n"
+        << "    -g,--zlib              Use ZLib (Gzip) compression\n"
+    ;
+}
+
 static void
 usage(void)
 {
@@ -51,12 +63,9 @@ usage(void)
         << "\n"
         << "Snappy compression allows for faster replay and smaller memory footprint,\n"
         << "at the expense of a slightly smaller compression ratio than zlib\n"
-        << "\n"
-        << "    -b,--brotli[=QUALITY]  Use Brotli compression (quality " << BROTLI_MIN_QUALITY << "-" << BROTLI_MAX_QUALITY << ", default " << BROTLI_DEFAULT_QUALITY << ")\n"
-        << "    -s,--snappy            Use Snappy compression (default format; recommended for qapitrace)\n"
-        << "    -z,--zstd[=QUALITY]    Use Zstandard (seekable) compression (quality 1-22)\n"
-        << "    -g,--zlib              Use ZLib (Gzip) compression\n"
         << "\n";
+    usageFormatOptions(std::cout);
+    std::cout << "\n";
 }
 
 const static char *
@@ -65,19 +74,47 @@ shortOptions = "hbstz";
 const static struct option
 longOptions[] = {
     {"help", no_argument, 0, 'h'},
-    {"brotli", optional_argument, 0, 'b'},
-    {"snappy", no_argument, 0, 's'},
-    {"zstd", optional_argument, 0, 'z'},
-    {"zlib", no_argument, 0, 'g'},
+    FORMAT_LONG_OPTIONS,
     {0, 0, 0, 0}
 };
 
-enum Format {
-    FORMAT_SNAPPY = 0,
-    FORMAT_ZLIB,
-    FORMAT_BROTLI,
-    FORMAT_ZSTD,
-};
+
+int
+parseFormatOption(int opt, const char *arg, Format &format, int &quality)
+{
+    switch (opt) {
+    case 'b':
+        format = FORMAT_BROTLI;
+        quality = BROTLI_DEFAULT_QUALITY;
+        if (arg) {
+            quality = atoi(arg);
+            if (quality < BROTLI_MIN_QUALITY || quality > BROTLI_MAX_QUALITY) {
+                std::cerr << "error: brotli quality must be between " << BROTLI_MIN_QUALITY << " and " << BROTLI_MAX_QUALITY << std::endl;
+                return -1;
+            }
+        }
+        return 1;
+    case 's':
+        format = FORMAT_SNAPPY;
+        return 1;
+    case 'z':
+        format = FORMAT_ZSTD;
+        quality = 3;
+        if (arg) {
+            quality = atoi(arg);
+            if (quality < 1 || quality > 22) {
+                std::cerr << "error: zstd quality must be between 1 and 22" << std::endl;
+                return -1;
+            }
+        }
+        return 1;
+    case 'g':
+        format = FORMAT_ZLIB;
+        return 1;
+    default:
+        return 0;
+    }
+}
 
 
 static int
@@ -190,8 +227,8 @@ repack_brotli(trace::File *inFile, const char *outFileName, int quality)
     return EXIT_SUCCESS;
 }
 
-static int
-repack(const char *inFileName, const char *outFileName, Format format, int quality)
+int
+repackTrace(const char *inFileName, const char *outFileName, Format format, int quality)
 {
     int ret = EXIT_FAILURE;
 
@@ -233,38 +270,17 @@ command(int argc, char *argv[])
         case 'h':
             usage();
             return 0;
-        case 'b':
-            format = FORMAT_BROTLI;
-            quality = BROTLI_DEFAULT_QUALITY;
-            if (optarg) {
-                quality = atoi(optarg);
-                if (quality < BROTLI_MIN_QUALITY || quality > BROTLI_MAX_QUALITY) {
-                    std::cerr << "error: brotli quality must be between " << BROTLI_MIN_QUALITY << " and " << BROTLI_MAX_QUALITY << std::endl;
-                    return 1;
-                }
-            }
-            break;
-        case 's':
-            format = FORMAT_SNAPPY;
-            break;
-        case 'z':
-            format = FORMAT_ZSTD;
-            quality = 3;
-            if (optarg) {
-                quality = atoi(optarg);
-                if (quality < 1 || quality > 22) {
-                    std::cerr << "error: zstd quality must be between 1 and 22" << std::endl;
-                    return 1;
-                }
-            }
-            break;
-        case 'g':
-            format = FORMAT_ZLIB;
-            break;
         default:
-            std::cerr << "error: unexpected option `" << (char)opt << "`\n";
-            usage();
-            return 1;
+            switch (parseFormatOption(opt, optarg, format, quality)) {
+            case 1:
+                break;
+            case -1:
+                return 1;
+            default:
+                std::cerr << "error: unexpected option `" << (char)opt << "`\n";
+                usage();
+                return 1;
+            }
         }
     }
 
@@ -274,7 +290,7 @@ command(int argc, char *argv[])
         return 1;
     }
 
-    return repack(argv[optind], argv[optind + 1], format, quality);
+    return repackTrace(argv[optind], argv[optind + 1], format, quality);
 }
 
 const Command repack_command = {
