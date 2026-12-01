@@ -35,6 +35,7 @@
 #include <string>
 
 #include "os.hpp"
+#include "os_crtdbg.hpp"
 #include "os_string.hpp"
 
 
@@ -230,6 +231,9 @@ int execute(char * const * args)
     return (int)exitCode;
 }
 
+bool logToStderrOnly = false;
+
+
 #ifndef HAVE_EXTERNAL_OS_LOG
 void
 log(const char *format, ...)
@@ -242,14 +246,20 @@ log(const char *format, ...)
     vsnprintf(buf, sizeof buf, format, ap);
     va_end(ap);
 
-    OutputDebugStringA(buf);
+    /*
+     * Unless asked to write to stderr only (e.g., by the retracers, which
+     * intercept OutputDebugString and echo it to stderr themselves).
+     */
+    if (!logToStderrOnly) {
+        OutputDebugStringA(buf);
+    }
 
     /*
      * Also write the message to stderr, when a debugger is not present (to
      * avoid duplicate messages in command line debuggers).
      */
 #if _WIN32_WINNT > 0x0400
-    if (!IsDebuggerPresent()) {
+    if (logToStderrOnly || !IsDebuggerPresent()) {
         fflush(stdout);
         fputs(buf, stderr);
         fflush(stderr);

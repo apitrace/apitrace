@@ -53,5 +53,14 @@ void
 setDebugOutput(Output output);
 
 
+#ifdef _WIN32
+/*
+ * Whether os::log should write to stderr only, and not to OutputDebugString,
+ * as requested with setDebugOutput(OUTPUT_STDERR).
+ */
+extern bool logToStderrOnly;
+#endif
+
+
 } /* namespace os */
 

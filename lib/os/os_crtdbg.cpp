@@ -82,6 +82,8 @@ setDebugOutput(Output output)
     // Set our own invalid_parameter handler
     // https://msdn.microsoft.com/en-us/library/a9yf33zb.aspx
     _set_invalid_parameter_handler(invalidParameterHandler);
+
+    logToStderrOnly = output == OUTPUT_STDERR;
 #endif /* _WIN32 */
 
 
