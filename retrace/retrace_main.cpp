@@ -133,6 +133,10 @@ retrace::EQueryHandling queryResultHandling = retrace::QUERY_SKIP;
 unsigned frameNo = 0;
 unsigned callNo = 0;
 
+// Call being retraced, if any, for crash reports.  Unlike callNo, it is
+// cleared afterwards, as the call is deleted once retraced.
+static trace::Call *currentCall = nullptr;
+
 long long lastFrameTime = 0;
 long long perFrameDelayUsec = 0;
 long long minFrameDurationUsec = 0;
@@ -408,7 +412,9 @@ retraceCall(trace::Call *call) {
 
     snapshot_done = false;
 
+    currentCall = call;
     retracer.retrace(*call);
+    currentCall = nullptr;
 
     if (snapshotFrequency.contains(*call) && !snapshot_done) {
         takeSnapshot(call->no, snapshotForceBackbuffer);
@@ -932,6 +938,13 @@ longOptions[] = {
 static void exceptionCallback(void)
 {
     std::cerr << retrace::callNo << ": error: caught an unhandled exception" << std::endl;
+
+    trace::Call *call = retrace::currentCall;
+    if (call) {
+        trace::dump(*call, std::cerr,
+                    trace::DUMP_FLAG_NO_COLOR | trace::DUMP_FLAG_NO_MULTILINE);
+        std::cerr << std::endl;
+    }
 }
 
 
