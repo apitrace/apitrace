@@ -81,6 +81,17 @@ void setExceptionCallback(void (*callback)(void));
 void resetExceptionCallback(void);
 
 /**
+ * Enable richer crash reports, for the retracers (but not the tracers).
+ *
+ * On Windows, fatal exceptions caught by the exception callback machinery
+ * also log the registers and a symbolized backtrace, and, if minidumpDir is
+ * not NULL, unhandled exceptions write a minidump named <pid>.dmp into it.
+ *
+ * Elsewhere this does nothing, as the signal handler already logs a backtrace.
+ */
+void enableCrashReporting(const char *minidumpDir);
+
+/**
  * Returns a pseudo-random integer in the range 0 to RAND_MAX.
  */
 static inline int

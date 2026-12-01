@@ -32,6 +32,10 @@ Pass the `--sb` option to use a single buffered visual.  Pass `--help` to
 On dual GPU macs one can choose the GPU by setting the `VENDOR` environment
 variable to the desired GPU vendor (e.g, `Intel`, or `AMD`.)
 
+If the replay crashes, the offending call and a backtrace are printed to
+stderr.  On Windows, pass `--minidump[=DIR]` to also write a minidump into
+`DIR` (the current directory by default).
+
 If you run into problems [check if it is a known issue and file an issue if
 not](BUGS.markdown).
 

@@ -37,6 +37,7 @@
 #include "os.hpp"
 #include "os_crtdbg.hpp"
 #include "os_string.hpp"
+#include "os_win32_stacktrace.hpp"
 
 
 namespace os {
@@ -431,11 +432,12 @@ unhandledExceptionHandler(PEXCEPTION_POINTERS pExceptionInfo)
     if (recursion_count) {
         fputs("apitrace: warning: recursion handling exception\n", stderr);
     } else {
+        ++recursion_count;
         if (gCallback) {
-            ++recursion_count;
             gCallback();
-            --recursion_count;
         }
+        logExceptionBacktrace(pExceptionInfo);
+        --recursion_count;
     }
 
     return EXCEPTION_CONTINUE_SEARCH;

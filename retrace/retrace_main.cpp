@@ -824,6 +824,9 @@ usage(const char *argv0) {
         "      --no-context-check  don't check that the actual GL context version matches the requested version\n"
         "      --min-cpu-time=NANOSECONDS  ignore calls with less than this CPU time when profiling (default is 1000)\n"
         "      --ignore-calls=CALLSET    ignore calls in CALLSET\n"
+#ifdef _WIN32
+        "      --minidump[=DIR]    write a minidump into DIR (default is the current directory) on crashes\n"
+#endif
         "      --version           display version information and exit\n"
     ;
 }
@@ -865,6 +868,7 @@ enum {
     QUERY_HANDLING_OPT,
     QUERY_CHECK_TOLARANCE_OPT,
     IGNORE_CALLS_OPT,
+    MINIDUMP_OPT,
     VERSION_OPT,
 };
 
@@ -919,6 +923,7 @@ longOptions[] = {
     {"no-context-check", no_argument, 0, NO_CONTEXT_CHECK},
     {"min-cpu-time", required_argument, 0, MIN_CPU_TIME_OPT},
     {"ignore-calls", required_argument, 0, IGNORE_CALLS_OPT},
+    {"minidump", optional_argument, 0, MINIDUMP_OPT},
     {"version", no_argument, 0, VERSION_OPT},
     {0, 0, 0, 0}
 };
@@ -1129,6 +1134,7 @@ int main(int argc, char **argv)
     int loopCount = 0;
     int i;
     bool snapshotThreaded = false;
+    const char *minidumpDir = nullptr;
 
     os::setDebugOutput(os::OUTPUT_STDERR);
 
@@ -1401,6 +1407,9 @@ int main(int argc, char **argv)
 
             retrace::callsToIgnore.merge(optarg);
             break;
+        case MINIDUMP_OPT:
+            minidumpDir = optarg ? optarg : ".";
+            break;
         case VERSION_OPT:
             std::cout << "apitrace " APITRACE_VERSION << std::endl;
             return 0;
@@ -1446,6 +1455,18 @@ int main(int argc, char **argv)
                                 retrace::minCpuTime);
     }
 
+#ifdef _WIN32
+    if (ws::headless) {
+        // Don't leave a Windows Error Reporting dialog waiting after a crash
+        // in an unattended run.
+        SetErrorMode(GetErrorMode() | SEM_NOGPFAULTERRORBOX);
+    }
+#else
+    if (minidumpDir) {
+        std::cerr << "warning: --minidump is only supported on Windows\n";
+    }
+#endif
+    os::enableCrashReporting(minidumpDir);
     os::setExceptionCallback(exceptionCallback);
 
     for (retrace::curPass = 0; retrace::curPass < retrace::numPasses;

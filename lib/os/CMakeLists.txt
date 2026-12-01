@@ -12,7 +12,10 @@ target_include_directories (os
 )
 
 if (WIN32)
-    target_sources (os PRIVATE os_win32.cpp)
+    target_sources (os PRIVATE
+        os_win32.cpp
+        os_win32_stacktrace.cpp
+    )
 else ()
     target_sources (os PRIVATE os_posix.cpp)
     if (APPLE)

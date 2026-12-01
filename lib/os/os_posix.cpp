@@ -441,6 +441,13 @@ resetExceptionCallback(void)
 #endif
 }
 
+void
+enableCrashReporting(const char *minidumpDir)
+{
+    // Nothing to do: signalHandler already dumps a backtrace.
+    (void)minidumpDir;
+}
+
 
 } /* namespace os */
 
