@@ -25,5 +25,12 @@ are used by the test scripts:
 
 *   incomplete-call.trace:  trace with an incomplete call, with missing arguments
 
+*   crash.trace:  artificial trace derived from glxsimple.trace, keeping only
+    the context creation and a texture upload, whose `glTexImage2D` `pixels`
+    blob was replaced with the bogus pointer 0x10, so that glretrace passes it
+    to the driver and crashes, to test crash reporting.  It was generated with
+    a throwaway program that used `trace::Parser`/`trace::Writer`, and then
+    `apitrace repack --brotli` to shrink it.
+
 *   glxsimple.trace: trace from a simple program showing drawing with
     glClear, with GLSL shader, and with texture. See ../cli/src
