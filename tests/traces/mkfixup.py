@@ -59,6 +59,7 @@ TYPE_UINT = 4
 TYPE_BLOB = 8
 TYPE_ENUM = 9
 TYPE_ARRAY = 11
+TYPE_OPAQUE = 13
 
 FLAG_FAKE = 1
 
@@ -79,6 +80,11 @@ GL = {
 class Blob:
     def __init__(self, size, fill=0):
         self.data = bytes((fill + i) & 0xff for i in range(size))
+
+
+class Pointer:
+    def __init__(self, address):
+        self.address = address
 
 
 class Enum:
@@ -143,6 +149,9 @@ class Writer:
             else:
                 self.uint(sigId)
             self.sint(value.value)
+        elif isinstance(value, Pointer):
+            self.out.append(TYPE_OPAQUE)
+            self.uint(value.address)
         elif isinstance(value, Blob):
             self.out.append(TYPE_BLOB)
             self.uint(len(value.data))
@@ -155,11 +164,11 @@ class Writer:
         else:
             raise TypeError(value)
 
-    def enter(self, name, argNames, args, fake=False):
+    def enter(self, name, argNames, args, fake=False, thread=0):
         '''Writes the enter event, returning the call number.  args are the
         input arguments, given as an {index: value} dictionary.'''
         self.out.append(EVENT_ENTER)
-        self.uint(0)  # thread
+        self.uint(thread)
         sigId = self.functions.get(name)
         if sigId is None:
             sigId = len(self.functions)
@@ -294,10 +303,94 @@ def unpackAlignment():
     return w
 
 
+# Addresses of the COM objects in releaseOverlap()
+A = Pointer(0x1000)
+B = Pointer(0x2000)
+C = Pointer(0x3000)
+D = Pointer(0x4000)
+E = Pointer(0x5000)
+
+
+def release(w, obj, thread):
+    return w.enter('IFoo::Release', ['this'], {0: obj}, thread=thread)
+
+
+def create(w, device, thread):
+    return w.enter('IDevice::CreateFoo', ['this', 'ppFoo'], {0: device}, thread=thread)
+
+
+def use(w, obj, thread):
+    return w.enter('IFoo::Draw', ['this'], {0: obj}, thread=thread)
+
+
+def releaseOverlap():
+    '''Release calls and the calls that overlap them on other threads, which are
+    returned in leave order by the parsers.'''
+    w = Writer()
+    w.header()
+
+    device = Pointer(0x100)
+
+    # The jc4 pattern: thread 1 enters Release(A), thread 2 creates a new
+    # object reusing the address of A, then thread 1 leaves.
+    r = release(w, A, 1)
+    c = create(w, device, 2)
+    w.leave(c, {1: [A]}, 0, True)
+    w.leave(r, {}, 0, True)
+
+    # Release that doesn't overlap the creation: no problem
+    r = release(w, B, 1)
+    w.leave(r, {}, 0, True)
+    c = create(w, device, 2)
+    w.leave(c, {1: [B]}, 0, True)
+
+    # The pattern that made aee153a4 move Releases too far: R1 is pending, X
+    # leaves, then R2 enters and leaves.  X and R2 don't overlap.
+    r1 = release(w, C, 1)
+    x = use(w, D, 2)
+    w.leave(x)
+    r2 = release(w, D, 2)
+    w.leave(r2, {}, 0, True)
+    w.leave(r1, {}, 1, True)
+
+    # Same address returned on the same thread as the Release: not racy
+    r = release(w, E, 1)
+    c = create(w, device, 1)
+    w.leave(c, {1: [E]}, 0, True)
+    w.leave(r, {}, 0, True)
+
+    # The Release doesn't drop the last reference, but the address was handed
+    # out meanwhile
+    r = release(w, A, 1)
+    c = create(w, device, 2)
+    w.leave(c, {1: [A]}, 0, True)
+    w.leave(r, {}, 2, True)
+
+    # Another thread uses the object while it's being destroyed
+    r = release(w, B, 1)
+    u = use(w, B, 2)
+    w.leave(u)
+    w.leave(r, {}, 0, True)
+
+    # The same, but the object has more references
+    r = release(w, C, 1)
+    u = use(w, C, 2)
+    w.leave(u)
+    w.leave(r, {}, 1, True)
+
+    # Truncated: Release never leaves
+    r = release(w, D, 1)
+    c = create(w, device, 2)
+    w.leave(c, {1: [D]}, 0, True)
+
+    return w
+
+
 def main():
     outDir = sys.argv[1] if len(sys.argv) > 1 else '.'
     drawRange().save(os.path.join(outDir, 'fixup-draw-range.trace'))
     unpackAlignment().save(os.path.join(outDir, 'fixup-unpack-alignment.trace'))
+    releaseOverlap().save(os.path.join(outDir, 'fixup-release-overlap.trace'))
 
 
 if __name__ == '__main__':

@@ -1,0 +1,19 @@
+fixup -q -o fixup-release-overlap.src.trace fixup-release-overlap.trace
+dump --verbose fixup-release-overlap.src.trace
+0 IFoo::Release(this = 0x1000) = 0
+1 IDevice::CreateFoo(this = 0x100, ppFoo = &0x1000) = 0
+2 IFoo::Release(this = 0x2000) = 0
+3 IDevice::CreateFoo(this = 0x100, ppFoo = &0x2000) = 0
+5 IFoo::Draw(this = 0x4000)
+6 IFoo::Release(this = 0x4000) = 0
+4 IFoo::Release(this = 0x3000) = 1
+8 IDevice::CreateFoo(this = 0x100, ppFoo = &0x5000) = 0
+7 IFoo::Release(this = 0x5000) = 0
+10 IDevice::CreateFoo(this = 0x100, ppFoo = &0x1000) = 0
+9 IFoo::Release(this = 0x1000) = 2
+12 IFoo::Draw(this = 0x2000)
+11 IFoo::Release(this = 0x2000) = 0
+14 IFoo::Draw(this = 0x3000)
+13 IFoo::Release(this = 0x3000) = 1
+16 IDevice::CreateFoo(this = 0x100, ppFoo = &0x4000) = 0
+15 IFoo::Release(this = 0x4000) // incomplete
