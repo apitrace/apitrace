@@ -13,6 +13,7 @@ set (api d3d11)
 set (targets
     tri
     map_buffer
+    release_stress
 )
 
 foreach (target ${targets})
@@ -21,3 +22,24 @@ foreach (target ${targets})
 endforeach (target)
 
 add_app_tests ()
+
+# Stress test of the tracer with objects created and destroyed from several
+# threads at once, which skips if the trace has no racy calls.
+if (APITRACE_EXECUTABLE AND APITRACE_SOURCE_DIR)
+    add_test (
+        NAME app_d3d11_release_stress
+        COMMAND
+        ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/overlap_driver.py
+            --apitrace ${APITRACE_EXECUTABLE}
+            --apitrace-source ${APITRACE_SOURCE_DIR}
+            --api d3d11
+            --
+            "$<TARGET_FILE:d3d11_release_stress>"
+    )
+    set_tests_properties (app_d3d11_release_stress PROPERTIES
+        SKIP_RETURN_CODE 125
+        TIMEOUT 900
+        ENVIRONMENT "${TEST_ENVIRONMENT}"
+    )
+endif ()
+
