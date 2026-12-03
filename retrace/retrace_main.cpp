@@ -53,6 +53,7 @@
 #include "threaded_snapshot.hpp"
 #include "trace_callset.hpp"
 #include "trace_dump.hpp"
+#include "trace_overlap.hpp"
 #include "trace_option.hpp"
 #include "retrace.hpp"
 #include "state_writer.hpp"
@@ -1486,7 +1487,7 @@ int main(int argc, char **argv)
          retrace::curPass++)
     {
         for (i = optind; i < argc; ++i) {
-            parser = new trace::Parser;
+            parser = new trace::OverlapCheckingParser;
             if (loopCount) {
                 parser = lastFrameLoopParser(parser, loopCount);
             }

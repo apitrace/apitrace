@@ -96,6 +96,7 @@
 #include "cli_repack.hpp"
 
 #include "trace_dump.hpp"
+#include "trace_overlap.hpp"
 #include "trace_ostream.hpp"
 #include "trace_parser.hpp"
 #include "trace_writer.hpp"
@@ -264,51 +265,6 @@ struct Stats {
     unsigned destroysMoved = 0;
 };
 
-
-// Collects the values of all pointers inside a value.
-class PointerCollector : public trace::Visitor {
-public:
-    std::vector<uint64_t> pointers;
-
-    void collect(trace::Value *value) {
-        _visit(value);
-    }
-
-    void visit(trace::Null *) override {}
-    void visit(trace::Bool *) override {}
-    void visit(trace::SInt *) override {}
-    void visit(trace::UInt *) override {}
-    void visit(trace::Float *) override {}
-    void visit(trace::Double *) override {}
-    void visit(trace::String *) override {}
-    void visit(trace::WString *) override {}
-    void visit(trace::Enum *) override {}
-    void visit(trace::Bitmask *) override {}
-    void visit(trace::Blob *) override {}
-
-    void visit(trace::Struct *node) override {
-        for (trace::Value *member : node->members) {
-            _visit(member);
-        }
-    }
-
-    void visit(trace::Array *node) override {
-        for (trace::Value *value : node->values) {
-            _visit(value);
-        }
-    }
-
-    void visit(trace::Pointer *node) override {
-        uint64_t p = node->toUIntPtr();
-        if (p) {
-            pointers.push_back(p);
-        }
-    }
-
-    void visit(trace::Repr *node) override {
-        _visit(node->machineValue);
-    }
-};
 
 
 // Returns the size in bytes of a vertex array element, or 0 if unknown.
@@ -630,34 +586,15 @@ private:
     Stats stats;
 
     // Audit of destroy calls overlapping creations of the same pointer.
-    enum ConflictKind {
-        CONFLICT_RETURN,
-        CONFLICT_USE,
-    };
-    struct Conflict {
-        unsigned no;
-        unsigned thread;
-        const char *name;
-        ConflictKind kind;
-        // Leave event of the call returning the pointer, while it's in delayed
-        trace::Call *leaveCall;
-    };
+    typedef trace::OverlapDetector::Destroy Destroy;
+    typedef trace::OverlapDetector::Conflict Conflict;
+    trace::OverlapDetector detector;
+
     struct InFlight {
         unsigned thread;
         const char *name;
-        bool isDestroy;
-    };
-    struct Destroy {
-        unsigned no;
-        unsigned thread;
-        const char *name;
-        uint64_t pointer;
-        bool isRelease;
-        unsigned overlapLeaves;
-        std::vector<Conflict> conflicts;
     };
     std::map<unsigned, InFlight> inFlight;
-    std::map<unsigned, Destroy> destroys;
     std::set<unsigned> destroyThreads;
 
     void auditEnter(trace::Call *call);
@@ -901,27 +838,6 @@ Fixer::onPixelUpload(ThreadState &ts, trace::Call *call)
 }
 
 
-static bool
-isDestroy(const trace::Call *call, uint64_t &pointer, bool &isRelease)
-{
-    const char *name = call->sig->name;
-    if (endsWith(name, "::Release") && call->sig->num_args == 1 &&
-        strcmp(call->sig->arg_names[0], "this") == 0) {
-        isRelease = true;
-    } else if (strcmp(name, "glDeleteSync") == 0 && call->sig->num_args == 1) {
-        isRelease = false;
-    } else {
-        return false;
-    }
-    const trace::Value *value = call->args[0].value;
-    if (!value) {
-        return false;
-    }
-    pointer = value->toUIntPtr();
-    return pointer != 0;
-}
-
-
 static std::string
 pointerToString(uint64_t pointer)
 {
@@ -936,47 +852,12 @@ Fixer::auditEnter(trace::Call *call)
 {
     ++stats.calls;
 
-    InFlight f;
-    f.thread = call->thread_id;
-    f.name = call->sig->name;
-    f.isDestroy = false;
-
-    uint64_t pointer;
-    bool isRelease;
-    if (isDestroy(call, pointer, isRelease)) {
+    if (detector.enter(call)) {
         ++stats.destroyCalls;
         destroyThreads.insert(call->thread_id);
-        f.isDestroy = true;
-        Destroy d;
-        d.no = call->no;
-        d.thread = call->thread_id;
-        d.name = call->sig->name;
-        d.pointer = pointer;
-        d.isRelease = isRelease;
-        d.overlapLeaves = 0;
-        destroys[call->no] = d;
-    } else if (!destroys.empty() &&
-               !endsWith(f.name, "::Release") && !endsWith(f.name, "::AddRef")) {
-        // Passing the pointer of an object being destroyed on another thread
-        PointerCollector collector;
-        for (trace::Arg &arg : call->args) {
-            collector.collect(arg.value);
-        }
-        for (auto &it : destroys) {
-            Destroy &d = it.second;
-            if (d.thread == call->thread_id) {
-                continue;
-            }
-            for (uint64_t p : collector.pointers) {
-                if (p == d.pointer) {
-                    d.conflicts.push_back({call->no, call->thread_id, f.name, CONFLICT_USE, nullptr});
-                    break;
-                }
-            }
-        }
     }
 
-    inFlight[call->no] = f;
+    inFlight[call->no] = {call->thread_id, call->sig->name};
 }
 
 
@@ -985,8 +866,6 @@ Fixer::auditEnter(trace::Call *call)
 trace::Call *
 Fixer::auditLeave(trace::Call *call)
 {
-    trace::Call *moveBefore = nullptr;
-
     auto it = inFlight.find(call->no);
     if (it == inFlight.end()) {
         return nullptr;
@@ -994,45 +873,14 @@ Fixer::auditLeave(trace::Call *call)
     InFlight f = it->second;
     inFlight.erase(it);
 
-    // Every call leaving while a destroy is in flight on another thread would
-    // be replayed after it, even though it overlapped it.
-    for (auto &dit : destroys) {
-        Destroy &d = dit.second;
-        if (d.thread != f.thread && d.no != call->no) {
-            ++d.overlapLeaves;
-        }
+    Destroy finished;
+    bool destroyed;
+    if (!detector.leave(call, f.thread, f.name, finished, destroyed)) {
+        return nullptr;
     }
 
-    if (f.isDestroy) {
-        auto dit = destroys.find(call->no);
-        assert(dit != destroys.end());
-        bool destroyed = true;
-        if (dit->second.isRelease) {
-            destroyed = call->ret && call->ret->toUInt() == 0;
-        }
-        Destroy d = dit->second;
-        destroys.erase(dit);
-        finishDestroy(d, destroyed, false, &moveBefore);
-    } else if (!destroys.empty()) {
-        PointerCollector collector;
-        collector.collect(call->ret);
-        for (trace::Arg &arg : call->args) {
-            collector.collect(arg.value);
-        }
-        for (auto &dit : destroys) {
-            Destroy &d = dit.second;
-            if (d.thread == f.thread) {
-                continue;
-            }
-            for (uint64_t p : collector.pointers) {
-                if (p == d.pointer) {
-                    d.conflicts.push_back({call->no, f.thread, f.name, CONFLICT_RETURN, call});
-                    break;
-                }
-            }
-        }
-    }
-
+    trace::Call *moveBefore = nullptr;
+    finishDestroy(finished, destroyed, false, &moveBefore);
     return moveBefore;
 }
 
@@ -1054,14 +902,14 @@ Fixer::finishDestroy(Destroy &d, bool destroyed, bool incomplete, trace::Call **
         if (incomplete) {
             cls = "incomplete";
             ++stats.conflictIncomplete;
-        } else if (c.kind == CONFLICT_RETURN) {
+        } else if (c.kind == trace::OverlapDetector::CONFLICT_RETURN) {
             if (destroyed) {
                 cls = "fixable";
                 ++stats.conflictFixable;
                 fixable = true;
                 // Conflicts are in the order of their leave events
                 if (moveBefore && !*moveBefore) {
-                    *moveBefore = c.leaveCall;
+                    *moveBefore = const_cast<trace::Call *>(c.leaveCall);
                 }
             } else {
                 cls = "refcount";
@@ -1080,7 +928,7 @@ Fixer::finishDestroy(Destroy &d, bool destroyed, bool incomplete, trace::Call **
             std::cout << d.no << " " << d.name << "(" << pointerToString(d.pointer)
                       << ") [thread " << d.thread << "]: " << cls << ": overlaps "
                       << c.no << " " << c.name << " [thread " << c.thread << "] "
-                      << (c.kind == CONFLICT_RETURN ? "returning " : "using ")
+                      << (c.kind == trace::OverlapDetector::CONFLICT_RETURN ? "returning " : "using ")
                       << pointerToString(d.pointer) << "\n";
         }
     }
@@ -1141,7 +989,7 @@ Fixer::~Fixer()
 void
 Fixer::forgetLeaveCalls(void)
 {
-    for (auto &it : destroys) {
+    for (auto &it : detector.destroys) {
         for (Conflict &c : it.second.conflicts) {
             if (c.leaveCall) {
                 std::cerr << "warning: " << it.second.no << " " << it.second.name
@@ -1158,10 +1006,10 @@ void
 Fixer::finish(void)
 {
     // Destroys never left
-    for (auto &it : destroys) {
+    for (auto &it : detector.destroys) {
         finishDestroy(it.second, true, true, nullptr);
     }
-    destroys.clear();
+    detector.clear();
 
     // Drop references to the calls about to be flushed.
     for (auto &it : threads) {
@@ -1258,7 +1106,7 @@ Fixer::handleLeave(trace::Call *call)
 void
 Fixer::flushIfPossible(void)
 {
-    if (!anyPending() && destroys.empty()) {
+    if (!anyPending() && !detector.active()) {
         flush();
     } else if (delayed.size() > maxDelayed) {
         if (anyPending()) {
