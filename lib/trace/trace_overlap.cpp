@@ -407,6 +407,19 @@ OverlapDetector::enter(const Call *call)
             if (d.thread == call->thread_id) {
                 continue;
             }
+            // If another call already returned the pointer, this call can
+            // only be using that new object, not the one being destroyed.
+            // Repairing the creation takes care of it.
+            bool recreated = false;
+            for (const Conflict &c : d.conflicts) {
+                if (c.kind == CONFLICT_RETURN) {
+                    recreated = true;
+                    break;
+                }
+            }
+            if (recreated) {
+                continue;
+            }
             for (uint64_t p : collector.pointers) {
                 if (p == d.pointer) {
                     d.conflicts.push_back({call->no, call->thread_id, call->sig->name,
