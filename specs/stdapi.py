@@ -383,7 +383,7 @@ def InOut(type, name):
 
 class Function:
 
-    def __init__(self, type, name, args, call = '', fail = None, sideeffects=True, internal=False, overloaded=False, throw=''):
+    def __init__(self, type, name, args, call = '', fail = None, sideeffects=True, internal=False, overloaded=False, throw='', create_destroy=False):
         self.type = type
         self.name = name
 
@@ -404,6 +404,9 @@ class Function:
         self.call = call
         self.fail = fail
         self.sideeffects = sideeffects
+        # Calls that create or destroy objects are serialized by the tracer,
+        # so that they are recorded in the order they happen.
+        self.create_destroy = create_destroy
         self.internal = internal
         self.overloaded = overloaded
         self.throw = throw
@@ -512,9 +515,9 @@ class Interface(Type):
 
 class Method(Function):
 
-    def __init__(self, type, name, args, call = '', const=False, sideeffects=True, overloaded=False):
+    def __init__(self, type, name, args, call = '', const=False, sideeffects=True, overloaded=False, create_destroy=False):
         assert call == '__stdcall'
-        Function.__init__(self, type, name, args, call = call, sideeffects=sideeffects, overloaded=overloaded)
+        Function.__init__(self, type, name, args, call = call, sideeffects=sideeffects, overloaded=overloaded, create_destroy=create_destroy)
         for index in range(len(self.args)):
             self.args[index].index = index + 1
         self.const = const

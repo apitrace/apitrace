@@ -654,6 +654,7 @@ class Tracer:
         else:
             print('extern "C" PRIVATE')
         print(function.prototype() + ' {')
+        self.createDestroyGuard(function)
         if function.type is not stdapi.Void:
             print('    %s _result;' % function.type)
 
@@ -670,6 +671,12 @@ class Tracer:
 
         print('}')
         print()
+
+    def createDestroyGuard(self, function):
+        # Hold the create/destroy mutex for the whole wrapper, so that the
+        # calls are recorded in the order they happen.
+        if function.create_destroy:
+            print('    trace::CreateDestroyGuard _createDestroyGuard;')
 
     def traceFunctionImplBody(self, function):
         if not function.internal:
@@ -956,6 +963,7 @@ class Tracer:
         wrapperInterfaceName = getWrapperInterfaceName(interface)
 
         print(method.prototype(wrapperInterfaceName + '::' + method.name) + ' {')
+        self.createDestroyGuard(method)
 
         if False:
             print(r'    os::log("%%s(%%p -> %%p)\n", "%s", this, m_pInstance);' % (wrapperInterfaceName + '::' + method.name))
