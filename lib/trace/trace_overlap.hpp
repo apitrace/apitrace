@@ -223,6 +223,9 @@ private:
     OverlapDetector detector;
 
     unsigned warnings = 0;
+
+    // Whether to print one more warning
+    bool mayWarn(void);
 };
 
 
