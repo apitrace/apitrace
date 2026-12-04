@@ -64,7 +64,8 @@
  * - refcount: same, but the Release returned non-zero;
  *
  * - use-race: another thread passed the pointer of a destroyed object to a
- *   call while the destroy was in flight; and
+ *   call while the destroy was in flight, before any call returned the same
+ *   pointer (afterwards, it's the new object that's being used); and
  *
  * - incomplete: the trace ends before the destroy leaves.
  *
