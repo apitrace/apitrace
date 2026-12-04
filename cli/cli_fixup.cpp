@@ -74,8 +74,13 @@
  * calls that left earlier stay ahead of the destroy.  Traces without
  * fixable overlaps are written unchanged.
  *
- * Only pointer identities are tracked.  GL named objects (glDelete*s against
- * glGen*s) are not covered yet, and should be revisited.
+ * GL named objects (glDelete*s against glGen*s, glCreate*) have the same
+ * problem, as the driver can reuse a name that another thread is deleting.
+ * These are only audited, not repaired: the overlaps are reported as
+ * "gl-name", per namespace.  Only the namespaces shared between contexts are
+ * checked, and contexts are not tracked, so threads are assumed to share
+ * them, which can only over-report.  Names created implicitly by glBind*
+ * are not detected.
  */
 
 #include <stdint.h>
@@ -263,6 +268,12 @@ struct Stats {
     unsigned conflictIncomplete = 0;
     unsigned destroysFixable = 0;
     unsigned destroysMoved = 0;
+
+    // GL names
+    unsigned nameDeleteCalls = 0;
+    unsigned nameDeleteOverlapped = 0;
+    unsigned nameConflicts = 0;
+    std::map<std::string, unsigned> nameConflictsBySpace;
 };
 
 
@@ -596,7 +607,9 @@ private:
     };
     std::map<unsigned, InFlight> inFlight;
     std::set<unsigned> destroyThreads;
+    std::set<unsigned> nameDeleteThreads;
 
+    void finishNameDestroy(const trace::OverlapDetector::NameDestroy &d);
     void auditEnter(trace::Call *call);
     trace::Call *auditLeave(trace::Call *call);
     void finishDestroy(Destroy &d, bool destroyed, bool incomplete, trace::Call **moveBefore);
@@ -857,6 +870,15 @@ Fixer::auditEnter(trace::Call *call)
         destroyThreads.insert(call->thread_id);
     }
 
+    if (detector.nameActive()) {
+        // Count the GL name deletes just registered by the detector
+        auto it = detector.nameDestroys.find(call->no);
+        if (it != detector.nameDestroys.end()) {
+            ++stats.nameDeleteCalls;
+            nameDeleteThreads.insert(call->thread_id);
+        }
+    }
+
     inFlight[call->no] = {call->thread_id, call->sig->name};
 }
 
@@ -873,6 +895,11 @@ Fixer::auditLeave(trace::Call *call)
     InFlight f = it->second;
     inFlight.erase(it);
 
+    trace::OverlapDetector::NameDestroy finishedName;
+    if (detector.leaveName(call, f.thread, f.name, finishedName)) {
+        finishNameDestroy(finishedName);
+    }
+
     Destroy finished;
     bool destroyed;
     if (!detector.leave(call, f.thread, f.name, finished, destroyed)) {
@@ -882,6 +909,26 @@ Fixer::auditLeave(trace::Call *call)
     trace::Call *moveBefore = nullptr;
     finishDestroy(finished, destroyed, false, &moveBefore);
     return moveBefore;
+}
+
+
+void
+Fixer::finishNameDestroy(const trace::OverlapDetector::NameDestroy &d)
+{
+    if (d.conflicts.empty()) {
+        return;
+    }
+    ++stats.nameDeleteOverlapped;
+    const char *space = trace::OverlapDetector::nameSpaceName(d.space);
+    for (const trace::OverlapDetector::NameConflict &c : d.conflicts) {
+        ++stats.nameConflicts;
+        ++stats.nameConflictsBySpace[space];
+        if (!quiet) {
+            std::cout << d.no << " " << d.name << " [thread " << d.thread << "]: gl-name: overlaps "
+                      << c.no << " " << c.name << " [thread " << c.thread << "] returning "
+                      << space << " " << c.value << "\n";
+        }
+    }
 }
 
 
@@ -1136,6 +1183,16 @@ Fixer::summary(std::ostream &os) const
         os << "Pixel uploads not checked (unknown format/type): " << stats.pixelUnsupported << "\n";
     }
     os << "Total bytes added: " << stats.fixedBytes << "\n";
+
+    if (stats.nameDeleteCalls) {
+        os << "GL name delete calls: " << stats.nameDeleteCalls
+           << " from " << nameDeleteThreads.size() << " thread(s)\n";
+        os << "GL name overlaps (audit only): " << stats.nameConflicts
+           << " (from " << stats.nameDeleteOverlapped << " delete calls)\n";
+        for (const auto &it : stats.nameConflictsBySpace) {
+            os << "GL name overlaps " << it.first << ": " << it.second << "\n";
+        }
+    }
 
     if (!stats.destroyCalls) {
         return;
