@@ -35,6 +35,7 @@ set (targets
     varray
     map_buffer
     map_coherent
+    name_stress
     msaa4
     program_binary
     exception
@@ -58,6 +59,30 @@ endforeach (target)
 
 
 add_app_tests ()
+
+# Stress test of the tracer with names created and deleted from several
+# threads at once, which skips if the trace has no racy calls.
+if (APITRACE_EXECUTABLE AND APITRACE_SOURCE_DIR)
+    foreach (mode race lock)
+        add_test (
+            NAME app_gl_name_stress_${mode}
+            COMMAND
+            ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/overlap_driver.py
+                --apitrace ${APITRACE_EXECUTABLE}
+                --apitrace-source ${APITRACE_SOURCE_DIR}
+                --api gl
+                --names
+                --mode ${mode}
+                --
+                "$<TARGET_FILE:gl_name_stress>"
+        )
+        set_tests_properties (app_gl_name_stress_${mode} PROPERTIES
+            SKIP_RETURN_CODE 125
+            TIMEOUT 900
+            ENVIRONMENT "${TEST_ENVIRONMENT}"
+        )
+    endforeach (mode)
+endif ()
 
 if (WIN32 OR APPLE)
     set_tests_properties (app_gl_msaa4 PROPERTIES WILL_FAIL TRUE)
