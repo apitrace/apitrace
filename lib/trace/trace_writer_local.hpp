@@ -131,6 +131,15 @@ namespace trace {
      *
      * This mutex is always taken before localWriter.mutex, never after.  Set
      * APITRACE_NO_CREATE_DESTROY_LOCK to disable it.
+     *
+     * TODO: This is a single mutex for all objects, so it serializes creations
+     * among themselves and destroys among themselves too, which is not needed.
+     * Only a creation racing a destroy of the same namespace matters, so a
+     * read/write mutex per namespace (one for sync objects, one for textures,
+     * etc, for the namespaces shared between contexts; none for the
+     * per-context ones), allowing concurrent creations or concurrent
+     * destroys, but not both at once, would cause less contention
+     * (apitrace#446).
      */
     extern std::recursive_mutex createDestroyMutex;
     extern const bool createDestroyLockEnabled;
