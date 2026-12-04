@@ -50,7 +50,8 @@ another thread.
 
 --names checks GL names (glGen*/glDelete*) instead of pointers.  These are only
 audited so far, not repaired, so --mode=race just reports the overlaps (and
-skips if there are none), and --mode=lock requires there to be none.
+skips if there are none), checks that the replayers warn, and --mode=lock
+requires there to be none.
 '''
 
 
@@ -169,6 +170,11 @@ class OverlapDriver(Driver):
                 pass_()
             if not overlaps:
                 skip('no overlapping calls in this trace')
+            # The replayer must warn
+            ret, output = self.run_([self.options.apitrace, 'replay', '--headless', trace], timeout=600)
+            if not re.search(r'which returned the same [\w/-]+ name', output):
+                sys.stdout.write(output)
+                fail('replay of the original trace did not warn about the overlaps')
             sys.stdout.write('%i GL name overlaps detected\n' % overlaps)
             pass_()
 
