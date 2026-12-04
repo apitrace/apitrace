@@ -27,6 +27,7 @@
 #include <string.h>
 
 #include <iostream>
+#include <string>
 
 #include "trace_overlap.hpp"
 
@@ -91,6 +92,127 @@ public:
 };
 
 
+// GL functions that create or delete names, as classified from their names.
+struct GlName {
+    enum Shape {
+        // Names in an array argument
+        SHAPE_ARRAY,
+        // Name in the first argument
+        SHAPE_ARG,
+        // Name in the return value
+        SHAPE_RETURN,
+        // First name of a range in the first argument, and its length in the
+        // second (glDeleteLists)
+        SHAPE_ARG_RANGE,
+    };
+
+    bool isDelete;
+    OverlapDetector::NameSpace space;
+    Shape shape;
+};
+
+
+// Names of the namespaces shared between contexts, from the plural form
+// used by glGen*s, glCreate*s, and glDelete*s.
+const struct {
+    const char *stem;
+    OverlapDetector::NameSpace space;
+} nameStems[] = {
+    {"Textures", OverlapDetector::NAMESPACE_TEXTURE},
+    {"Buffers", OverlapDetector::NAMESPACE_BUFFER},
+    {"Renderbuffers", OverlapDetector::NAMESPACE_RENDERBUFFER},
+    {"Samplers", OverlapDetector::NAMESPACE_SAMPLER},
+    {"Programs", OverlapDetector::NAMESPACE_PROGRAM_ARB},
+};
+
+
+// Returns false for functions that don't create or delete names in a
+// namespace shared between contexts.
+bool
+parseGlName(const char *name, GlName &out)
+{
+    if (strncmp(name, "gl", 2) != 0) {
+        return false;
+    }
+    name += 2;
+
+    bool isDelete;
+    if (strncmp(name, "Delete", 6) == 0) {
+        isDelete = true;
+        name += 6;
+    } else if (strncmp(name, "Gen", 3) == 0) {
+        isDelete = false;
+        name += 3;
+    } else if (strncmp(name, "Create", 6) == 0) {
+        isDelete = false;
+        name += 6;
+    } else {
+        return false;
+    }
+
+    // Drop the extension suffix
+    std::string stem(name);
+    static const char *const suffixes[] = {"ARB", "EXT", "OES", "ANGLE", "APPLE", "NV"};
+    for (const char *suffix : suffixes) {
+        if (endsWith(stem.c_str(), suffix) && stem.size() > strlen(suffix)) {
+            stem.resize(stem.size() - strlen(suffix));
+            break;
+        }
+    }
+
+    out.isDelete = isDelete;
+
+    if (stem == "Lists") {
+        // glGenLists(range) and glDeleteLists(list, range)
+        out.space = OverlapDetector::NAMESPACE_LIST;
+        out.shape = isDelete ? GlName::SHAPE_ARG_RANGE : GlName::SHAPE_RETURN;
+        return true;
+    }
+
+    if (stem == "Shader" || stem == "Program") {
+        out.space = OverlapDetector::NAMESPACE_SHADER_PROGRAM;
+        out.shape = isDelete ? GlName::SHAPE_ARG : GlName::SHAPE_RETURN;
+        return true;
+    }
+    if (!isDelete && (stem == "ShaderProgramv" || stem == "ShaderProgram")) {
+        out.space = OverlapDetector::NAMESPACE_SHADER_PROGRAM;
+        out.shape = GlName::SHAPE_RETURN;
+        return true;
+    }
+
+    for (const auto &ns : nameStems) {
+        if (stem == ns.stem) {
+            out.space = ns.space;
+            out.shape = GlName::SHAPE_ARRAY;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+
+// Collects the unsigned values in the arrays of a call.
+void
+collectArrayNames(const Call *call, std::vector<uint64_t> &names)
+{
+    for (const Arg &arg : call->args) {
+        if (!arg.value) {
+            continue;
+        }
+        const Array *array = arg.value->toArray();
+        if (!array) {
+            continue;
+        }
+        for (const Value *v : array->values) {
+            if (v) {
+                names.push_back(v->toUInt());
+            }
+        }
+    }
+}
+
+
 } // anonymous namespace
 
 
@@ -120,10 +242,140 @@ OverlapDetector::kind(const FunctionSig *sig)
 }
 
 
+const char *
+OverlapDetector::nameSpaceName(NameSpace space)
+{
+    switch (space) {
+    case NAMESPACE_TEXTURE: return "texture";
+    case NAMESPACE_BUFFER: return "buffer";
+    case NAMESPACE_RENDERBUFFER: return "renderbuffer";
+    case NAMESPACE_SAMPLER: return "sampler";
+    case NAMESPACE_SHADER_PROGRAM: return "shader/program";
+    case NAMESPACE_PROGRAM_ARB: return "program-arb";
+    case NAMESPACE_LIST: return "list";
+    default: return "unknown";
+    }
+}
+
+
+void
+OverlapDetector::enterName(const Call *call)
+{
+    if (call->sig->id >= nameKinds.size()) {
+        nameKinds.resize(call->sig->id + 1, 0);
+    }
+    unsigned char &k = nameKinds[call->sig->id];
+    GlName info;
+    if (k == 0) {
+        k = parseGlName(call->sig->name, info) && info.isDelete ? 2 : 1;
+    }
+    if (k != 2 || !parseGlName(call->sig->name, info)) {
+        return;
+    }
+
+    NameDestroy d;
+    d.no = call->no;
+    d.thread = call->thread_id;
+    d.name = call->sig->name;
+    d.space = info.space;
+
+    switch (info.shape) {
+    case GlName::SHAPE_ARRAY: {
+        std::vector<uint64_t> names;
+        collectArrayNames(call, names);
+        for (uint64_t n : names) {
+            if (n) {
+                d.ranges.push_back({n, 1});
+            }
+        }
+        break;
+    }
+    case GlName::SHAPE_ARG:
+        if (!call->args.empty() && call->args[0].value && call->args[0].value->toUInt()) {
+            d.ranges.push_back({call->args[0].value->toUInt(), 1});
+        }
+        break;
+    case GlName::SHAPE_ARG_RANGE:
+        if (call->args.size() >= 2 && call->args[0].value && call->args[1].value) {
+            uint64_t first = call->args[0].value->toUInt();
+            uint64_t count = call->args[1].value->toUInt();
+            if (first && count) {
+                d.ranges.push_back({first, count});
+            }
+        }
+        break;
+    default:
+        break;
+    }
+
+    if (!d.ranges.empty()) {
+        nameDestroys[call->no] = d;
+    }
+}
+
+
+bool
+OverlapDetector::leaveName(const Call *call, unsigned thread, const char *name,
+                           NameDestroy &finished)
+{
+    if (nameDestroys.empty()) {
+        return false;
+    }
+
+    auto dit = nameDestroys.find(call->no);
+    if (dit != nameDestroys.end()) {
+        finished = dit->second;
+        nameDestroys.erase(dit);
+        return true;
+    }
+
+    GlName info;
+    if (strncmp(name, "glGen", 5) != 0 && strncmp(name, "glCreate", 8) != 0) {
+        return false;
+    }
+    if (!parseGlName(name, info) || info.isDelete) {
+        return false;
+    }
+
+    std::vector<uint64_t> names;
+    if (info.shape == GlName::SHAPE_ARRAY) {
+        collectArrayNames(call, names);
+    } else if (call->ret) {
+        names.push_back(call->ret->toUInt());
+    }
+
+    for (auto &it : nameDestroys) {
+        NameDestroy &d = it.second;
+        if (d.thread == thread || d.space != info.space) {
+            continue;
+        }
+        for (uint64_t n : names) {
+            bool found = false;
+            for (const NameRange &r : d.ranges) {
+                if (n >= r.first && n - r.first < r.count) {
+                    found = true;
+                    break;
+                }
+            }
+            if (found) {
+                d.conflicts.push_back({call->no, thread, name, n});
+                break;
+            }
+        }
+    }
+
+    return false;
+}
+
+
 bool
 OverlapDetector::enter(const Call *call)
 {
     Kind k = kind(call->sig);
+
+    if (k == KIND_OTHER) {
+        enterName(call);
+    }
 
     if (k == KIND_RELEASE || k == KIND_DELETE_SYNC) {
         const Value *value = call->args[0].value;
