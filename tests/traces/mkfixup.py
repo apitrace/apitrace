@@ -457,11 +457,38 @@ def glNameOverlap():
     return w
 
 
+def useOfRecreated():
+    '''A call using a pointer returned by another call while the Release was in
+    flight uses the new object, so it's not a race with the Release.'''
+    w = Writer()
+    w.header()
+
+    device = Pointer(0x100)
+
+    r = release(w, A, 1)
+    c = create(w, device, 2)
+    w.leave(c, {1: [A]}, 0, True)
+    u = use(w, A, 2)
+    w.leave(u)
+    w.leave(r, {}, 0, True)
+
+    # Used before it's recreated: a race
+    r = release(w, B, 1)
+    u = use(w, B, 2)
+    w.leave(u)
+    c = create(w, device, 2)
+    w.leave(c, {1: [B]}, 0, True)
+    w.leave(r, {}, 0, True)
+
+    return w
+
+
 def main():
     outDir = sys.argv[1] if len(sys.argv) > 1 else '.'
     drawRange().save(os.path.join(outDir, 'fixup-draw-range.trace'))
     unpackAlignment().save(os.path.join(outDir, 'fixup-unpack-alignment.trace'))
     releaseOverlap().save(os.path.join(outDir, 'fixup-release-overlap.trace'))
+    useOfRecreated().save(os.path.join(outDir, 'fixup-use-recreated.trace'))
     glNameOverlap().save(os.path.join(outDir, 'fixup-gl-name-overlap.trace'))
 
 
