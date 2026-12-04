@@ -515,12 +515,28 @@ class Interface(Type):
 
 class Method(Function):
 
-    def __init__(self, type, name, args, call = '', const=False, sideeffects=True, overloaded=False, create_destroy=False):
+    def __init__(self, type, name, args, call = '', const=False, sideeffects=True, overloaded=False, create_destroy=None):
         assert call == '__stdcall'
-        Function.__init__(self, type, name, args, call = call, sideeffects=sideeffects, overloaded=overloaded, create_destroy=create_destroy)
+        Function.__init__(self, type, name, args, call = call, sideeffects=sideeffects, overloaded=overloaded)
         for index in range(len(self.args)):
             self.args[index].index = index + 1
         self.const = const
+        if create_destroy is None:
+            create_destroy = self._createsObject()
+        self.create_destroy = create_destroy
+
+    # Methods that create objects return new COM interface pointers, whose
+    # addresses the runtime may reuse right after another thread released them
+    # (see create_destroy).  Methods that merely get existing objects don't.
+    createPrefixes = ('Create', 'Open', 'Duplicate', 'Enum', 'Finish', 'Load', 'Clone')
+
+    def _createsObject(self):
+        if not self.name.startswith(self.createPrefixes):
+            return False
+        for arg in self.args:
+            if arg.output and isinstance(arg.type, Pointer) and isinstance(arg.type.type, ObjPointer):
+                return True
+        return isinstance(self.type, ObjPointer)
 
     def prototype(self, name=None):
         s = Function.prototype(self, name)
