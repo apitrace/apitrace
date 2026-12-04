@@ -234,7 +234,7 @@ IUnknown = Interface("IUnknown")
 IUnknown.methods = (
 	StdMethod(HRESULT, "QueryInterface", ((REFIID, "riid"), Out(Pointer(ObjPointer(Void)), "ppvObj"))),
 	StdMethod(ULONG, "AddRef", ()),
-	StdMethod(ULONG, "Release", ()),
+	StdMethod(ULONG, "Release", (), create_destroy=True),
 )
 
 

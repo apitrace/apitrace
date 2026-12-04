@@ -119,6 +119,43 @@ namespace trace {
      */
     extern LocalWriter localWriter;
 
+    /**
+     * Serializes the calls that create or destroy objects (the ones flagged
+     * with create_destroy in the specs), for their whole duration.
+     *
+     * The real call is done outside the localWriter mutex, so without this the
+     * runtime can free an object (and hand its address out again to a creation
+     * on another thread) in between the enter and leave events of the
+     * destroying call.  Replaying the trace in leave order would then destroy
+     * the new object.
+     *
+     * This mutex is always taken before localWriter.mutex, never after.  Set
+     * APITRACE_NO_CREATE_DESTROY_LOCK to disable it.
+     */
+    extern std::recursive_mutex createDestroyMutex;
+    extern const bool createDestroyLockEnabled;
+
+    class CreateDestroyGuard {
+    public:
+        CreateDestroyGuard() : locked(createDestroyLockEnabled) {
+            if (locked) {
+                createDestroyMutex.lock();
+            }
+        }
+
+        ~CreateDestroyGuard() {
+            if (locked) {
+                createDestroyMutex.unlock();
+            }
+        }
+
+        CreateDestroyGuard(const CreateDestroyGuard &) = delete;
+        CreateDestroyGuard &operator = (const CreateDestroyGuard &) = delete;
+
+    private:
+        const bool locked;
+    };
+
     void fakeMemcpy(const void *ptr, size_t size);
     void fakeMalloc(const void *ptr, size_t size);
 

@@ -291,6 +291,11 @@ void LocalWriter::flush(void) {
 LocalWriter localWriter;
 
 
+std::recursive_mutex createDestroyMutex;
+
+const bool createDestroyLockEnabled = !getenv("APITRACE_NO_CREATE_DESTROY_LOCK");
+
+
 void fakeMemcpy(const void *ptr, size_t size) {
     assert(ptr);
     if (!size) {

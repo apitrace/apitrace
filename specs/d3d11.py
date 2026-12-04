@@ -2906,3 +2906,10 @@ d3d11.addInterfaces([
     ID3D11LayeredUseCounted,
     IUseCounted2,
 ])
+
+# Creations are serialized with Release calls by the tracer, as the runtime can
+# hand out the address of an object being released on another thread.
+for _device in (ID3D11Device, ID3D11Device1, ID3D11Device2, ID3D11Device3, ID3D11Device4, ID3D11Device5):
+    for _method in _device.methods:
+        if _method.name.startswith('Create'):
+            _method.create_destroy = True

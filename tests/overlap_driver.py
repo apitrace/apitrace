@@ -31,14 +31,22 @@ The tracer doesn't serialize the real call with writing the enter/leave
 events, so a Release(P) on one thread can overlap a call on another thread
 that returns the same P.  The replay order (the leave order) is then wrong.
 
-Whether the overlap happens is up to the scheduler, so the test is skipped
-when the trace has none.  When it does:
+The tracer serializes the calls that create or destroy objects, which prevents
+the overlap.  There are two modes:
+
+--mode=race traces with that disabled (APITRACE_NO_CREATE_DESTROY_LOCK), to
+check how overlaps are detected and repaired.  Whether the overlap happens is
+up to the scheduler, so the test is skipped when the trace has none.  When it
+does:
 
 - apitrace fixup must report it, and repair it with -o;
 - the repaired trace must have no overlaps left, and replay without warnings;
   and
 - the replayers must warn about the original trace (which may crash, so how
   it exits is not checked).
+
+--mode=lock traces normally, and no destroy call may overlap any call on
+another thread.
 '''
 
 
@@ -63,13 +71,20 @@ class OverlapDriver(Driver):
             '--api', metavar='API',
             type='string', dest='api', default='d3d11',
             help='API to trace (default: d3d11)')
+        optparser.add_option(
+            '--mode', metavar='MODE',
+            type='choice', choices=('race', 'lock'), dest='mode', default='race',
+            help='race: trace without the create/destroy lock; lock: trace with it (default: race)')
         return optparser
 
-    def run_(self, cmd, timeout=None):
+    def run_(self, cmd, timeout=None, env=None):
         '''Returns (returncode, output).'''
+        kwargs = {}
+        if env is not None:
+            kwargs['env'] = env
         p = popen(cmd, cwd=self.options.cwd,
                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                  universal_newlines=True, errors='replace')
+                  universal_newlines=True, errors='replace', **kwargs)
         try:
             output, _ = p.communicate(timeout=timeout)
         except subprocess.TimeoutExpired:
@@ -82,16 +97,18 @@ class OverlapDriver(Driver):
         return p.returncode, output
 
     def audit(self, trace):
-        '''Returns the number of fixable overlaps and the number of calls.'''
+        '''Returns the number of fixable overlaps and the number of calls, and
+        the number of destroy calls overlapped by calls on other threads.'''
         ret, output = self.run_([self.options.apitrace, 'fixup', trace])
         sys.stdout.write(output)
         if ret != 0:
             fail('apitrace fixup failed with code %i' % ret)
         mo = re.search(r'^Destroy overlaps fixable: (\d+)', output, re.MULTILINE)
         calls = re.search(r'^Calls: (\d+)', output, re.MULTILINE)
-        if not mo or not calls:
+        overlapped = re.search(r'^Destroy calls overlapped by calls leaving on other threads: (\d+)', output, re.MULTILINE)
+        if not mo or not calls or not overlapped:
             fail('no audit summary in apitrace fixup output')
-        return int(mo.group(1)), int(calls.group(1))
+        return int(mo.group(1)), int(calls.group(1)), int(overlapped.group(1))
 
     def run(self):
         self.parseOptions()
@@ -106,8 +123,14 @@ class OverlapDriver(Driver):
         trace = os.path.join(tmpDir, 'stress.trace')
         repaired = os.path.join(tmpDir, 'repaired.trace')
 
+        env = dict(os.environ)
+        if self.options.mode == 'race':
+            env['APITRACE_NO_CREATE_DESTROY_LOCK'] = '1'
+        else:
+            env.pop('APITRACE_NO_CREATE_DESTROY_LOCK', None)
+
         ret, output = self.run_([self.options.apitrace, 'trace', '-a', self.options.api,
-                                 '-o', trace, '--'] + self.args, timeout=600)
+                                 '-o', trace, '--'] + self.args, timeout=600, env=env)
         sys.stdout.write(output)
         if ret == 125:
             skip('application returned code %i' % ret)
@@ -116,7 +139,15 @@ class OverlapDriver(Driver):
         if not os.path.exists(trace):
             fail('no trace file generated')
 
-        fixable, calls = self.audit(trace)
+        fixable, calls, overlapped = self.audit(trace)
+
+        if self.options.mode == 'lock':
+            if not calls:
+                fail('empty trace')
+            if overlapped:
+                fail('%i destroy calls overlap calls on other threads in spite of the lock' % overlapped)
+            pass_()
+
         if not fixable:
             skip('no overlapping calls in this trace')
         sys.stdout.write('%i overlapping destroy calls\n' % fixable)
@@ -135,7 +166,7 @@ class OverlapDriver(Driver):
         if not re.search(r'^Destroy calls repaired: [1-9]', output, re.MULTILINE):
             fail('no calls repaired')
 
-        fixableAfter, callsAfter = self.audit(repaired)
+        fixableAfter, callsAfter, _ = self.audit(repaired)
         if fixableAfter:
             fail('%i overlaps left after the repair' % fixableAfter)
         if callsAfter != calls:
