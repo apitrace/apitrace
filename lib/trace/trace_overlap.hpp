@@ -32,6 +32,11 @@
  * So if a destroy call is entered, and before it leaves another thread's call
  * returns the same pointer, the creation is replayed first, and then the new
  * object is destroyed.  `apitrace fixup` repairs such traces.
+ *
+ * GL named objects (glGenTextures against glDeleteTextures, etc) have the same
+ * problem, as the driver can reuse a name that another thread is deleting.
+ * These are only detected so far, and kept apart from the pointers: see
+ * nameDestroys.
  */
 
 #pragma once
@@ -84,12 +89,73 @@ public:
     // Destroy calls entered but not left yet, by call number
     std::map<unsigned, Destroy> destroys;
 
+    // GL object namespaces whose names are shared between contexts.  Names
+    // of the other namespaces (framebuffers, vertex arrays, queries, ...)
+    // are per context, and a thread uses one context at a time, so they
+    // can't overlap between threads and are ignored.  Contexts are not
+    // tracked, so any two threads are assumed to share their contexts: this
+    // can only over-report.
+    enum NameSpace {
+        NAMESPACE_NONE = 0,
+        NAMESPACE_TEXTURE,
+        NAMESPACE_BUFFER,
+        NAMESPACE_RENDERBUFFER,
+        NAMESPACE_SAMPLER,
+        NAMESPACE_SHADER_PROGRAM,
+        NAMESPACE_PROGRAM_ARB,
+        NAMESPACE_LIST,
+        NAMESPACE_COUNT
+    };
+
+    static const char *nameSpaceName(NameSpace space);
+
+    struct NameRange {
+        uint64_t first;
+        uint64_t count;
+    };
+
+    struct NameConflict {
+        unsigned no;
+        unsigned thread;
+        const char *name;
+        // The name returned by the call that is also being deleted
+        uint64_t value;
+    };
+
+    // A call deleting GL names (glDeleteTextures, ...)
+    struct NameDestroy {
+        unsigned no;
+        unsigned thread;
+        const char *name;
+        NameSpace space;
+        std::vector<NameRange> ranges;
+        // In the order of the leave events
+        std::vector<NameConflict> conflicts;
+    };
+
+    // GL name deletes entered but not left yet, by call number
+    std::map<unsigned, NameDestroy> nameDestroys;
+
+    bool nameActive(void) const {
+        return !nameDestroys.empty();
+    }
+
+    /**
+     * To be called for every leave event, like leave(), but for GL name
+     * deletes: if the call is one, returns true, and removes it from the
+     * nameDestroys in flight, passing it in finished.  Any call creating a
+     * name being deleted on another thread is recorded as a conflict.
+     */
+    bool leaveName(const Call *call, unsigned thread, const char *name,
+                   NameDestroy &finished);
+
     bool active(void) const {
         return !destroys.empty();
     }
 
     void clear(void) {
         destroys.clear();
+        nameDestroys.clear();
     }
 
     /**
@@ -122,6 +188,12 @@ private:
 
     // Classification of the function signatures, by id.
     std::vector<unsigned char> kinds;
+
+    // Whether the function signatures are GL name deletes, by id (0 is not
+    // known yet, 1 is not, 2 is).
+    std::vector<unsigned char> nameKinds;
+
+    void enterName(const Call *call);
 
     Kind kind(const FunctionSig *sig);
 };

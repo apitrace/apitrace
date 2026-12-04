@@ -386,11 +386,83 @@ def releaseOverlap():
     return w
 
 
+def glDelete(w, name, names, thread):
+    return w.enter(name, ['n', 'names'], {0: len(names), 1: names}, thread=thread)
+
+
+def glGen(w, name, n, thread):
+    return w.enter(name, ['n', 'names'], {0: n}, thread=thread)
+
+
+def glNameOverlap():
+    '''GL name deletes and the creations of the same name on other threads.'''
+    w = Writer()
+    w.header()
+
+    # Another thread generates a texture reusing the name being deleted
+    d = glDelete(w, 'glDeleteTextures', [5], 1)
+    g = glGen(w, 'glGenTextures', 1, 2)
+    w.leave(g, {1: [5]})
+    w.leave(d)
+
+    # Same name, but another namespace
+    d = glDelete(w, 'glDeleteTextures', [6], 1)
+    g = glGen(w, 'glGenBuffers', 1, 2)
+    w.leave(g, {1: [6]})
+    w.leave(d)
+
+    # Same thread
+    d = glDelete(w, 'glDeleteTextures', [7], 1)
+    g = glGen(w, 'glGenTextures', 1, 1)
+    w.leave(g, {1: [7]})
+    w.leave(d)
+
+    # Several names, only one of the generated ones matches
+    d = glDelete(w, 'glDeleteBuffers', [10, 11, 12], 1)
+    g = glGen(w, 'glGenBuffers', 2, 2)
+    w.leave(g, {1: [20, 11]})
+    w.leave(d)
+
+    # Name 0 is not an object
+    d = glDelete(w, 'glDeleteTextures', [0], 1)
+    g = glGen(w, 'glGenTextures', 1, 2)
+    w.leave(g, {1: [0]})
+    w.leave(d)
+
+    # Framebuffers are not shared between contexts
+    d = glDelete(w, 'glDeleteFramebuffers', [3], 1)
+    g = glGen(w, 'glGenFramebuffers', 1, 2)
+    w.leave(g, {1: [3]})
+    w.leave(d)
+
+    # Names returned by glCreateProgram and deleted by glDeleteShader
+    d = w.enter('glDeleteShader', ['shader'], {0: 9}, thread=1)
+    c = w.enter('glCreateProgram', [], {}, thread=2)
+    w.leave(c, {}, 9, True)
+    w.leave(d)
+
+    # Display list range
+    d = w.enter('glDeleteLists', ['list', 'range'], {0: 100, 1: 10}, thread=1)
+    c = w.enter('glGenLists', ['range'], {0: 5}, thread=2)
+    w.leave(c, {}, 105, True)
+    w.leave(d)
+
+    # The generation was before the delete leaves, with the delete entered
+    # after it left: no overlap
+    d = glDelete(w, 'glDeleteTextures', [5], 1)
+    w.leave(d)
+    g = glGen(w, 'glGenTextures', 1, 2)
+    w.leave(g, {1: [5]})
+
+    return w
+
+
 def main():
     outDir = sys.argv[1] if len(sys.argv) > 1 else '.'
     drawRange().save(os.path.join(outDir, 'fixup-draw-range.trace'))
     unpackAlignment().save(os.path.join(outDir, 'fixup-unpack-alignment.trace'))
     releaseOverlap().save(os.path.join(outDir, 'fixup-release-overlap.trace'))
+    glNameOverlap().save(os.path.join(outDir, 'fixup-gl-name-overlap.trace'))
 
 
 if __name__ == '__main__':
