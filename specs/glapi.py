@@ -34,14 +34,27 @@ corner cases correctly.
 """
 
 
+import re
+
 from .stdapi import *
 from .gltypes import *
 from . import glparams
 
 
+# Functions that generate, create or delete objects (names, sync objects,
+# programs, ...), including the vendor variants.  The driver may hand out the
+# name of an object being deleted on another thread (with shared contexts), so
+# the tracer serializes them (see create_destroy), to record them in the order
+# they happen.  glGenerateMipmap and the like don't create objects.
+_createDestroyRe = re.compile(r'^gl(Gen(?!erate)|Create|Delete|FenceSync)')
+
+
 def GlFunction(*args, **kwargs):
     kwargs.setdefault('call', 'APIENTRY')
-    return Function(*args, **kwargs)
+    function = Function(*args, **kwargs)
+    if 'create_destroy' not in kwargs:
+        function.create_destroy = bool(_createDestroyRe.match(function.name))
+    return function
 
 
 def InGlString(charType, length, argName):
