@@ -47,6 +47,10 @@ does:
 
 --mode=lock traces normally, and no destroy call may overlap any call on
 another thread.
+
+--names checks GL names (glGen*/glDelete*) instead of pointers.  These are only
+audited so far, not repaired, so --mode=race just reports the overlaps (and
+skips if there are none), and --mode=lock requires there to be none.
 '''
 
 
@@ -75,6 +79,10 @@ class OverlapDriver(Driver):
             '--mode', metavar='MODE',
             type='choice', choices=('race', 'lock'), dest='mode', default='race',
             help='race: trace without the create/destroy lock; lock: trace with it (default: race)')
+        optparser.add_option(
+            '--names',
+            action='store_true', dest='names', default=False,
+            help='check GL names instead of pointers')
         return optparser
 
     def run_(self, cmd, timeout=None, env=None):
@@ -110,6 +118,18 @@ class OverlapDriver(Driver):
             fail('no audit summary in apitrace fixup output')
         return int(mo.group(1)), int(calls.group(1)), int(overlapped.group(1))
 
+    def auditNames(self, trace):
+        '''Returns the number of GL name overlaps and of delete calls.'''
+        ret, output = self.run_([self.options.apitrace, 'fixup', '-q', trace])
+        sys.stdout.write(output)
+        if ret != 0:
+            fail('apitrace fixup failed with code %i' % ret)
+        deletes = re.search(r'^GL name delete calls: (\d+)', output, re.MULTILINE)
+        overlaps = re.search(r'^GL name overlaps \(audit only\): (\d+)', output, re.MULTILINE)
+        if not deletes or not overlaps:
+            fail('no GL name audit summary in apitrace fixup output')
+        return int(overlaps.group(1)), int(deletes.group(1))
+
     def run(self):
         self.parseOptions()
 
@@ -138,6 +158,19 @@ class OverlapDriver(Driver):
             fail('`apitrace trace` returned code %i' % ret)
         if not os.path.exists(trace):
             fail('no trace file generated')
+
+        if self.options.names:
+            overlaps, deletes = self.auditNames(trace)
+            if not deletes:
+                fail('no GL name delete calls in the trace')
+            if self.options.mode == 'lock':
+                if overlaps:
+                    fail('%i GL name overlaps in spite of the lock' % overlaps)
+                pass_()
+            if not overlaps:
+                skip('no overlapping calls in this trace')
+            sys.stdout.write('%i GL name overlaps detected\n' % overlaps)
+            pass_()
 
         fixable, calls, overlapped = self.audit(trace)
 
