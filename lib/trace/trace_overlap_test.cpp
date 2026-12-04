@@ -51,6 +51,14 @@ const FunctionSig releaseSig = {0, "IFoo::Release", 1, releaseArgs};
 const FunctionSig createSig = {1, "IDevice::CreateFoo", 2, createArgs};
 const FunctionSig drawSig = {2, "IFoo::Draw", 1, drawArgs};
 
+const char *glNamesArgs[] = {"n", "names"};
+
+const FunctionSig deleteTexturesSig = {3, "glDeleteTextures", 2, glNamesArgs};
+const FunctionSig genTexturesSig = {4, "glGenTextures", 2, glNamesArgs};
+const FunctionSig genBuffersSig = {5, "glGenBuffers", 2, glNamesArgs};
+const FunctionSig genFramebuffersSig = {6, "glGenFramebuffers", 2, glNamesArgs};
+const FunctionSig deleteFramebuffersSig = {7, "glDeleteFramebuffers", 2, glNamesArgs};
+
 const unsigned long long A = 0x1000;
 const unsigned long long B = 0x2000;
 const unsigned long long DEVICE = 0x100;
@@ -91,6 +99,35 @@ public:
         writer.beginArg(1);
         writer.beginArray(1);
         writer.writePointer(created);
+        writer.endLeave();
+    }
+
+    // glDelete*(1, &name)
+    unsigned enterDeleteName(const FunctionSig &sig, unsigned thread, unsigned long long name) {
+        unsigned no = writer.beginEnter(&sig, thread);
+        writer.beginArg(0);
+        writer.writeUInt(1);
+        writer.beginArg(1);
+        writer.beginArray(1);
+        writer.writeUInt(name);
+        writer.endEnter();
+        return no;
+    }
+
+    // glGen*(1, &name)
+    unsigned enterGenName(const FunctionSig &sig, unsigned thread) {
+        unsigned no = writer.beginEnter(&sig, thread);
+        writer.beginArg(0);
+        writer.writeUInt(1);
+        writer.endEnter();
+        return no;
+    }
+
+    void leaveGenName(unsigned no, unsigned long long name) {
+        writer.beginLeave(no);
+        writer.beginArg(1);
+        writer.beginArray(1);
+        writer.writeUInt(name);
         writer.endLeave();
     }
 
@@ -226,6 +263,64 @@ TEST(OverlapCheckingParser, Truncated)
     w.enter(releaseSig, 1, A);
     unsigned c = w.enter(createSig, 2, DEVICE);
     w.leaveCreate(c, A);
+
+    OverlapCheckingParser parser;
+    EXPECT_EQ(w.parse(parser), "");
+}
+
+
+// glDeleteTextures enter, glGenTextures enter and leave returning the same
+// name, glDeleteTextures leave
+TEST(OverlapCheckingParser, TextureNameOverlap)
+{
+    TestWriter w(tracePath("overlap-texture.trace"));
+
+    unsigned d = w.enterDeleteName(deleteTexturesSig, 1, 5);
+    unsigned g = w.enterGenName(genTexturesSig, 2);
+    w.leaveGenName(g, 5);
+    w.leave(d);
+
+    OverlapCheckingParser parser;
+    std::string warnings = w.parse(parser);
+
+    EXPECT_NE(warnings.find("call 0 glDeleteTextures on thread 1 overlaps call 1 glGenTextures on thread 2, "
+                            "which returned the same texture name 5"),
+              std::string::npos) << warnings;
+}
+
+
+// Same name, but another namespace, the same thread, or a namespace that is
+// not shared between contexts
+TEST(OverlapCheckingParser, NameNoOverlap)
+{
+    TestWriter w(tracePath("overlap-name-none.trace"));
+
+    unsigned d = w.enterDeleteName(deleteTexturesSig, 1, 5);
+    unsigned g = w.enterGenName(genBuffersSig, 2);
+    w.leaveGenName(g, 5);
+    w.leave(d);
+
+    d = w.enterDeleteName(deleteTexturesSig, 1, 6);
+    g = w.enterGenName(genTexturesSig, 1);
+    w.leaveGenName(g, 6);
+    w.leave(d);
+
+    d = w.enterDeleteName(deleteFramebuffersSig, 1, 7);
+    g = w.enterGenName(genFramebuffersSig, 2);
+    w.leaveGenName(g, 7);
+    w.leave(d);
+
+    // Not overlapped at all
+    d = w.enterDeleteName(deleteTexturesSig, 1, 8);
+    w.leave(d);
+    g = w.enterGenName(genTexturesSig, 2);
+    w.leaveGenName(g, 8);
+
+    // Name 0 is nothing
+    d = w.enterDeleteName(deleteTexturesSig, 1, 0);
+    g = w.enterGenName(genTexturesSig, 2);
+    w.leaveGenName(g, 0);
+    w.leave(d);
 
     OverlapCheckingParser parser;
     EXPECT_EQ(w.parse(parser), "");

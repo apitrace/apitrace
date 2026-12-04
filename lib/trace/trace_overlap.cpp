@@ -513,6 +513,21 @@ OverlapCheckingParser::handleEnter(Call *call)
 }
 
 
+bool
+OverlapCheckingParser::mayWarn(void)
+{
+    static const unsigned maxWarnings = 5;
+
+    if (warnings++ < maxWarnings) {
+        return true;
+    }
+    if (warnings == maxWarnings + 1) {
+        std::cerr << "warning: further overlapping calls not reported\n";
+    }
+    return false;
+}
+
+
 void
 OverlapCheckingParser::handleLeave(Call *leave)
 {
@@ -520,8 +535,22 @@ OverlapCheckingParser::handleLeave(Call *leave)
     // thread, name, and all arguments.
     Parser::handleLeave(leave);
 
-    if (!completed || !detector.active()) {
+    if (!completed || (!detector.active() && !detector.nameActive())) {
         return;
+    }
+
+    OverlapDetector::NameDestroy finishedName;
+    if (detector.leaveName(completed, completed->thread_id, completed->sig->name, finishedName) &&
+        !finishedName.conflicts.empty() && mayWarn()) {
+        const OverlapDetector::NameConflict &c = finishedName.conflicts[0];
+        std::cerr << "warning: call " << finishedName.no << " " << finishedName.name
+                  << " on thread " << finishedName.thread
+                  << " overlaps call " << c.no << " " << c.name
+                  << " on thread " << c.thread
+                  << ", which returned the same " << OverlapDetector::nameSpaceName(finishedName.space)
+                  << " name " << c.value
+                  << ", so they are replayed in the wrong order;"
+                     " replaying may fail (`apitrace fixup` can't repair GL names yet)\n";
     }
 
     OverlapDetector::Destroy finished;
@@ -531,25 +560,19 @@ OverlapCheckingParser::handleLeave(Call *leave)
         return;
     }
 
-    static const unsigned maxWarnings = 5;
-
     for (const OverlapDetector::Conflict &c : finished.conflicts) {
         if (c.kind != OverlapDetector::CONFLICT_RETURN) {
             continue;
         }
-        if (warnings++ >= maxWarnings) {
-            if (warnings == maxWarnings + 1) {
-                std::cerr << "warning: further overlapping calls not reported\n";
-            }
-            return;
+        if (mayWarn()) {
+            std::cerr << "warning: call " << finished.no << " " << finished.name
+                      << "(0x" << std::hex << finished.pointer << std::dec
+                      << ") on thread " << finished.thread
+                      << " overlaps call " << c.no << " " << c.name
+                      << " on thread " << c.thread
+                      << ", which returned the same pointer, so they are replayed in the wrong order;"
+                         " replaying may crash.  Repair the trace with `apitrace fixup -o`\n";
         }
-        std::cerr << "warning: call " << finished.no << " " << finished.name
-                  << "(0x" << std::hex << finished.pointer << std::dec
-                  << ") on thread " << finished.thread
-                  << " overlaps call " << c.no << " " << c.name
-                  << " on thread " << c.thread
-                  << ", which returned the same pointer, so they are replayed in the wrong order;"
-                     " replaying may crash.  Repair the trace with `apitrace fixup -o`\n";
         return;
     }
 }
