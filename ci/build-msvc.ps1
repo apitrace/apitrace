@@ -105,40 +105,55 @@ if ($arch -eq 'x86') {
 # so that results don't depend on the machine's GPU (or lack thereof).  The
 # tracer and glretrace honor TRACE_LIBGL.
 #
-# Binaries from https://github.com/mmozeiko/build-mesa/releases (single-DLL
-# llvmpipe builds, statically linked, no extra DLL dependencies).
+# Binaries from https://github.com/apitrace/build-mesa/releases (single-DLL
+# llvmpipe builds, statically linked, no extra DLL dependencies, with PDBs).
 #
 # It can also be installed system-wide as the software OpenGL ICD (MSOGL), see
 # https://docs.mesa3d.org/drivers/llvmpipe.html#windows
 $traceLibGl = $Env:TRACE_LIBGL
 if ($arch -eq 'x86' -and !$traceLibGl) {
-    $mesaVersion = '26.3.1'
-    $mesaDigests = @{
-        x64 = '08145a3717e0c1be0d97b74b53070f14eb39cb2f7de22f84fe20d1a581299c12'
-        x86 = 'af82e5ec8d8b6e89ccc662bfafecc2f14587964d6ec56833af4ab22b2808b370'
-    }
+    $mesaRelease = '26.3.1'
     $mesaArch = if ($target -eq 'win64') { 'x64' } else { 'x86' }
-    $mesaArchive = "mesa-llvmpipe-$mesaArch-$mesaVersion.7z"
-    $mesaArchivePath = "downloads\$mesaArchive"
-    $mesaDir = "downloads\mesa\$mesaArch"
+    # A directory of its own, so archives of other origins with the same names
+    # (e.g. formerly from mmozeiko/build-mesa) aren't picked up.
+    $mesaDownloadsDir = "downloads\apitrace-build-mesa-$mesaRelease"
+    $mesaDir = "$mesaDownloadsDir\$mesaArch"
+    $mesaFiles = @(
+        ,@("mesa-llvmpipe-$mesaArch-$mesaRelease.7z", 'opengl32.dll')
+    )
+    # Debug symbols (PDBs) are only useful for local debugging
+    if ($Env:GITHUB_ACTIONS -ne 'true') {
+        $mesaFiles += ,@("mesa-llvmpipe-$mesaArch-$mesaRelease-pdb.7z", 'opengl32.pdb')
+    }
+    $mesaDigests = @{
+        "mesa-llvmpipe-x64-$mesaRelease.7z" = '78747cf3e4f364c8087150d88f1785f514f4168239c4c1a813dc227eb9860e50'
+        "mesa-llvmpipe-x64-$mesaRelease-pdb.7z" = '9dd771d5aaee96823be955035cd16ebd7d8ba4cf05a586b9186ae7f7400daf4d'
+        "mesa-llvmpipe-x86-$mesaRelease.7z" = 'c8eee81dc02b2b5480db123b278936362348e2da24c567aca8fe8d05ad5cc607'
+        "mesa-llvmpipe-x86-$mesaRelease-pdb.7z" = '0aed832fcff4370b1ff33909ec909f9b7d156a8b0f39c69ae519ec062280c7b1'
+    }
 
-    if (!(Test-Path "$mesaDir\opengl32.dll" -PathType Leaf)) {
-        New-Item -ItemType Directory -Force downloads | Out-Null
+    foreach ($mesaFile in $mesaFiles) {
+        $mesaArchive, $mesaMember = $mesaFile
+        if (Test-Path "$mesaDir\$mesaMember" -PathType Leaf) {
+            continue
+        }
 
+        New-Item -ItemType Directory -Force $mesaDownloadsDir | Out-Null
+        $mesaArchivePath = "$mesaDownloadsDir\$mesaArchive"
         if (!(Test-Path $mesaArchivePath -PathType Leaf)) {
-            $mesaUrl = "https://github.com/mmozeiko/build-mesa/releases/download/$mesaVersion/$mesaArchive"
+            $mesaUrl = "https://github.com/apitrace/build-mesa/releases/download/$mesaRelease/$mesaArchive"
             Write-Host "Downloading $mesaUrl ..."
             Invoke-WebRequest -Uri $mesaUrl -OutFile $mesaArchivePath
         }
 
         $mesaDigest = (Get-FileHash $mesaArchivePath -Algorithm SHA256).Hash.ToLower()
-        if ($mesaDigest -ne $mesaDigests[$mesaArch]) {
+        if ($mesaDigest -ne $mesaDigests[$mesaArchive]) {
             Remove-Item $mesaArchivePath
-            throw "SHA-256 mismatch for ${mesaArchive}: expected $($mesaDigests[$mesaArch]), got $mesaDigest"
+            throw "SHA-256 mismatch for ${mesaArchive}: expected $($mesaDigests[$mesaArchive]), got $mesaDigest"
         }
 
         Write-Host "Extracting $mesaArchive to $mesaDir ..."
-        Exec { 7z x -y "-o$mesaDir" $mesaArchivePath opengl32.dll | Out-Null }
+        Exec { 7z x -y "-o$mesaDir" $mesaArchivePath $mesaMember | Out-Null }
     }
 
     $traceLibGl = (Resolve-Path "$mesaDir\opengl32.dll").ProviderPath
