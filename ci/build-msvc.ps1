@@ -118,13 +118,13 @@ if ($arch -eq 'x86' -and !$traceLibGl) {
     # (e.g. formerly from mmozeiko/build-mesa) aren't picked up.
     $mesaDownloadsDir = "downloads\apitrace-build-mesa-$mesaRelease"
     $mesaDir = "$mesaDownloadsDir\$mesaArch"
+    # The PDB (about 10 MB) is needed not only for local debugging, but also for
+    # symbolized backtraces of crashes in the tests (on x86, without it the
+    # stack walk can't even get through Mesa's frames), as replay_crash checks.
     $mesaFiles = @(
         ,@("mesa-llvmpipe-$mesaArch-$mesaRelease.7z", 'opengl32.dll')
+        ,@("mesa-llvmpipe-$mesaArch-$mesaRelease-pdb.7z", 'opengl32.pdb')
     )
-    # Debug symbols (PDBs) are only useful for local debugging
-    if ($Env:GITHUB_ACTIONS -ne 'true') {
-        $mesaFiles += ,@("mesa-llvmpipe-$mesaArch-$mesaRelease-pdb.7z", 'opengl32.pdb')
-    }
     $mesaDigests = @{
         "mesa-llvmpipe-x64-$mesaRelease.7z" = '78747cf3e4f364c8087150d88f1785f514f4168239c4c1a813dc227eb9860e50'
         "mesa-llvmpipe-x64-$mesaRelease-pdb.7z" = '9dd771d5aaee96823be955035cd16ebd7d8ba4cf05a586b9186ae7f7400daf4d'

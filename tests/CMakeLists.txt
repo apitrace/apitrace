@@ -35,6 +35,15 @@ set (TRACE_LIBGL "" CACHE FILEPATH "OpenGL library to use when tracing/retracing
 set (TEST_ENVIRONMENT)
 if (TRACE_LIBGL)
     list (APPEND TEST_ENVIRONMENT "TRACE_LIBGL=${TRACE_LIBGL}")
+    if (WIN32)
+        # DbgHelp doesn't search the modules' directories for PDBs, so point
+        # the symbol path at TRACE_LIBGL's, so that crashes inside it get
+        # symbolized backtraces (e.g., with Mesa's PDBs from
+        # https://github.com/apitrace/build-mesa).
+        get_filename_component (TRACE_LIBGL_DIR "${TRACE_LIBGL}" DIRECTORY)
+        file (TO_NATIVE_PATH "${TRACE_LIBGL_DIR}" TRACE_LIBGL_DIR)
+        list (APPEND TEST_ENVIRONMENT "_NT_SYMBOL_PATH=${TRACE_LIBGL_DIR}")
+    endif ()
 endif ()
 
 find_package (Python3 REQUIRED)

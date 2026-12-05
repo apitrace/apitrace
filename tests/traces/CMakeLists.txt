@@ -23,7 +23,23 @@ if (APITRACE_EXECUTABLE AND APITRACE_SOURCE_DIR)
             --expect "caught an unhandled exception"
             --expect "^5 glTexImage2D\\(target = GL_TEXTURE_2D, .*pixels = 0x10\\)$"
         )
-        if (WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+        if (TRACE_LIBGL)
+            get_filename_component (TRACE_LIBGL_PDB "${TRACE_LIBGL}" DIRECTORY)
+            get_filename_component (TRACE_LIBGL_NAME "${TRACE_LIBGL}" NAME_WE)
+            set (TRACE_LIBGL_PDB "${TRACE_LIBGL_PDB}/${TRACE_LIBGL_NAME}.pdb")
+        endif ()
+        if (WIN32 AND TRACE_LIBGL AND EXISTS "${TRACE_LIBGL_PDB}")
+            # With the PDB next to the driver (e.g., Mesa from
+            # https://github.com/apitrace/build-mesa), found via
+            # _NT_SYMBOL_PATH (see TEST_ENVIRONMENT), the driver frames are
+            # symbolized, and the stack walk gets through them back into
+            # glretrace, on x86 too.
+            list (APPEND CRASH_EXPECT
+                --expect "^apitrace: backtrace:$"
+                --expect "^apitrace:   [0-9a-f]+  \\S+\\+0x[0-9a-f]+  _mesa_TexImage2D\\+0x"
+                --expect "^apitrace:   [0-9a-f]+  glretrace\\.exe\\+0x[0-9a-f]+  retrace_glTexImage2D\\+0x"
+            )
+        elseif (WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
             # On x86 the stack walk can't get past driver frames without frame
             # pointers or debug info, so just check that a frame was logged.
             list (APPEND CRASH_EXPECT

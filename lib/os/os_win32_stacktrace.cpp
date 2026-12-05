@@ -430,7 +430,7 @@ helperThreadProc(LPVOID lpParameter)
 
     // Use DbgHelp's default symbol search path, which includes the current
     // directory, _NT_SYMBOL_PATH, and _NT_ALTERNATE_SYMBOL_PATH, besides the
-    // module directory and the PDB path embedded in the module.
+    // PDB path embedded in the module -- but not the module's directory.
     BOOL bSymInitialized = pfnSymInitialize(hProcess, NULL, TRUE);
     if (!bSymInitialized) {
         log("apitrace: warning: SymInitialize failed (%lu)\n", (unsigned long)GetLastError());
