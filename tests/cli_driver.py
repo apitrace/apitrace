@@ -37,8 +37,7 @@ class CliDriver(Driver):
     def do_apitrace(self, args):
         cmd = [self.options.apitrace] + args.split()
  
-        print(" ".join(cmd))
-        proc = subprocess.Popen(cmd, stdout = subprocess.PIPE, universal_newlines=True)
+        proc = popen(cmd, stdout = subprocess.PIPE, universal_newlines=True)
         self.output = proc.communicate()[0]
 
         proc.wait()
