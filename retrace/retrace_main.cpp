@@ -225,14 +225,20 @@ public:
     void operator=(RetraceWatchdog const&) = delete;
 };
 
+static void
+dumpStateIfRequested(trace::Call &call);
+
+
 /**
  * Called when we are about to present.
  *
  * This is necessary presentation modes discard the presented contents, so we
  * must take the snapshot before the actual present call.
+ *
+ * Likewise for the state (which includes images), when dumpState is set.
  */
 void
-frameComplete(trace::Call &call)
+frameComplete(trace::Call &call, bool dumpState)
 {
     ++frameNo;
     bool bNeedFrameDelay = perFrameDelayUsec || minFrameDurationUsec;
@@ -261,6 +267,10 @@ frameComplete(trace::Call &call)
         if (call.no >= snapshotFrequency.getLast()) {
             exit(0);
         }
+    }
+
+    if (dumpState) {
+        dumpStateIfRequested(call);
     }
 
     if (bNeedFrameDelay) {
@@ -396,6 +406,24 @@ takeSnapshot(unsigned call_no, bool backBuffer)
 }
 
 
+static void
+dumpStateIfRequested(trace::Call &call)
+{
+    // dumpStateCallNo is 0 when fetching default state
+    if (call.no == dumpStateCallNo || dumpStateCallNo == 0) {
+        if (dumper->canDump()) {
+            StateWriter *writer = stateWriterFactory(std::cout);
+            dumper->dumpState(*writer);
+            delete writer;
+            exit(0);
+        } else if (dumpStateCallNo != 0) {
+            std::cerr << call.no << ": error: failed to dump state\n";
+            exit(1);
+        }
+    }
+}
+
+
 /**
  * Retrace one call.
  *
@@ -423,18 +451,7 @@ retraceCall(trace::Call *call) {
         }
     }
 
-    // dumpStateCallNo is 0 when fetching default state
-    if (call->no == dumpStateCallNo || dumpStateCallNo == 0) {
-        if (dumper->canDump()) {
-            StateWriter *writer = stateWriterFactory(std::cout);
-            dumper->dumpState(*writer);
-            delete writer;
-            exit(0);
-        } else if (dumpStateCallNo != 0) {
-            std::cerr << call->no << ": error: failed to dump state\n";
-            exit(1);
-        }
-    }
+    dumpStateIfRequested(*call);
 }
 
 

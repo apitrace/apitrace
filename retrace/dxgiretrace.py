@@ -561,7 +561,7 @@ class D3DRetracer(Retracer):
                 # Note which back buffer is being presented, while it still is.
                 print(r'    d3dstate::notifyPresent(_this);')
             print(r'    if ((Flags & DXGI_PRESENT_TEST) == 0) {')
-            print(r'        retrace::frameComplete(call);')
+            print(r'        retrace::frameComplete(call, true);')
             print(r'    }')
 
         if 'pSharedResource' in method.argNames():

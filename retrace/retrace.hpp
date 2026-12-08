@@ -286,7 +286,7 @@ void
 addCallbacks(retrace::Retracer &retracer);
 
 void
-frameComplete(trace::Call &call);
+frameComplete(trace::Call &call, bool dumpState = false);
 
 
 /**

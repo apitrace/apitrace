@@ -275,7 +275,7 @@ class D3DRetracer(Retracer):
         if method.name in ('Present', 'PresentEx'):
             if interface.name.startswith('IDirect3DSwapChain9'):
                 print(r'    d3d9scDumper.bindDevice(_this);')
-            print(r'    retrace::frameComplete(call);')
+            print(r'    retrace::frameComplete(call, true);')
             print(r'    hDestWindowOverride = NULL;')
 
         # Ensure textures can be locked when dumping
