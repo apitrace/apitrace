@@ -351,6 +351,99 @@ class D3DCommonTracer(DllTracer):
                 print('    if (_desc.Dimension == D3D12_RESOURCE_DIMENSION_BUFFER)')
                 print('        %s->m_FakeAddress = g_D3D12AddressSlabs.RegisterSlab(%s->m_pInstance->GetGPUVirtualAddress());' % (resource_name, resource_name))
 
+    def traceFunctionImpl(self, function):
+        if function.name == 'DXGID3D10CreateDevice':
+            self.implementDXGID3D10CreateDevice(function)
+            return
+        DllTracer.traceFunctionImpl(self, function)
+
+    def implementDXGID3D10CreateDevice(self, function):
+        # This is an undocumented function, called by d3d10.dll/d3d10core.dll.
+        #
+        # On Windows it takes 6 arguments (modern versions are just a stub that
+        # returns E_NOTIMPL), which is what we trace/unwrap.
+        #
+        # But WINE's version takes 7 arguments -- the number of feature levels
+        # follows the pointer to them, pushing the output device pointer to the
+        # 7th argument -- and its d3d10core.dll passes the d3d11.dll it loaded
+        # (which resolves to our wrapper, which doesn't export
+        # D3D11CoreCreateDevice) so that DXGI can look up D3D11CoreCreateDevice
+        # in it.  Because the number of arguments differs, which __stdcall can't
+        # cope with on 32-bit, when running under WINE tail-jump to the real
+        # function (with the module replaced by the real d3d11.dll), leaving the
+        # stack as the caller set it up.
+        print(r'extern "C" PRIVATE')
+        print(r'HRESULT __stdcall DXGID3D10CreateDeviceImpl(HMODULE hModule, IDXGIFactory * pFactory, IDXGIAdapter * pAdapter, UINT Flags, const IUnknown * pUnknown, void * * ppDevice) {')
+        print(r'    WrapIDXGIFactory::_unwrap(__FUNCTION__, &pFactory);')
+        print(r'    WrapIDXGIAdapter::_unwrap(__FUNCTION__, &pAdapter);')
+        print(r'    return _DXGID3D10CreateDevice(hModule, pFactory, pAdapter, Flags, pUnknown, ppDevice);')
+        print(r'}')
+        print()
+        print(r'#if defined(__GNUC__) && (defined(__i386__) || defined(__x86_64__))')
+        print(r'#  define ASM_STR_(x) #x')
+        print(r'#  define ASM_STR(x) ASM_STR_(x)')
+        print(r'#  define ASM_SYM(name) ASM_STR(__USER_LABEL_PREFIX__) #name')
+        print(r'extern "C" HMODULE DXGID3D10CreateDeviceModule __attribute__((used)) = NULL;')
+        print(r'')
+        print(r'// Returns the real function if running under WINE, or NULL otherwise.')
+        print(r'extern "C" PRIVATE')
+        print(r'void * __cdecl DXGID3D10CreateDeviceResolve(void) {')
+        print(r'    static void * const pfn = []() -> void * {')
+        print(r'        HMODULE hNtDll = GetModuleHandleA("ntdll.dll");')
+        print(r'        if (!hNtDll || !GetProcAddress(hNtDll, "wine_get_version")) {')
+        print(r'            return nullptr;')
+        print(r'        }')
+        print(r'        DXGID3D10CreateDeviceModule = g_modD3D11.getModule();')
+        print(r'        return reinterpret_cast<void *>(g_modDXGI.getProcAddress("DXGID3D10CreateDevice"));')
+        print(r'    }();')
+        print(r'    return pfn;')
+        print(r'}')
+        print(r'')
+        print(r'#  if defined(__x86_64__)')
+        print(r'asm(')
+        print(r'    ".text\n"')
+        print(r'    ".globl " ASM_SYM(DXGID3D10CreateDevice) "\n"')
+        print(r'    ASM_SYM(DXGID3D10CreateDevice) ":\n"')
+        print(r'    // Preserve the register arguments across the call')
+        print(r'    "    pushq %rcx\n"')
+        print(r'    "    pushq %rdx\n"')
+        print(r'    "    pushq %r8\n"')
+        print(r'    "    pushq %r9\n"')
+        print(r'    "    subq $40, %rsp\n"')
+        print(r'    "    call " ASM_SYM(DXGID3D10CreateDeviceResolve) "\n"')
+        print(r'    "    addq $40, %rsp\n"')
+        print(r'    "    popq %r9\n"')
+        print(r'    "    popq %r8\n"')
+        print(r'    "    popq %rdx\n"')
+        print(r'    "    popq %rcx\n"')
+        print(r'    "    testq %rax, %rax\n"')
+        print(r'    "    jz 1f\n"')
+        print(r'    "    movq " ASM_SYM(DXGID3D10CreateDeviceModule) "(%rip), %rcx\n"')
+        print(r'    "    jmp *%rax\n"')
+        print(r'    "1:  jmp " ASM_SYM(DXGID3D10CreateDeviceImpl) "\n"')
+        print(r');')
+        print(r'#  else')
+        print(r'asm(')
+        print(r'    ".text\n"')
+        print(r'    ".globl " ASM_SYM(DXGID3D10CreateDevice) "\n"')
+        print(r'    ASM_SYM(DXGID3D10CreateDevice) ":\n"')
+        print(r'    "    call " ASM_SYM(DXGID3D10CreateDeviceResolve) "\n"')
+        print(r'    "    testl %eax, %eax\n"')
+        print(r'    "    jz 1f\n"')
+        print(r'    "    movl " ASM_SYM(DXGID3D10CreateDeviceModule) ", %ecx\n"')
+        print(r'    "    movl %ecx, 4(%esp)\n"')
+        print(r'    "    jmp *%eax\n"')
+        print(r'    "1:  jmp " ASM_SYM(DXGID3D10CreateDeviceImpl@24) "\n"')
+        print(r');')
+        print(r'#  endif')
+        print(r'#else')
+        print(r'extern "C" PUBLIC')
+        print(r'HRESULT __stdcall DXGID3D10CreateDevice(HMODULE hModule, IDXGIFactory * pFactory, IDXGIAdapter * pAdapter, UINT Flags, const IUnknown * pUnknown, void * * ppDevice) {')
+        print(r'    return DXGID3D10CreateDeviceImpl(hModule, pFactory, pAdapter, Flags, pUnknown, ppDevice);')
+        print(r'}')
+        print(r'#endif')
+        print()
+
     def invokeFunction(self, function):
         if function.name.startswith('D3D12CreateDevice'):
             # Setup SEH to handle persistent mapping

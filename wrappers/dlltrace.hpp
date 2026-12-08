@@ -49,8 +49,8 @@ public:
         }
     }
 
-    PROC
-    getProcAddress(LPCSTR lpProcName)
+    HMODULE
+    getModule()
     {
         if (!m_hModule) {
             char szSystemDir[MAX_PATH] = {0};
@@ -65,10 +65,17 @@ public:
             sDllPath += m_szName;
             sDllPath += ".dll";
             m_hModule = LoadLibraryA(sDllPath.c_str());
-            if (!m_hModule) {
-                return nullptr;
-            }
         }
-        return GetProcAddress(m_hModule, lpProcName);
+        return m_hModule;
+    }
+
+    PROC
+    getProcAddress(LPCSTR lpProcName)
+    {
+        HMODULE hModule = getModule();
+        if (!hModule) {
+            return nullptr;
+        }
+        return GetProcAddress(hModule, lpProcName);
     }
 };
