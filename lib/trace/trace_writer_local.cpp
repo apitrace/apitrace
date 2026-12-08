@@ -306,7 +306,14 @@ void fakeMemcpy(const void *ptr, size_t size) {
            mi.Protect & (PAGE_READONLY|PAGE_READWRITE)) {
         maxSize = (const uint8_t *)mi.BaseAddress + mi.RegionSize - (const uint8_t *)ptr;
     }
-    if (maxSize < size) {
+    // Under WINE, memory mapped by native (Unix) drivers, such as buffer
+    // mappings, is unknown to WINE's virtual memory manager, so VirtualQuery
+    // can't be trusted.
+    static const bool isWine = []() {
+        HMODULE hNtDll = GetModuleHandleA("ntdll.dll");
+        return hNtDll && GetProcAddress(hNtDll, "wine_get_version") != nullptr;
+    }();
+    if (maxSize < size && !isWine) {
         os::log("apitrace: warning: %u: clamping size from %zu to %zu\n", _call, size, maxSize);
         size = maxSize;
     }
