@@ -53,6 +53,15 @@ endif ()
 
 find_package (Python3 REQUIRED)
 
+# `apitrace diff` and `apitrace diff-images` run "python", which doesn't exist
+# in WINE.  Build a python.exe which runs the host's Python (to be installed in
+# the WINE prefix, see ci/build-mingw.sh).
+if (CMAKE_CROSSCOMPILING_EMULATOR MATCHES "[Ww]ine")
+    add_executable (wine_python wine/python.c)
+    set_target_properties (wine_python PROPERTIES OUTPUT_NAME python)
+    configure_file (wine/python.sh ${CMAKE_CURRENT_BINARY_DIR}/python.sh COPYONLY)
+endif ()
+
 if (WIN32)
     set (PKG_CONFIG_FOUND FALSE CACHE BOOL "" FORCE)
     set (PKG_CONFIG_EXECUTABLE NOTFOUND CACHE FILEPATH "" FORCE)
