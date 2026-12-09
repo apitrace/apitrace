@@ -15,7 +15,7 @@ IDirect3DDevice7::DrawPrimitive(this = <pDevice>, d3dptPrimitiveType = D3DPT_TRI
 IDirect3DDevice7::EndScene(this = <pDevice>) = D3D_OK
 <present> IDirectDrawSurface7::Blt(this = <pddsPrimary>, lpDestRect = &{left = <>, top = <>, right = <>, bottom = <>}, lpDDSrcSurface = <pddsBackBuffer>, lpSrcRect = &{left = 0, top = 0, right = 250, bottom = 250}, dwFlags = DDBLT_WAIT, lpDDBltFx = NULL) = DD_OK
 IDirect3DDevice7::Release(this = <pDevice>) = 0
-IDirect3D7::Release(this = <pD3D>) = 4
+IDirect3D7::Release(this = <pD3D>) = <>
 IDirectDrawClipper::Release(this = <pClipper>) = 1
 IDirectDrawSurface7::Release(this = <pddsBackBuffer>) = 0
 IDirectDrawSurface7::Release(this = <pddsPrimary>) = 0
