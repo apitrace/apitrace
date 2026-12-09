@@ -81,8 +81,8 @@ jobs:
         path: build/docker-ubuntu-22.04/apitrace-*.tar.bz2
         if-no-files-found: error
 
-  ubuntu-arm64-cross:
-    runs-on: ubuntu-24.04
+  ubuntu-arm64:
+    runs-on: ubuntu-24.04-arm
     env:
       PACKAGE: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/')) }}
     steps:
@@ -92,12 +92,12 @@ jobs:
         submodules: recursive
     - uses: docker/setup-buildx-action@v4
     - uses: crazy-max/ghaction-github-runtime@v4
-    - run: ci/build-ubuntu-arm64-cross.sh
+    - run: ci/build-ubuntu-arm64-native.sh
     - if: env.PACKAGE == 'true'
       uses: actions/upload-artifact@v7
       with:
         name: apitrace-ubuntu-arm64
-        path: build/docker-ubuntu-arm64-cross/apitrace-*.tar.bz2
+        path: build/docker-ubuntu-arm64-native/apitrace-*.tar.bz2
         if-no-files-found: error
 
   mingw32:
@@ -166,7 +166,7 @@ jobs:
   # Update https://apitrace.github.io/#download binaries
   downloads:
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
-    needs: [ubuntu-22_04, ubuntu-arm64-cross, msvc]
+    needs: [ubuntu-22_04, ubuntu-arm64, msvc]
     runs-on: ubuntu-latest
     steps:
     - env:
@@ -175,7 +175,7 @@ jobs:
 
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
-    needs: [ubuntu-22_04, ubuntu-arm64-cross, msvc]
+    needs: [ubuntu-22_04, ubuntu-arm64, msvc]
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
