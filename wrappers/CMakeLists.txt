@@ -38,6 +38,18 @@ function (target_linker_version_script target version_script)
     endif ()
 endfunction ()
 
+# Tracing DLLs on MinGW need a custom entry point, see DllMainStartup in
+# lib/trace/trace_writer_local.cpp.
+function (target_trace_dll_entry target)
+    if (MINGW)
+        if (CMAKE_SIZEOF_VOID_P EQUAL 4)
+            target_link_options (${target} PRIVATE "-Wl,--entry=_DllMainStartup@12")
+        else ()
+            target_link_options (${target} PRIVATE "-Wl,--entry=DllMainStartup")
+        endif ()
+    endif ()
+endfunction ()
+
 if (NOT WIN32 AND NOT APPLE)
     # Prevent symbol relocations internal to our wrapper library to be
     # overwritten by the application.  And fail if there are missing
@@ -120,6 +132,7 @@ if (WIN32)
             PREFIX ""
             OUTPUT_NAME ddraw
         )
+        target_trace_dll_entry (ddrawtrace)
         install (TARGETS ddrawtrace LIBRARY DESTINATION ${WRAPPER_INSTALL_DIR})
         install_pdb (ddrawtrace DESTINATION ${WRAPPER_INSTALL_DIR})
     endif ()
@@ -154,6 +167,7 @@ if (WIN32)
             PREFIX ""
             OUTPUT_NAME d3d8
         )
+        target_trace_dll_entry (d3d8trace)
         install (TARGETS d3d8trace LIBRARY DESTINATION ${WRAPPER_INSTALL_DIR})
         install_pdb (d3d8trace DESTINATION ${WRAPPER_INSTALL_DIR})
     endif ()
@@ -189,6 +203,7 @@ if (WIN32)
             PREFIX ""
             OUTPUT_NAME d3d9
         )
+        target_trace_dll_entry (d3d9trace)
         install (TARGETS d3d9trace LIBRARY DESTINATION ${WRAPPER_INSTALL_DIR})
         install_pdb (d3d9trace DESTINATION ${WRAPPER_INSTALL_DIR})
     endif ()
@@ -231,6 +246,7 @@ if (WIN32)
         set_target_properties (dxgitrace
             PROPERTIES PREFIX ""
         )
+        target_trace_dll_entry (dxgitrace)
         install (TARGETS dxgitrace RUNTIME DESTINATION ${WRAPPER_INSTALL_DIR})
         install_pdb (dxgitrace DESTINATION ${WRAPPER_INSTALL_DIR})
 
@@ -341,6 +357,7 @@ if (WIN32)
         set_target_properties (d2d1trace
             PROPERTIES PREFIX ""
         )
+        target_trace_dll_entry (d2d1trace)
         install (TARGETS d2d1trace LIBRARY DESTINATION ${WRAPPER_INSTALL_DIR})
         install_pdb (d2d1trace DESTINATION ${WRAPPER_INSTALL_DIR})
     endif ()
@@ -376,6 +393,7 @@ if (WIN32)
         PREFIX ""
         OUTPUT_NAME opengl32
     )
+    target_trace_dll_entry (wgltrace)
     install (TARGETS wgltrace LIBRARY DESTINATION ${WRAPPER_INSTALL_DIR})
     install_pdb (wgltrace DESTINATION ${WRAPPER_INSTALL_DIR})
 

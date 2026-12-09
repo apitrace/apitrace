@@ -464,3 +464,47 @@ NTSTATUS fakeWaitForMultipleObjects(DWORD nRealCount, const HANDLE* lpRealHandle
 
 } /* namespace trace */
 
+
+#if defined(_WIN32) && defined(__MINGW32__)
+
+/*
+ * Don't let the MinGW C/C++ runtime run static destructors when the process
+ * terminates.
+ *
+ * MinGW (GCC) emulates __thread with heap allocated per-thread arrays, which
+ * the runtime's TLS callback frees on DLL_PROCESS_DETACH, i.e., *before* the
+ * entry point is called for the same event, and therefore before static
+ * destructors run.  Those destructors (libstdc++'s ios_base::Init, locale
+ * and exception state) then touch __thread variables, so libgcc's
+ * __emutls_get_address reallocates the already freed array, which fails with
+ * some heaps (observed with WINE), and aborts the process.
+ *
+ * So, like inject/injectee_iat.cpp, use a custom entry point (see
+ * target_trace_dll_entry in wrappers/CMakeLists.txt) which, when the process
+ * is terminating, only flushes and closes the trace file, and skips the
+ * runtime's own cleanup.  Everything else is reclaimed by the OS.
+ *
+ * Normal unloads (FreeLibrary) go through the runtime as usual.
+ */
+
+#  pragma GCC optimize ("no-stack-protector")
+
+extern "C" BOOL WINAPI
+DllMainCRTStartup(HANDLE hDllHandle, DWORD dwReason, LPVOID lpvReserved);
+
+extern "C" BOOL WINAPI
+DllMainStartup(HANDLE hDllHandle, DWORD dwReason, LPVOID lpvReserved)
+{
+    if (dwReason == DLL_PROCESS_DETACH && lpvReserved) {
+        // Runs the destructor body and the base class one (which closes the
+        // trace file) exactly once, as the runtime's atexit handler will
+        // never run.
+        trace::localWriter.~LocalWriter();
+        return TRUE;
+    }
+
+    return DllMainCRTStartup(hDllHandle, dwReason, lpvReserved);
+}
+
+#endif /* _WIN32 && __MINGW32__ */
+
