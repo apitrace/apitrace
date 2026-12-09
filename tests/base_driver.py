@@ -80,6 +80,11 @@ def popen(command, *args, **kwargs):
                 sys.stdout.write('%s=%s ' % (name, value))
             env[name] = str(value)
 
+    # Run cross-compiled Windows executables through the emulator (e.g., WINE)
+    emulator = os.environ.get('APITRACE_EMULATOR')
+    if emulator and command[0].lower().endswith('.exe'):
+        command = emulator.split(';') + list(command)
+
     sys.stdout.write(' '.join(command) + '\n')
     sys.stdout.flush()
 

@@ -45,6 +45,11 @@ if (TRACE_LIBGL)
         list (APPEND TEST_ENVIRONMENT "_NT_SYMBOL_PATH=${TRACE_LIBGL_DIR}")
     endif ()
 endif ()
+# Python drivers launch the (cross-compiled) executables directly, so they need
+# to be told about the emulator (e.g., WINE) too.
+if (CMAKE_CROSSCOMPILING_EMULATOR)
+    list (APPEND TEST_ENVIRONMENT "APITRACE_EMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}")
+endif ()
 
 find_package (Python3 REQUIRED)
 
