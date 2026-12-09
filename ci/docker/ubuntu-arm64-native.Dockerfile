@@ -15,7 +15,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   libx11-dev \
   libgl-dev \
   libwaffle-dev \
+  pkg-config \
   python3 \
+  python3-pil \
   ninja-build \
   cmake \
   git \
