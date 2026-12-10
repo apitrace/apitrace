@@ -418,7 +418,7 @@ writeMinidump(PEXCEPTION_POINTERS pExceptionInfo, DWORD threadId)
 static DWORD WINAPI
 helperThreadProc(LPVOID lpParameter)
 {
-    (void)lpParameter;
+    HANDLE hReadyEvent = (HANDLE)lpParameter;
 
     HANDLE hProcess = GetCurrentProcess();
 
@@ -435,6 +435,8 @@ helperThreadProc(LPVOID lpParameter)
     if (!bSymInitialized) {
         log("apitrace: warning: SymInitialize failed (%lu)\n", (unsigned long)GetLastError());
     }
+
+    SetEvent(hReadyEvent);
 
     while (true) {
         WaitForSingleObject(hRequestEvent, INFINITE);
@@ -572,10 +574,30 @@ enableCrashReporting(const char *dir)
         return;
     }
 
-    hHelperThread = CreateThread(NULL, 0, helperThreadProc, NULL, 0, &helperThreadId);
+    HANDLE hReadyEvent = CreateEventA(NULL, TRUE, FALSE, NULL);
+    if (!hReadyEvent) {
+        log("apitrace: warning: failed to create events (%lu)\n", (unsigned long)GetLastError());
+        return;
+    }
+
+    hHelperThread = CreateThread(NULL, 0, helperThreadProc, hReadyEvent, 0, &helperThreadId);
     if (!hHelperThread) {
         log("apitrace: warning: failed to create crash report thread (%lu)\n", (unsigned long)GetLastError());
+        CloseHandle(hReadyEvent);
         return;
+    }
+
+    /*
+     * Wait for the helper thread to initialize DbgHelp, so that it's idle
+     * by the time the process exits.  Otherwise, with short runs, it might
+     * still be initializing (and logging) while exit() tears down the C
+     * runtime, and crash when writing to stderr.
+     */
+    if (WaitForSingleObject(hReadyEvent, helperTimeout) == WAIT_OBJECT_0) {
+        CloseHandle(hReadyEvent);
+    } else {
+        // Leak the event, as the helper thread might still signal it.
+        log("apitrace: warning: timed out waiting for crash report thread\n");
     }
 
     if (minidumpDir[0]) {
