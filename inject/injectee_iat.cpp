@@ -670,6 +670,109 @@ static std::set<HMODULE>
 g_hHookedModules;
 
 
+/*
+ * Whether some of the module's import address table entries haven't been bound
+ * yet, i.e., still hold the same value as the corresponding import name table
+ * entries.
+ */
+static bool
+hasUnboundImports(HMODULE hModule, const char *szModule)
+{
+    PIMAGE_IMPORT_DESCRIPTOR pImportDescriptor = getFirstImportDescriptor(hModule, szModule);
+    if (!pImportDescriptor) {
+        return false;
+    }
+
+    for (; pImportDescriptor->FirstThunk; ++pImportDescriptor) {
+        if (!pImportDescriptor->OriginalFirstThunk) {
+            // Without a separate name table there's no way to tell
+            continue;
+        }
+        PIMAGE_THUNK_DATA pThunk = rvaToVa<IMAGE_THUNK_DATA>(hModule, pImportDescriptor->OriginalFirstThunk);
+        PIMAGE_THUNK_DATA pThunkIAT = rvaToVa<IMAGE_THUNK_DATA>(hModule, pImportDescriptor->FirstThunk);
+        for (; pThunk->u1.Function; ++pThunk, ++pThunkIAT) {
+            if (pThunkIAT->u1.Function == pThunk->u1.Function) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+
+/*
+ * Whether the page with the module's import address table is writable
+ * despite the section containing it being read-only, which happens while the
+ * loader binds the imports.
+ */
+static bool
+isImportAddressTableUnlocked(HMODULE hModule, const char *szModule)
+{
+    PIMAGE_OPTIONAL_HEADER pOptionalHeader = getOptionalHeader(hModule, szModule);
+    if (!pOptionalHeader ||
+        pOptionalHeader->NumberOfRvaAndSizes <= IMAGE_DIRECTORY_ENTRY_IAT) {
+        return false;
+    }
+
+    DWORD rvaIAT = pOptionalHeader->DataDirectory[IMAGE_DIRECTORY_ENTRY_IAT].VirtualAddress;
+    if (!rvaIAT || !pOptionalHeader->DataDirectory[IMAGE_DIRECTORY_ENTRY_IAT].Size) {
+        return false;
+    }
+
+    PIMAGE_NT_HEADERS pNtHeaders = CONTAINING_RECORD(pOptionalHeader, IMAGE_NT_HEADERS, OptionalHeader);
+    PIMAGE_SECTION_HEADER pSection = IMAGE_FIRST_SECTION(pNtHeaders);
+    PIMAGE_SECTION_HEADER pSectionEnd = pSection + pNtHeaders->FileHeader.NumberOfSections;
+    for (; pSection != pSectionEnd; ++pSection) {
+        DWORD VirtualSize = std::max(pSection->Misc.VirtualSize, pSection->SizeOfRawData);
+        if (rvaIAT >= pSection->VirtualAddress &&
+            rvaIAT - pSection->VirtualAddress < VirtualSize) {
+            break;
+        }
+    }
+    if (pSection == pSectionEnd ||
+        (pSection->Characteristics & IMAGE_SCN_MEM_WRITE)) {
+        // Writable IAT section (e.g., MinGW's .idata) -- nothing to tell
+        return false;
+    }
+
+    MEMORY_BASIC_INFORMATION MemoryInfo;
+    if (VirtualQuery(rvaToVa<void>(hModule, rvaIAT), &MemoryInfo, sizeof MemoryInfo) != sizeof MemoryInfo) {
+        return false;
+    }
+
+    const DWORD flWritable = PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
+    return (MemoryInfo.Protect & flWritable) != 0;
+}
+
+
+/*
+ * Whether the loader might still be binding the module's imports.
+ *
+ * Tool Help snapshots list modules as soon as they are mapped, and since
+ * Windows 10 the loader binds the imports of the dependencies of a library
+ * being loaded on thread pool threads, without holding the loader lock.  It
+ * does so by making the import address table writable, writing it, and
+ * restoring the original protection.  Patching that table at the same time
+ * makes either side crash when the other restores the protection under its
+ * feet.
+ *
+ * Wait a bit for the loader to finish when the table is unlocked, and tell
+ * when it hasn't bound all imports yet, so the module is patched later.
+ */
+static bool
+isModuleBeingLoaded(HMODULE hModule, const char *szModule)
+{
+    // Allow some time for the loader to restore the protection, but proceed
+    // eventually: something else might have left the page writable.
+    for (unsigned i = 0; i < 64 && isImportAddressTableUnlocked(hModule, szModule); ++i) {
+        Sleep(1);
+    }
+
+    return hasUnboundImports(hModule, szModule);
+}
+
+
 enum Action {
     ACTION_HOOK,
     ACTION_UNHOOK,
@@ -742,6 +845,21 @@ patchModule(HMODULE hModule,
 
     /* Hook modules only once */
     if (action == ACTION_HOOK) {
+        EnterCriticalSection(&g_Mutex);
+        bool bHooked = g_hHookedModules.find(hModule) != g_hHookedModules.end();
+        LeaveCriticalSection(&g_Mutex);
+        if (bHooked) {
+            return;
+        }
+
+        /* Leave modules the loader is still binding for a later pass */
+        if (isModuleBeingLoaded(hModule, szModule)) {
+            if (VERBOSITY > 0) {
+                debugPrintf("inject: deferring module %s, whose imports aren't bound yet\n", szModule);
+            }
+            return;
+        }
+
         std::pair< std::set<HMODULE>::iterator, bool > ret;
         EnterCriticalSection(&g_Mutex);
         ret = g_hHookedModules.insert(hModule);
