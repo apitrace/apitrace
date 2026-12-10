@@ -26,6 +26,7 @@
  **************************************************************************/
 
 
+#include <stdio.h>
 #include <string.h>
 #include <atomic>
 #include <chrono>
@@ -143,6 +144,24 @@ long long minFrameDurationUsec = 0;
 
 static void
 takeSnapshot(unsigned call_no, bool backBuffer);
+
+/**
+ * Exit early, once the requested output (snapshots, state) is written.
+ *
+ * Flush the standard streams explicitly first, rather than relying on exit()
+ * to do it after the static destructors: on Windows the process was seen to
+ * end during that teardown, with exit code 0, losing the last buffered part
+ * of a state dump written to stdout.
+ */
+static void
+flushAndExit(int status)
+{
+    std::cout.flush();
+    std::cerr.flush();
+    fflush(stdout);
+    fflush(stderr);
+    exit(status);
+}
 
 /**
  * Retrace watchdog.
@@ -265,7 +284,7 @@ frameComplete(trace::Call &call, bool dumpState)
     if (snapshotFrequency.contains(call)) {
         takeSnapshot(call.no, snapshotForceBackbuffer);
         if (call.no >= snapshotFrequency.getLast()) {
-            exit(0);
+            flushAndExit(0);
         }
     }
 
@@ -415,10 +434,10 @@ dumpStateIfRequested(trace::Call &call)
             StateWriter *writer = stateWriterFactory(std::cout);
             dumper->dumpState(*writer);
             delete writer;
-            exit(0);
+            flushAndExit(0);
         } else if (dumpStateCallNo != 0) {
             std::cerr << call.no << ": error: failed to dump state\n";
-            exit(1);
+            flushAndExit(1);
         }
     }
 }
@@ -447,7 +466,7 @@ retraceCall(trace::Call *call) {
     if (snapshotFrequency.contains(*call) && !snapshot_done) {
         takeSnapshot(call->no, snapshotForceBackbuffer);
         if (call->no >= snapshotFrequency.getLast()) {
-            exit(0);
+            flushAndExit(0);
         }
     }
 
