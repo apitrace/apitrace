@@ -192,8 +192,8 @@ if (!$config) {
     } else {
         $config = 'Debug'
     }
-    # Default to release on master and tags for GitHub builds
-    if ($Env:GITHUB_EVENT_NAME -eq "push" -And ($Env:GITHUB_REF -eq 'refs/heads/master' -Or $Env:GITHUB_REF.StartsWith('refs/tags/'))) {
+    # Default to release on main and tags for GitHub builds
+    if ($Env:GITHUB_EVENT_NAME -eq "push" -And ($Env:GITHUB_REF -eq 'refs/heads/main' -Or $Env:GITHUB_REF.StartsWith('refs/tags/'))) {
         $config = 'RelWithDebInfo'
     }
 }

@@ -18,7 +18,7 @@ jobs:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
     env:
-      PACKAGE: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/')) }}
+      PACKAGE: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) }}
     steps:
     - uses: actions/checkout@v7
       with:
@@ -74,7 +74,7 @@ jobs:
   ubuntu-22_04:
     runs-on: ubuntu-24.04
     env:
-      PACKAGE: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/')) }}
+      PACKAGE: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) }}
     steps:
     - uses: actions/checkout@v7
       with:
@@ -122,7 +122,7 @@ jobs:
   msvc:
     runs-on: windows-2022
     env:
-      PACKAGE: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/')) }}
+      PACKAGE: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) }}
     strategy:
       matrix:
         arch: [x86, arm]
@@ -172,13 +172,13 @@ jobs:
 
   # Update https://apitrace.github.io/#download binaries
   downloads:
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     needs: [ubuntu-22_04, ubuntu64, msvc]
     runs-on: ubuntu-latest
     steps:
     - env:
         GH_TOKEN: ${{ secrets.GH_WORKFLOW_PAT }}
-      run: gh workflow run --repo apitrace/apitrace.github.io --ref master static.yml
+      run: gh workflow run --repo apitrace/apitrace.github.io --ref main static.yml
 
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')

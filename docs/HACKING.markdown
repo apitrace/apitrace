@@ -139,7 +139,7 @@ And when in doubt, be consistent with the existing code.
 
 Feature development:
 
-* Existing features in master branch should not degrade at any time, for any
+* Existing features in main branch should not degrade at any time, for any
   platform.  Unless they are seldom used or redundant, and there is agreement.
 
   * In particular, new features / changes must not introduce any sort of
@@ -159,7 +159,7 @@ Feature development:
   regression testing.  Feature branches should be deleted once they have been
   merged.
 
-* Releases are tagged commits from master.  There are no stable branches.
+* Releases are tagged commits from main.  There are no stable branches.
 
 
 Backwards compatibility:

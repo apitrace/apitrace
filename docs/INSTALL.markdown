@@ -1,4 +1,4 @@
-[![Build Status](https://github.com/apitrace/apitrace/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/apitrace/apitrace/actions/workflows/build.yml)
+[![Build Status](https://github.com/apitrace/apitrace/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/apitrace/apitrace/actions/workflows/build.yml)
 
 
 # Requirements #
