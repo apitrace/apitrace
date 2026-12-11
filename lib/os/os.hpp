@@ -92,6 +92,12 @@ void resetExceptionCallback(void);
 void enableCrashReporting(const char *minidumpDir);
 
 /**
+ * Stop the reports enabled by enableCrashReporting, e.g., when exiting, as
+ * they rely on the C runtime and on a helper thread.
+ */
+void disableCrashReporting(void);
+
+/**
  * Returns a pseudo-random integer in the range 0 to RAND_MAX.
  */
 static inline int

@@ -448,6 +448,11 @@ enableCrashReporting(const char *minidumpDir)
     (void)minidumpDir;
 }
 
+void
+disableCrashReporting(void)
+{
+}
+
 
 } /* namespace os */
 

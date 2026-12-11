@@ -121,6 +121,8 @@ static RequestKind requestKind;
 static PEXCEPTION_POINTERS requestExceptionInfo;
 static DWORD requestThreadId;
 
+static volatile bool crashReportingDisabled = false;
+
 static char minidumpDir[MAX_PATH] = "";
 static LPTOP_LEVEL_EXCEPTION_FILTER prevUnhandledExceptionFilter = NULL;
 
@@ -471,7 +473,12 @@ helperThreadProc(LPVOID lpParameter)
 static void
 sendRequest(RequestKind kind, PEXCEPTION_POINTERS pExceptionInfo)
 {
-    if (!hHelperThread) {
+    if (!hHelperThread || crashReportingDisabled) {
+        return;
+    }
+
+    // The helper thread is gone once the process is exiting.
+    if (WaitForSingleObject(hHelperThread, 0) != WAIT_TIMEOUT) {
         return;
     }
 
@@ -614,6 +621,27 @@ enableCrashReporting(const char *dir)
     if (!SetThreadStackGuarantee(&stackSizeInBytes)) {
         log("apitrace: warning: SetThreadStackGuarantee failed (%lu)\n", (unsigned long)GetLastError());
     }
+}
+
+
+void
+disableCrashReporting(void)
+{
+    if (!hHelperThread || crashReportingDisabled) {
+        return;
+    }
+
+    crashReportingDisabled = true;
+
+    if (minidumpDir[0]) {
+        // Restore the previous filter, unless somebody replaced ours since.
+        LPTOP_LEVEL_EXCEPTION_FILTER pCurrentFilter = SetUnhandledExceptionFilter(prevUnhandledExceptionFilter);
+        if (pCurrentFilter != unhandledExceptionFilter) {
+            SetUnhandledExceptionFilter(pCurrentFilter);
+        }
+    }
+
+    // Leave the helper thread waiting, as it will die with the process.
 }
 
 
