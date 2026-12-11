@@ -283,7 +283,7 @@ MyGetCommandLineW()
     static wchar_t processCommandLineW[8192];
     static bool bConverted = false;
     if (!bConverted) {
-        ::MultiByteToWideChar(CP_UTF8, 0, g_processName, -1, processCommandLineW, sizeof(processCommandLineW) / sizeof(wchar_t));
+        ::MultiByteToWideChar(CP_UTF8, 0, g_processCommandLine, -1, processCommandLineW, sizeof(processCommandLineW) / sizeof(wchar_t));
         bConverted = true;
     }
     return processCommandLineW;
