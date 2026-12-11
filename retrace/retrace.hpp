@@ -38,6 +38,7 @@
 #include <windows.h>
 #endif
 
+#include "retrace_exit.hpp"
 #include "trace_model.hpp"
 #include "trace_parser.hpp"
 #include "trace_profiler.hpp"

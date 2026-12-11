@@ -65,7 +65,7 @@ getVisual(glfeatures::Profile profile) {
         }
         if (!visual) {
             std::cerr << "error: failed to create OpenGL visual\n";
-            exit(1);
+            retrace::quit(1);
         }
         if (samples != requested_samples) {
             std::cerr << "warning: Using " << samples << " samples instead of the requested " << requested_samples << "\n";
@@ -84,7 +84,7 @@ createDrawableHelper(glfeatures::Profile profile, int width = 32, int height = 3
     glws::Drawable *draw = glws::createDrawable(visual, width, height, pbInfo);
     if (!draw) {
         std::cerr << "error: failed to create OpenGL drawable\n";
-        exit(1);
+        retrace::quit(1);
     }
 
     if (pbInfo)
@@ -124,7 +124,7 @@ createContext(Context *shareContext, glfeatures::Profile profile) {
     glws::Context *ctx = glws::createContext(visual, shareWsContext, retrace::debug > 0);
     if (!ctx) {
         std::cerr << "error: failed to create " << profile << " context.\n";
-        exit(1);
+        retrace::quit(1);
     }
 
     return new Context(ctx);
@@ -187,7 +187,7 @@ makeCurrent(trace::Call &call, glws::Drawable *drawable,
 
     if (!success) {
         std::cerr << "error: failed to make current OpenGL context and drawable\n";
-        exit(1);
+        retrace::quit(1);
     }
 
     if (context != currentContext) {

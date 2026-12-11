@@ -33,6 +33,7 @@
 
 #include "glproc.hpp"
 #include "glws.hpp"
+#include "retrace_exit.hpp"
 #include "glws_egl.hpp"
 #include "glws_xlib.hpp"
 
@@ -77,7 +78,7 @@ bindAPI(EGLenum api)
 {
     if (eglBindAPI(api) != EGL_TRUE) {
         std::cerr << "error: eglBindAPI failed\n";
-        exit(1);
+        retrace::quit(1);
     }
 }
 
@@ -270,7 +271,7 @@ load(const char *filename)
 {
     if (!dlopen(filename, RTLD_GLOBAL | RTLD_LAZY)) {
         std::cerr << "error: unable to open " << filename << "\n";
-        exit(1);
+        retrace::quit(1);
     }
 }
 
@@ -296,14 +297,14 @@ init(void) {
     if (eglDisplay == EGL_NO_DISPLAY) {
         std::cerr << "error: unable to get EGL display\n";
         XCloseDisplay(display);
-        exit(1);
+        retrace::quit(1);
     }
 
     EGLint major, minor;
     if (!eglInitialize(eglDisplay, &major, &minor)) {
         std::cerr << "error: unable to initialize EGL display\n";
         XCloseDisplay(display);
-        exit(1);
+        retrace::quit(1);
     }
 
     eglExtensions = eglQueryString(eglDisplay, EGL_EXTENSIONS);

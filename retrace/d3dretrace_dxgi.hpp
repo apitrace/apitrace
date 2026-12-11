@@ -86,7 +86,7 @@ createSharedResource(ID3D11Device *pDevice, REFIID ReturnedInterface, void **ppR
 
 inline void
 deviceRemoved(trace::Call &call, IUnknown *pUnknown) {
-    exit(EXIT_FAILURE);
+    retrace::quit(EXIT_FAILURE);
 }
 
 void

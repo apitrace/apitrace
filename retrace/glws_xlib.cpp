@@ -32,6 +32,7 @@
 
 #include "glproc.hpp"
 #include "glws.hpp"
+#include "retrace_exit.hpp"
 #include "ws.hpp"
 
 
@@ -90,7 +91,7 @@ processEvent(XEvent &event) {
             KeySym keysym;
             XLookupString(&event.xkey, buffer, sizeof buffer - 1, &keysym, NULL);
             if (keysym == XK_Escape) {
-                exit(0);
+                retrace::quit(0);
             }
         }
         break;
@@ -132,7 +133,7 @@ initX(void)
     display = XOpenDisplay(NULL);
     if (!display) {
         std::cerr << "error: unable to open display " << XDisplayName(NULL) << "\n";
-        exit(1);
+        retrace::quit(1);
     }
 
     screen = DefaultScreen(display);

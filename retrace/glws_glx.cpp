@@ -31,6 +31,7 @@
 
 #include "glproc.hpp"
 #include "glws.hpp"
+#include "retrace_exit.hpp"
 #include "glws_xlib.hpp"
 
 namespace glws {
@@ -219,13 +220,13 @@ init(void) {
     int major = 0, minor = 0;
     if (!glXQueryVersion(display, &major, &minor)) {
         std::cerr << "error: failed to obtain GLX version\n";
-        exit(1);
+        retrace::quit(1);
     }
     const int requiredMajor = 1, requiredMinor = 2;
     if (major < requiredMajor ||
         (major == requiredMajor && minor < requiredMinor)) {
         std::cerr << "error: GLX version " << requiredMajor << "." << requiredMinor << " required, but got version " << major << "." << minor << "\n";
-        exit(1);
+        retrace::quit(1);
     }
 
     has_GLX_VERSION_1_3 = major > 1 || (major == 1 && minor >= 3);
@@ -480,7 +481,7 @@ GlxDrawable::createPbuffer(Display *dpy, const GlxVisual *visinfo,
     fbconfigs = glXChooseFBConfig(dpy, screen, attribs, &num_configs);
     if (!num_configs || !fbconfigs) {
         std::cerr << "error: glXChooseFBConfig for pbuffer failed.\n";
-        exit(1);
+        retrace::quit(1);
     }
 
     Attributes<int> pbAttribs;
@@ -492,7 +493,7 @@ GlxDrawable::createPbuffer(Display *dpy, const GlxVisual *visinfo,
     GLXDrawable pbuffer = glXCreatePbuffer(dpy, fbconfigs[0], pbAttribs);
     if (!pbuffer) {
         std::cerr << "error: glXCreatePbuffer() failed\n";
-        exit(1);
+        retrace::quit(1);
     }
 
     return pbuffer;

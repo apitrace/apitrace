@@ -101,7 +101,7 @@ Context::initialize(void)
                       << " but got " << actualProfile << " with GL_ARB_ES" << expectedProfile.major << "_compatibility\n";
         } else {
             std::cerr << "error: context mismatch: expected " << expectedProfile << ", but got " << actualProfile << "\n";
-            exit(1);
+            retrace::quit(1);
         }
     }
 

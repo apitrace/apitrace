@@ -34,6 +34,7 @@
 
 #include "waffle.h"
 #include "glws.hpp"
+#include "retrace_exit.hpp"
 #include "glws_egl.hpp"
 
 namespace glws {
@@ -162,7 +163,7 @@ init(void)
 #endif
         } else {
             std::cerr << "error: unsupported WAFFLE_PLATFORM \"" << waffle_platform_name << "\"\n";
-            exit(1);
+            retrace::quit(1);
         }
     }
 #endif
@@ -180,7 +181,7 @@ init(void)
     dpy = waffle_display_connect(NULL);
     if (!dpy) {
         std::cerr << "error: waffle_display_connect failed\n";
-        exit(1);
+        retrace::quit(1);
     }
 }
 
@@ -209,7 +210,7 @@ createVisual(bool doubleBuffer, unsigned samples, Profile profile) {
             break;
         default:
             std::cerr << "error: unsupported context profile " << profile << "\n";
-            exit(1);
+            retrace::quit(1);
             return NULL;
         }
     } else {
@@ -219,7 +220,7 @@ createVisual(bool doubleBuffer, unsigned samples, Profile profile) {
 
     if (!waffle_display_supports_context_api(dpy, waffle_api)) {
         std::cerr << "error: waffle_display_supports_context_api failed \n";
-        exit(1);
+        retrace::quit(1);
         return NULL;
     }
 
@@ -251,7 +252,7 @@ createVisual(bool doubleBuffer, unsigned samples, Profile profile) {
     cfg = waffle_config_choose(dpy, config_attrib_list);
     if (!cfg) {
         std::cerr << "error: waffle_config_choose failed\n";
-        exit(1);
+        retrace::quit(1);
         return NULL;
     }
     return new WaffleVisual(profile, cfg);
@@ -285,7 +286,7 @@ createContext(const Visual *visual, Context *shareContext,
     context = waffle_context_create(waffleVisual->config, share_context);
     if (!context) {
         std::cerr << "error: failed to create " << waffleVisual->profile << " context.\n";
-        exit(1);
+        retrace::quit(1);
         return NULL;
     }
     return new WaffleContext(visual, context);

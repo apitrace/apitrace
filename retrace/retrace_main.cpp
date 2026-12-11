@@ -146,24 +146,6 @@ static void
 takeSnapshot(unsigned call_no, bool backBuffer);
 
 /**
- * Exit early, once the requested output (snapshots, state) is written.
- *
- * Flush the standard streams explicitly first, rather than relying on exit()
- * to do it after the static destructors: on Windows the process was seen to
- * end during that teardown, with exit code 0, losing the last buffered part
- * of a state dump written to stdout.
- */
-static void
-flushAndExit(int status)
-{
-    std::cout.flush();
-    std::cerr.flush();
-    fflush(stdout);
-    fflush(stderr);
-    exit(status);
-}
-
-/**
  * Retrace watchdog.
  *
  * Retrace watchdog triggers abort() if retrace of a single api call
@@ -284,7 +266,7 @@ frameComplete(trace::Call &call, bool dumpState)
     if (snapshotFrequency.contains(call)) {
         takeSnapshot(call.no, snapshotForceBackbuffer);
         if (call.no >= snapshotFrequency.getLast()) {
-            flushAndExit(0);
+            quit(0);
         }
     }
 
@@ -434,10 +416,10 @@ dumpStateIfRequested(trace::Call &call)
             StateWriter *writer = stateWriterFactory(std::cout);
             dumper->dumpState(*writer);
             delete writer;
-            flushAndExit(0);
+            quit(0);
         } else if (dumpStateCallNo != 0) {
             std::cerr << call.no << ": error: failed to dump state\n";
-            flushAndExit(1);
+            quit(1);
         }
     }
 }
@@ -466,7 +448,7 @@ retraceCall(trace::Call *call) {
     if (snapshotFrequency.contains(*call) && !snapshot_done) {
         takeSnapshot(call->no, snapshotForceBackbuffer);
         if (call->no >= snapshotFrequency.getLast()) {
-            flushAndExit(0);
+            quit(0);
         }
     }
 
@@ -1150,6 +1132,15 @@ VectoredHandler(PEXCEPTION_POINTERS pExceptionInfo)
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
+static PVOID hDebugOutputHandler = nullptr;
+
+static void
+removeDebugOutputHandler(void)
+{
+    RemoveVectoredExceptionHandler(hDebugOutputHandler);
+    hDebugOutputHandler = nullptr;
+}
+
 /*
  * Show the current call number on the first Ctrl-C/Break event.
  */
@@ -1176,6 +1167,36 @@ consoleCtrlHandler(DWORD fdwCtrlType)
 #endif  // _WIN32
 
 
+/*
+ * Exit hooks (see retrace_exit.cpp).
+ */
+
+static void
+deleteSnapshotter(void)
+{
+    // Write out the snapshots still queued (with --snapshot-threaded).
+    delete retrace::snapshotter;
+    retrace::snapshotter = nullptr;
+}
+
+static void
+disableCrashReporting(void)
+{
+    os::resetExceptionCallback();
+    os::disableCrashReporting();
+}
+
+#ifdef _WIN32
+static UINT timerPeriod = 0;
+
+static void
+endTimerPeriod(void)
+{
+    timeEndPeriod(timerPeriod);
+}
+#endif
+
+
 extern "C"
 int main(int argc, char **argv)
 {
@@ -1196,7 +1217,10 @@ int main(int argc, char **argv)
     (void)new_failure_handler;
 #endif
    if (!IsDebuggerPresent()) {
-      AddVectoredExceptionHandler(0, VectoredHandler);
+      hDebugOutputHandler = AddVectoredExceptionHandler(0, VectoredHandler);
+      if (hDebugOutputHandler) {
+          retrace::onExit(retrace::EXIT_LATE, removeDebugOutputHandler);
+      }
    }
    SetConsoleCtrlHandler(&consoleCtrlHandler, TRUE);
 #endif
@@ -1483,9 +1507,10 @@ int main(int argc, char **argv)
     // Set Windows timer resolution to the minimum period supported by the
     // system
     TIMECAPS tc;
-    MMRESULT mmRes = timeGetDevCaps(&tc, sizeof tc);
-    if (mmRes == MMSYSERR_NOERROR) {
-        mmRes = timeBeginPeriod(tc.wPeriodMin);
+    if (timeGetDevCaps(&tc, sizeof tc) == MMSYSERR_NOERROR &&
+        timeBeginPeriod(tc.wPeriodMin) == MMSYSERR_NOERROR) {
+        timerPeriod = tc.wPeriodMin;
+        retrace::onExit(retrace::EXIT_EARLY, endTimerPeriod);
     }
 #endif
 
@@ -1494,6 +1519,7 @@ int main(int argc, char **argv)
     } else {
         snapshotter = new Snapshotter();
     }
+    retrace::onExit(retrace::EXIT_EARLY, deleteSnapshotter);
 
     retrace::setUp();
     if (retrace::profiling && !retrace::profilingWithBackends) {
@@ -1517,6 +1543,7 @@ int main(int argc, char **argv)
 #endif
     os::enableCrashReporting(minidumpDir);
     os::setExceptionCallback(exceptionCallback);
+    retrace::onExit(retrace::EXIT_LATE, disableCrashReporting);
 
     for (retrace::curPass = 0; retrace::curPass < retrace::numPasses;
          retrace::curPass++)
@@ -1552,15 +1579,8 @@ int main(int argc, char **argv)
 
     os::resetExceptionCallback();
 
-    delete snapshotter;
-
     retrace::cleanUp();
 
-#ifdef _WIN32
-    if (mmRes == MMSYSERR_NOERROR) {
-        timeEndPeriod(tc.wPeriodMin);
-    }
-#endif
-
+    // The rest is done by the exit hooks.
     return 0;
 }

@@ -479,7 +479,7 @@ initContext() {
     if (retrace::profilingGpuTimes) {
         if (!supportsTimestamp && !supportsElapsed) {
             std::cout << "error: cannot profile, GL_ARB_timer_query, GL_EXT_timer_query or GL_EXT_disjoint_timer_query extensions are not supported." << std::endl;
-            exit(-1);
+            retrace::quit(-1);
         }
 
         GLint bits = 0;
@@ -487,14 +487,14 @@ initContext() {
 
         if (!bits) {
             std::cout << "error: cannot profile, GL_QUERY_COUNTER_BITS == 0." << std::endl;
-            exit(-1);
+            retrace::quit(-1);
         }
     }
 
     /* Check for occlusion query support */
     if (retrace::profilingPixelsDrawn && !supportsOcclusion) {
         std::cout << "error: cannot profile, GL_ARB_occlusion_query extension is not supported (" << currentProfile << ")" << std::endl;
-        exit(-1);
+        retrace::quit(-1);
     }
 
     /* Setup debug message call back */
@@ -619,7 +619,7 @@ afterContextSwitch()
 
     if (retrace::profilingListMetrics) {
         listMetricsCLI();
-        exit(0);
+        retrace::quit(0);
     }
 
     if (retrace::profilingWithBackends) {
@@ -644,7 +644,7 @@ afterContextSwitch()
             retrace::numPasses = numPasses > 0 ? numPasses : 1;
             if (retrace::profilingNumPasses) {
                 std::cout << retrace::numPasses << std::endl;
-                exit(0);
+                retrace::quit(0);
             }
             metricBackendsSetup = true;
         }

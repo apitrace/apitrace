@@ -49,6 +49,7 @@
 #include <Cocoa/Cocoa.h>
 
 #include "glws.hpp"
+#include "retrace_exit.hpp"
 
 
 /**
@@ -214,7 +215,7 @@ init(void) {
     bool isMultiThreaded = [NSThread isMultiThreaded];
     if (!isMultiThreaded) {
         std::cerr << "error: failed to enable Cocoa multi-threading\n";
-        exit(1);
+        retrace::quit(1);
     }
 
     [NSApplication sharedApplication];

@@ -33,6 +33,7 @@
 
 #include "glproc.hpp"
 #include "glws.hpp"
+#include "retrace_exit.hpp"
 #include "ws_win32.hpp"
 
 #include <GL/wglext.h>
@@ -67,7 +68,7 @@ static PFN_WGLSWAPBUFFERS pfnSwapBuffers = &SwapBuffers;
     func = (type) wglGetProcAddress(name); \
     if (!func) { \
         std::cerr << "error: failed to get pointer to " << name << "\n"; \
-        exit(1); \
+        retrace::quit(1); \
     }
 
 
@@ -167,7 +168,7 @@ public:
             int iPixelFormat = pfnChoosePixelFormat(hDC, &pfd);
             if (iPixelFormat <= 0) {
                 std::cerr << "error: ChoosePixelFormat failed\n";
-                exit(1);
+                retrace::quit(1);
             }
 
             pfnDescribePixelFormat(hDC, iPixelFormat, sizeof pfd, &pfd);
@@ -179,7 +180,7 @@ public:
             BOOL bRet = pfnSetPixelFormat(hDC, iPixelFormat, &pfd);
             if (!bRet) {
                 std::cerr << "error: SetPixelFormat failed\n";
-                exit(1);
+                retrace::quit(1);
             }
 
             hPBuffer = 0;
@@ -267,7 +268,7 @@ public:
         BOOL bRet = wglMakeCurrent(hDC, hglrc);
         if (!bRet) {
             std::cerr << "error: wglMakeCurrent failed\n";
-            exit(1);
+            retrace::quit(1);
         }
 
         pfnWglGetExtensionsStringARB =
@@ -275,7 +276,7 @@ public:
         if (!pfnWglGetExtensionsStringARB) {
             if (required) {
                 std::cerr << "error: WGL_ARB_extensions_string not supported\n";
-                exit(1);
+                retrace::quit(1);
             } else {
                 return false;
             }
@@ -319,7 +320,7 @@ public:
         if (!checkExtension("WGL_ARB_create_context", extensionsString)) {
             if (required) {
                 std::cerr << "error: WGL_ARB_create_context not supported\n";
-                exit(1);
+                retrace::quit(1);
             } else {
                 return false;
             }
@@ -330,7 +331,7 @@ public:
         if (!pfnWglCreateContextAttribsARB) {
             if (required) {
                 std::cerr << "error: failed to get pointer to wglCreateContextAttribsARB\n";
-                exit(1);
+                retrace::quit(1);
             } else {
                 return false;
             }
@@ -347,7 +348,7 @@ public:
                 if (!checkExtension("WGL_ARB_create_context_profile", extensionsString)) {
                     assert(required);
                     std::cerr << "error: WGL_ARB_create_context_profile not supported\n";
-                    exit(1);
+                    retrace::quit(1);
                 }
                 int profileMask = profile.core ? WGL_CONTEXT_CORE_PROFILE_BIT_ARB : WGL_CONTEXT_COMPATIBILITY_PROFILE_BIT_ARB;
                 attribs.add(WGL_CONTEXT_PROFILE_MASK_ARB, profileMask);
@@ -389,7 +390,7 @@ public:
         if (!new_hglrc) {
             if (required) {
                 std::cerr << "error: wglCreateContextAttribsARB failed\n";
-                exit(1);
+                retrace::quit(1);
             } else {
                 return false;
             }
@@ -409,7 +410,7 @@ public:
             hglrc = wglCreateContext(hDC);
             if (!hglrc) {
                 std::cerr << "error: wglCreateContext failed\n";
-                exit(1);
+                retrace::quit(1);
             }
 
             if (shareContext) {
@@ -463,7 +464,7 @@ init(void) {
 
     if (!_libGlHandle) {
         std::cerr << "error: unable to open " << libgl_filename << "\n";
-        exit(1);
+        retrace::quit(1);
     }
 }
 
@@ -532,7 +533,7 @@ glws::WglDrawable::createPbuffer(const Visual *vis,
 {
     if (!has_WGL_ARB_pbuffer) {
         std::cerr << "error: WGL_ARB_pbuffer extension is unsupported\n";
-        exit(1);
+        retrace::quit(1);
         return false;
     }
 
@@ -553,7 +554,7 @@ glws::WglDrawable::createPbuffer(const Visual *vis,
             attribs.add(WGL_BIND_TO_TEXTURE_RGB_ARB, true);
         else {
             std::cerr << "error: unexpected texture format.\n";
-            exit(1);
+            retrace::quit(1);
         }
     }
     attribs.end();
@@ -569,7 +570,7 @@ glws::WglDrawable::createPbuffer(const Visual *vis,
         if (!pfnWglChoosePixelFormatARB(hTempDC, attribs, nullptr,
                                         1, &iPixelFormat, &nNumPixelFormats)) {
             logLastError("warning: wglChoosePixelFormatARB failed: ");
-            exit(1);
+            retrace::quit(1);
         }
     } else {
         // Attempt to use the last hDC / iPixelFormat
@@ -587,7 +588,7 @@ glws::WglDrawable::createPbuffer(const Visual *vis,
             pbAttribs.add(WGL_TEXTURE_FORMAT_ARB, WGL_TEXTURE_RGB_ARB);
         } else {
             std::cerr << "error: unexpected texture format.\n";
-            exit(1);
+            retrace::quit(1);
         }
     }
     if (pbInfo->texTarget) {
@@ -599,7 +600,7 @@ glws::WglDrawable::createPbuffer(const Visual *vis,
             pbAttribs.add(WGL_TEXTURE_TARGET_ARB, WGL_TEXTURE_CUBE_MAP_ARB);
         } else {
             std::cerr << "error: unexpected texture targett.\n";
-            exit(1);
+            retrace::quit(1);
         }
     }
     if (pbInfo->texMipmap) {
@@ -611,12 +612,12 @@ glws::WglDrawable::createPbuffer(const Visual *vis,
                                       width, height, pbAttribs);
     if (!hPBuffer) {
         logLastError("warning: wglCreatePbufferARB failed: ");
-        exit(1);
+        retrace::quit(1);
     }
     hDC = pfnWglGetPbufferDCARB(hPBuffer);
     if (!hDC) {
         std::cerr << "error: wglGetPbufferDCARB failed\n";
-        exit(1);
+        retrace::quit(1);
     }
 
     return true;

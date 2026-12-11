@@ -229,7 +229,7 @@ deviceRemoved(trace::Call &call, ID3D11Device *pDevice)
 {
     HRESULT hrReason = pDevice->GetDeviceRemovedReason();
     retrace::failed(call, hrReason);
-    exit(EXIT_FAILURE);
+    retrace::quit(EXIT_FAILURE);
 }
 
 void
@@ -237,7 +237,7 @@ deviceRemoved(trace::Call &call, ID3D10Device *pDevice)
 {
     HRESULT hrReason = pDevice->GetDeviceRemovedReason();
     retrace::failed(call, hrReason);
-    exit(EXIT_FAILURE);
+    retrace::quit(EXIT_FAILURE);
 }
 
 void
@@ -271,7 +271,7 @@ deviceRemoved(trace::Call &call, IDXGISwapChain *pSwapChain)
         return;
     }
 
-    exit(EXIT_FAILURE);
+    retrace::quit(EXIT_FAILURE);
 }
 
 } /* namespace d3dretrace */

@@ -37,6 +37,8 @@ add_library (retrace_common STATIC
     process_name.hpp
     process_name.cpp
     retrace.cpp
+    retrace_exit.hpp
+    retrace_exit.cpp
     retrace_main.cpp
     retrace_stdc.cpp
     retrace_swizzle.cpp
