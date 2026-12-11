@@ -114,7 +114,7 @@ private:
             } while (isDigit());
         } else {
             std::cerr << "error: expected digit, found '" << lookahead << "'\n";
-            exit(0);
+            exit(1);
         }
         skipWhiteSpace();
         return number;
@@ -128,7 +128,7 @@ private:
             } while (isAlpha());
         } else {
             std::cerr << "error: expected frequency, found '" << lookahead << "'\n";
-            exit(0);
+            exit(1);
         }
         skipWhiteSpace();
         if (freq == "frame") {
@@ -139,7 +139,7 @@ private:
             return FREQUENCY_RENDER;
         } else {
             std::cerr << "error: expected frequency, found '" << freq << "'\n";
-            exit(0);
+            exit(1);
             return FREQUENCY_NONE;
         }
     }
