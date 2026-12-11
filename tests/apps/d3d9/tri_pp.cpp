@@ -30,6 +30,8 @@
 
 #include <d3d9.h>
 
+#include "check_hr.h"
+
 #include <wrl/client.h>
 
 using Microsoft::WRL::ComPtr;
@@ -91,9 +93,7 @@ main(int argc, char *argv[])
 
     D3DCAPS9 caps;
     hr = pD3D->GetDeviceCaps(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, &caps);
-    if (FAILED(hr)) {
-       return 1;
-    }
+    CHECK_HR(hr);
 
     DWORD dwBehaviorFlags;
     if ((caps.DevCaps & D3DDEVCAPS_HWTRANSFORMANDLIGHT) == 0 ||
@@ -121,9 +121,7 @@ main(int argc, char *argv[])
                               dwBehaviorFlags,
                               &PresentationParameters,
                               &pDevice);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     D3DCOLOR clearColor = D3DCOLOR_COLORVALUE(0.3f, 0.1f, 0.3f, 1.0f);
     pDevice->Clear(0, NULL, D3DCLEAR_TARGET, clearColor, 1.0f, 0);
@@ -147,23 +145,17 @@ main(int argc, char *argv[])
 
     ComPtr<IDirect3DVertexDeclaration9> pVertexDeclaration;
     hr = pDevice->CreateVertexDeclaration(VertexElements, &pVertexDeclaration);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
     pDevice->SetVertexDeclaration(pVertexDeclaration.Get());
 
     ComPtr<IDirect3DVertexShader9> pVertexShader;
     hr = pDevice->CreateVertexShader((CONST DWORD *)g_vs20_VS, &pVertexShader);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
     pDevice->SetVertexShader(pVertexShader.Get());
 
     ComPtr<IDirect3DPixelShader9> pPixelShader;
     hr = pDevice->CreatePixelShader((CONST DWORD *)g_ps20_PS, &pPixelShader);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
     pDevice->SetPixelShader(pPixelShader.Get());
 
     pDevice->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);

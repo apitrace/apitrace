@@ -29,6 +29,8 @@
 
 #include <d3d9.h>
 
+#include "check_hr.h"
+
 #include <wrl/client.h>
 
 using Microsoft::WRL::ComPtr;
@@ -81,15 +83,11 @@ main(int argc, char *argv[])
 
     ComPtr<IDirect3D9Ex> pD3D;
     hr = Direct3DCreate9Ex(D3D_SDK_VERSION, &pD3D);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     D3DCAPS9 caps;
     hr = pD3D->GetDeviceCaps(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, &caps);
-    if (FAILED(hr)) {
-       return 1;
-    }
+    CHECK_HR(hr);
 
     DWORD dwBehaviorFlags;
     if ((caps.DevCaps & D3DDEVCAPS_HWTRANSFORMANDLIGHT) == 0 ||
@@ -118,15 +116,11 @@ main(int argc, char *argv[])
                               &PresentationParameters,
                               nullptr,
                               &pDevice);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     ComPtr<IDirect3DTexture9> pTexture;
     hr = pDevice->CreateTexture(32, 32, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &pTexture, nullptr);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     {
         static DWORD texels[32][32];
@@ -144,14 +138,10 @@ main(int argc, char *argv[])
 
         ComPtr<IDirect3DTexture9> pStagingTexture;
         hr = pDevice->CreateTexture(32, 32, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, &pStagingTexture, &hTexels);
-        if (FAILED(hr)) {
-            return 1;
-        }
+        CHECK_HR(hr);
 
         hr = pDevice->UpdateTexture(pStagingTexture.Get(), pTexture.Get());
-        if (FAILED(hr)) {
-            return 1;
-        }
+        CHECK_HR(hr);
     }
 
     D3DCOLOR clearColor = D3DCOLOR_COLORVALUE(0.0f, 0.0f, 1.0f, 1.0f);

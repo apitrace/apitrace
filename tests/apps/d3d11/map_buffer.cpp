@@ -40,6 +40,8 @@
 
 #include <d3d11.h>
 
+#include "check_hr.h"
+
 #include <wrl/client.h>
 
 using Microsoft::WRL::ComPtr;
@@ -87,9 +89,7 @@ main(int argc, char *argv[])
                            &pDevice,
                            nullptr, /* pFeatureLevel */
                            &pDeviceContext);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     UINT NumBuffers = 4;
     UINT NumSegments = 8;
@@ -111,9 +111,7 @@ main(int argc, char *argv[])
     for (UINT i = 0; i < NumBuffers; ++i) {
         ComPtr<ID3D11Buffer> pVertexBuffer;
         hr = pDevice->CreateBuffer(&BufferDesc, nullptr, &pVertexBuffer);
-        if (FAILED(hr)) {
-            return 1;
-        }
+        CHECK_HR(hr);
 
         if (Usage == D3D11_USAGE_DYNAMIC) {
             MapType = D3D11_MAP_WRITE_DISCARD;
@@ -123,9 +121,7 @@ main(int argc, char *argv[])
             D3D11_MAPPED_SUBRESOURCE MappedResource;
 
             hr = pDeviceContext->Map(pVertexBuffer.Get(), 0, MapType, 0, &MappedResource);
-            if (FAILED(hr)) {
-                return 1;
-            } 
+            CHECK_HR(hr);
             
             BYTE *pMap = (BYTE *)MappedResource.pData;
 
@@ -146,18 +142,14 @@ main(int argc, char *argv[])
         QueryDesc.MiscFlags = 0;
         ComPtr<ID3D11Query> pQuery;
         hr = pDevice->CreateQuery(&QueryDesc, &pQuery);
-        if (FAILED(hr)) {
-            return 1;
-        } 
+        CHECK_HR(hr);
         
         pDeviceContext->End(pQuery.Get());
 
         do {
             hr = pDeviceContext->GetData(pQuery.Get(), nullptr, 0, 0);
         } while (hr == S_FALSE);
-        if (FAILED(hr)) {
-            return 1;
-        } 
+        CHECK_HR(hr);
 
     }
 

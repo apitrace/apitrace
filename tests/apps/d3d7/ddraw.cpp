@@ -35,6 +35,8 @@
 
 #include <d3d.h>
 
+#include "check_hr.h"
+
 #include <wrl/client.h>
 
 using Microsoft::WRL::ComPtr;
@@ -86,14 +88,10 @@ int main(int argc, char *argv[])
 
     ComPtr<IDirectDraw7> pDD;
     hr = DirectDrawCreateEx(NULL, (void **)&pDD, IID_IDirectDraw7, NULL);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     hr = pDD->SetCooperativeLevel(hWnd, DDSCL_NORMAL);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     /*
      * Create primary
@@ -107,9 +105,7 @@ int main(int argc, char *argv[])
 
     ComPtr<IDirectDrawSurface7> pddsPrimary;
     hr = pDD->CreateSurface(&ddsd, &pddsPrimary, NULL);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     /*
      * Create backbuffer
@@ -129,15 +125,11 @@ int main(int argc, char *argv[])
 
     ComPtr<IDirectDrawSurface7> pddsBackBuffer;
     hr = pDD->CreateSurface(&ddsd, &pddsBackBuffer, NULL);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     ComPtr<IDirectDrawClipper> pcClipper;
     hr = pDD->CreateClipper(0, &pcClipper, NULL);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     pcClipper->SetHWnd(0, hWnd);
     pddsPrimary->SetClipper(pcClipper.Get());
@@ -146,9 +138,7 @@ int main(int argc, char *argv[])
     ZeroMemory(&ddpf, sizeof ddpf);
     ddpf.dwSize = sizeof ddpf;
     hr = pddsBackBuffer->GetPixelFormat(&ddpf);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     DDBLTFX ddbltfx; 
     ZeroMemory(&ddbltfx, sizeof ddbltfx);
@@ -159,17 +149,13 @@ int main(int argc, char *argv[])
         NULL,        // No source surface
         NULL,        // No source rectangle
         DDBLT_COLORFILL, &ddbltfx); 
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     /*
      * Present
      */
     hr = pddsPrimary->Blt(&rcScreenRect, pddsBackBuffer.Get(), &rcViewportRect, DDBLT_WAIT, NULL);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     DestroyWindow(hWnd);
 

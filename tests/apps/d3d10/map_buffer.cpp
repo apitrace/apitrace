@@ -40,6 +40,8 @@
 
 #include <d3d10.h>
 
+#include "check_hr.h"
+
 #include <wrl/client.h>
 
 using Microsoft::WRL::ComPtr;
@@ -65,15 +67,11 @@ main(int argc, char *argv[])
 
     ComPtr<IDXGIFactory> pFactory;
     hr = CreateDXGIFactory(IID_IDXGIFactory, (void**)&pFactory);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     ComPtr<IDXGIAdapter> pAdapter;
     hr = pFactory->EnumAdapters(0, &pAdapter);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     UINT Flags = 0;
     if (0) {
@@ -87,9 +85,7 @@ main(int argc, char *argv[])
                            Flags,
                            D3D10_SDK_VERSION,
                            &pDevice);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     UINT NumBuffers = 4;
     UINT NumSegments = 8;
@@ -111,9 +107,7 @@ main(int argc, char *argv[])
     for (UINT i = 0; i < NumBuffers; ++i) {
         ComPtr<ID3D10Buffer> pVertexBuffer;
         hr = pDevice->CreateBuffer(&BufferDesc, nullptr, &pVertexBuffer);
-        if (FAILED(hr)) {
-            return 1;
-        }
+        CHECK_HR(hr);
 
         if (Usage == D3D10_USAGE_DYNAMIC) {
             MapType = D3D10_MAP_WRITE_DISCARD;
@@ -122,9 +116,7 @@ main(int argc, char *argv[])
         for (UINT j = 0; j < NumSegments; ++j) {
             BYTE *pMap = nullptr;
             hr = pVertexBuffer->Map(MapType, 0, (void **)&pMap);
-            if (FAILED(hr)) {
-                return 1;
-            } 
+            CHECK_HR(hr);
 
             int c = (j % 255) + 1;
             memset(pMap + j*SegmentSize, c, SegmentSize);
@@ -143,18 +135,14 @@ main(int argc, char *argv[])
         QueryDesc.MiscFlags = 0;
         ComPtr<ID3D10Query> pQuery;
         hr = pDevice->CreateQuery(&QueryDesc, &pQuery);
-        if (FAILED(hr)) {
-            return 1;
-        } 
+        CHECK_HR(hr);
         
         pQuery->End();
 
         do {
             hr = pQuery->GetData(nullptr, 0, 0);
         } while (hr == S_FALSE);
-        if (FAILED(hr)) {
-            return 1;
-        } 
+        CHECK_HR(hr);
 
     }
 

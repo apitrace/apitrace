@@ -29,6 +29,8 @@
 
 #include <d3d9.h>
 
+#include "check_hr.h"
+
 #include <wrl/client.h>
 
 using Microsoft::WRL::ComPtr;
@@ -87,9 +89,7 @@ main(int argc, char *argv[])
 
     D3DCAPS9 caps;
     hr = pD3D->GetDeviceCaps(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, &caps);
-    if (FAILED(hr)) {
-       return 1;
-    }
+    CHECK_HR(hr);
 
     DWORD dwBehaviorFlags;
     if ((caps.DevCaps & D3DDEVCAPS_HWTRANSFORMANDLIGHT) == 0 ||
@@ -117,9 +117,7 @@ main(int argc, char *argv[])
                               dwBehaviorFlags,
                               &PresentationParameters,
                               &pDevice);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     pDevice->SetFVF(D3DFVF_RESERVED0);
     pDevice->SetFVF(D3DFVF_XYZ);

@@ -38,6 +38,8 @@
 #include <d3d12sdklayers.h>
 #include <dxgi1_4.h>
 
+#include "check_hr.h"
+
 #include <wrl/client.h>
 
 using Microsoft::WRL::ComPtr;
@@ -99,23 +101,17 @@ main(int argc, char *argv[])
 
     ComPtr<IDXGIFactory4> pFactory;
     hr = CreateDXGIFactory1(IID_PPV_ARGS(&pFactory));
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     ComPtr<IDXGIAdapter> pAdapter;
     hr = pFactory->EnumAdapters(0, &pAdapter);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     ComPtr<ID3D12Device> pDevice;
     hr = D3D12CreateDevice(pAdapter.Get(),
                            D3D_FEATURE_LEVEL_11_0,
                            IID_PPV_ARGS(&pDevice));
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     pDevice->SetName(L"Device");
 
@@ -127,9 +123,7 @@ main(int argc, char *argv[])
 
     ComPtr<ID3D12CommandQueue> pCommandQueue;
     hr = pDevice->CreateCommandQueue(&CommandQueueDesc, IID_PPV_ARGS(&pCommandQueue));
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     pCommandQueue->SetName(L"CommandQueue");
 
@@ -153,15 +147,11 @@ main(int argc, char *argv[])
                                           NULL, /* pFullscreenDesc */
                                           NULL, /* pRestrictToOutput */
                                           &pSwapChain1);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     ComPtr<IDXGISwapChain3> pSwapChain;
     hr = pSwapChain1->QueryInterface(IID_PPV_ARGS(&pSwapChain));
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     D3D12_DESCRIPTOR_HEAP_DESC DescriptorHeapDesc;
     ZeroMemory(&DescriptorHeapDesc, sizeof DescriptorHeapDesc);
@@ -171,9 +161,7 @@ main(int argc, char *argv[])
 
     ComPtr<ID3D12DescriptorHeap> pRenderTargetViewHeap;
     hr = pDevice->CreateDescriptorHeap(&DescriptorHeapDesc, IID_PPV_ARGS(&pRenderTargetViewHeap));
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     pRenderTargetViewHeap->SetName(L"RenderTargetViewHeap");
 
@@ -189,9 +177,7 @@ main(int argc, char *argv[])
     D3D12_CPU_DESCRIPTOR_HANDLE RenderTargetViewHandle = pRenderTargetViewHeap->GetCPUDescriptorHandleForHeapStart();
     for (UINT i = 0; i < NumBuffers; ++i) {
         hr = pSwapChain->GetBuffer(i, IID_PPV_ARGS(&pBackBuffers[i]));
-        if (FAILED(hr)) {
-            return 1;
-        }
+        CHECK_HR(hr);
 
         pBackBuffers[i]->SetName(L"BackBuffer");
 
@@ -209,18 +195,14 @@ main(int argc, char *argv[])
                                      D3D_ROOT_SIGNATURE_VERSION_1,
                                      &pRootSignatureBlob,
                                      NULL); /* ppErrorBlob */
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     ComPtr<ID3D12RootSignature> pRootSignature;
     hr = pDevice->CreateRootSignature(0,
                                       pRootSignatureBlob->GetBufferPointer(),
                                       pRootSignatureBlob->GetBufferSize(),
                                       IID_PPV_ARGS(&pRootSignature));
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     pRootSignature->SetName(L"RootSignature");
 
@@ -260,9 +242,7 @@ main(int argc, char *argv[])
 
     ComPtr<ID3D12PipelineState> pPipelineState;
     hr = pDevice->CreateGraphicsPipelineState(&PipelineStateDesc, IID_PPV_ARGS(&pPipelineState));
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     pPipelineState->SetName(L"PipelineState");
 
@@ -297,18 +277,14 @@ main(int argc, char *argv[])
                                           D3D12_RESOURCE_STATE_GENERIC_READ,
                                           NULL, /* pOptimizedClearValue */
                                           IID_PPV_ARGS(&pVertexBuffer));
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     pVertexBuffer->SetName(L"VertexBuffer");
 
     void *pMappedData = NULL;
     D3D12_RANGE ReadRange = { 0, 0 };
     hr = pVertexBuffer->Map(0, &ReadRange, &pMappedData);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
     memcpy(pMappedData, vertices, sizeof vertices);
     pVertexBuffer->Unmap(0, NULL);
 
@@ -319,9 +295,7 @@ main(int argc, char *argv[])
 
     ComPtr<ID3D12CommandAllocator> pCommandAllocator;
     hr = pDevice->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&pCommandAllocator));
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     ComPtr<ID3D12GraphicsCommandList> pCommandList;
     hr = pDevice->CreateCommandList(0,
@@ -329,9 +303,7 @@ main(int argc, char *argv[])
                                     pCommandAllocator.Get(),
                                     NULL, /* pInitialState */
                                     IID_PPV_ARGS(&pCommandList));
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     pCommandList->SetName(L"CommandList");
 
@@ -381,24 +353,18 @@ main(int argc, char *argv[])
     pCommandList->ResourceBarrier(1, &ResourceBarrier);
 
     hr = pCommandList->Close();
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     pCommandQueue->ExecuteCommandLists(1, (ID3D12CommandList **)pCommandList.GetAddressOf());
 
     hr = pSwapChain->Present(0, 0);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     // Wait for the GPU to be done with the command list before tearing
     // everything down.
     ComPtr<ID3D12Fence> pFence;
     hr = pDevice->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&pFence));
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     HANDLE hFenceEvent = CreateEvent(NULL, FALSE, FALSE, NULL);
     if (!hFenceEvent) {
@@ -406,14 +372,10 @@ main(int argc, char *argv[])
     }
 
     hr = pFence->SetEventOnCompletion(1, hFenceEvent);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     hr = pCommandQueue->Signal(pFence.Get(), 1);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     WaitForSingleObject(hFenceEvent, INFINITE);
     CloseHandle(hFenceEvent);

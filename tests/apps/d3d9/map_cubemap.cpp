@@ -29,6 +29,8 @@
 
 #include <d3d9.h>
 
+#include "check_hr.h"
+
 #include <wrl/client.h>
 
 using Microsoft::WRL::ComPtr;
@@ -87,9 +89,7 @@ main(int argc, char *argv[])
 
     D3DCAPS9 caps;
     hr = pD3D->GetDeviceCaps(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, &caps);
-    if (FAILED(hr)) {
-       return 1;
-    }
+    CHECK_HR(hr);
 
     DWORD dwBehaviorFlags;
     if ((caps.DevCaps & D3DDEVCAPS_HWTRANSFORMANDLIGHT) == 0 ||
@@ -117,16 +117,12 @@ main(int argc, char *argv[])
                             dwBehaviorFlags,
                             &PresentationParameters,
                             &pDevice);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     const UINT TextureSize = 32;
     ComPtr<IDirect3DCubeTexture9> pTexture;
     hr = pDevice->CreateCubeTexture(TextureSize, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &pTexture, nullptr);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     D3DLOCKED_RECT LockedRect[6];
 

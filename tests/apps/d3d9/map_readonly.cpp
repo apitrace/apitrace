@@ -28,6 +28,8 @@
 
 #include <d3d9.h>
 
+#include "check_hr.h"
+
 #include <wrl/client.h>
 
 using Microsoft::WRL::ComPtr;
@@ -86,9 +88,7 @@ main(int argc, char *argv[])
 
     D3DCAPS9 caps;
     hr = pD3D->GetDeviceCaps(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, &caps);
-    if (FAILED(hr)) {
-       return 1;
-    }
+    CHECK_HR(hr);
 
     DWORD dwBehaviorFlags;
     if ((caps.DevCaps & D3DDEVCAPS_HWTRANSFORMANDLIGHT) == 0 ||
@@ -116,9 +116,7 @@ main(int argc, char *argv[])
                             dwBehaviorFlags,
                             &PresentationParameters,
                             &pDevice);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     struct Vertex {
         float x, y, z;
@@ -142,15 +140,11 @@ main(int argc, char *argv[])
 
     ComPtr<IDirect3DVertexBuffer9> pVertexBuffer;
     hr = pDevice->CreateVertexBuffer( sizeof vertices, 0, FVF, D3DPOOL_DEFAULT, &pVertexBuffer, NULL);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     void *pData;
     hr = pVertexBuffer->Lock(0, 0, &pData, D3DLOCK_READONLY);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     memcpy(pData, vertices, sizeof vertices);
     pVertexBuffer->Unlock();

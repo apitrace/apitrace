@@ -34,6 +34,8 @@
 
 #include <d3d10_1.h>
 
+#include "check_hr.h"
+
 #include <wrl/client.h>
 
 using Microsoft::WRL::ComPtr;
@@ -122,15 +124,11 @@ main(int argc, char *argv[])
                                         &SwapChainDesc,
                                         &pSwapChain,
                                         &pDevice);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     ComPtr<ID3D10Texture2D> pBackBuffer;
     hr = pSwapChain->GetBuffer(0, IID_ID3D10Texture2D, (void **)&pBackBuffer);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
     D3D10_RENDER_TARGET_VIEW_DESC RenderTargetViewDesc;
     ZeroMemory(&RenderTargetViewDesc, sizeof RenderTargetViewDesc);
     RenderTargetViewDesc.Format = SwapChainDesc.BufferDesc.Format;
@@ -139,9 +137,7 @@ main(int argc, char *argv[])
 
     ComPtr<ID3D10RenderTargetView> pRenderTargetView;
     hr = pDevice->CreateRenderTargetView(pBackBuffer.Get(), &RenderTargetViewDesc, &pRenderTargetView);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     pDevice->OMSetRenderTargets(1, pRenderTargetView.GetAddressOf(), NULL);
 
@@ -150,9 +146,7 @@ main(int argc, char *argv[])
 
     ComPtr<ID3D10VertexShader> pVertexShader;
     hr = pDevice->CreateVertexShader(g_VS, sizeof g_VS, &pVertexShader);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     struct Vertex {
         float position[4];
@@ -169,17 +163,13 @@ main(int argc, char *argv[])
                                     2,
                                     g_VS, sizeof g_VS,
                                     &pVertexLayout);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     pDevice->IASetInputLayout(pVertexLayout.Get());
 
     ComPtr<ID3D10PixelShader> pPixelShader;
     hr = pDevice->CreatePixelShader(g_PS, sizeof g_PS, &pPixelShader);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     pDevice->VSSetShader(pVertexShader.Get());
     pDevice->PSSetShader(pPixelShader.Get());
@@ -200,9 +190,7 @@ main(int argc, char *argv[])
 
     ComPtr<ID3D10Buffer> pVertexBuffer;
     hr = pDevice->CreateBuffer(&BufferDesc, NULL, &pVertexBuffer);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     void *pMap = NULL;
     pVertexBuffer->Map(D3D10_MAP_WRITE_DISCARD, 0, &pMap);
@@ -230,9 +218,7 @@ main(int argc, char *argv[])
     RasterizerDesc.DepthClipEnable = true;
     ComPtr<ID3D10RasterizerState> pRasterizerState;
     hr = pDevice->CreateRasterizerState(&RasterizerDesc, &pRasterizerState);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
     pDevice->RSSetState(pRasterizerState.Get());
 
     pDevice->IASetPrimitiveTopology(D3D10_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);

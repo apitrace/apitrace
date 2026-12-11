@@ -28,6 +28,8 @@
 
 #include <d3d8.h>
 
+#include "check_hr.h"
+
 #include <wrl/client.h>
 
 using Microsoft::WRL::ComPtr;
@@ -101,9 +103,7 @@ main(int argc, char *argv[])
 
     D3DDISPLAYMODE Mode;
     hr = pD3D->GetAdapterDisplayMode(D3DADAPTER_DEFAULT, &Mode);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     D3DPRESENT_PARAMETERS PresentationParameters;
     ZeroMemory(&PresentationParameters, sizeof PresentationParameters);
@@ -132,9 +132,7 @@ main(int argc, char *argv[])
                             dwBehaviorFlags,
                             &PresentationParameters,
                             &pDevice);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     struct Vertex {
         float x, y, z;

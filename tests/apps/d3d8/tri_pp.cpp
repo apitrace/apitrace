@@ -30,6 +30,8 @@
 
 #include <d3d8.h>
 
+#include "check_hr.h"
+
 #include <wrl/client.h>
 
 using Microsoft::WRL::ComPtr;
@@ -106,9 +108,7 @@ main(int argc, char *argv[])
 
     D3DDISPLAYMODE Mode;
     hr = pD3D->GetAdapterDisplayMode(D3DADAPTER_DEFAULT, &Mode);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     D3DPRESENT_PARAMETERS PresentationParameters;
     ZeroMemory(&PresentationParameters, sizeof PresentationParameters);
@@ -137,9 +137,7 @@ main(int argc, char *argv[])
                             dwBehaviorFlags,
                             &PresentationParameters,
                             &pDevice);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     D3DCOLOR clearColor = D3DCOLOR_COLORVALUE(0.3f, 0.1f, 0.3f, 1.0f);
     pDevice->Clear(0, NULL, D3DCLEAR_TARGET, clearColor, 1.0f, 0);
@@ -164,16 +162,12 @@ main(int argc, char *argv[])
 
     DWORD hVertexShader = 0;
     hr = pDevice->CreateVertexShader(Declaration, g_vs11_VS, &hVertexShader, 0);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
     pDevice->SetVertexShader(hVertexShader);
 
     DWORD hPixelShader = 0;
     hr = pDevice->CreatePixelShader(g_ps11_PS, &hPixelShader);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
     pDevice->SetPixelShader(hPixelShader);
 
     pDevice->SetRenderState(D3DRS_LIGHTING, FALSE);

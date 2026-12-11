@@ -37,6 +37,8 @@
 
 #include <d3d9.h> // D3DPERF_*
 
+#include "check_hr.h"
+
 #include <wrl/client.h>
 
 using Microsoft::WRL::ComPtr;
@@ -106,15 +108,11 @@ main(int argc, char *argv[])
 
     ComPtr<IDXGIFactory> pFactory;
     hr = CreateDXGIFactory(IID_IDXGIFactory, (void**)(&pFactory));
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     ComPtr<IDXGIAdapter> pAdapter;
     hr = pFactory->EnumAdapters(0, &pAdapter);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     static const D3D_FEATURE_LEVEL FeatureLevels[] = {
         D3D_FEATURE_LEVEL_11_0,
@@ -134,9 +132,7 @@ main(int argc, char *argv[])
                            &pDevice,
                            NULL, /* pFeatureLevel */
                            &pDeviceContext); /* ppImmediateContext */
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     DXGI_SWAP_CHAIN_DESC SwapChainDesc;
     ZeroMemory(&SwapChainDesc, sizeof SwapChainDesc);
@@ -153,9 +149,7 @@ main(int argc, char *argv[])
 
     ComPtr<IDXGISwapChain> pSwapChain;
     hr = pFactory->CreateSwapChain(pDevice.Get(), &SwapChainDesc, &pSwapChain);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     D3DPERF_SetMarker(D3DCOLOR_XRGB(128, 128, 128), L"Marker");
 
@@ -163,9 +157,7 @@ main(int argc, char *argv[])
 
     ComPtr<ID3D11Texture2D> pBackBuffer;
     hr = pSwapChain->GetBuffer(0, IID_ID3D11Texture2D, (void **)&pBackBuffer);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     setObjectName(pBackBuffer, "BackBuffer");
 
@@ -177,9 +169,7 @@ main(int argc, char *argv[])
 
     ComPtr<ID3D11RenderTargetView> pRenderTargetView;
     hr = pDevice->CreateRenderTargetView(pBackBuffer.Get(), &RenderTargetViewDesc, &pRenderTargetView);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     pDeviceContext->OMSetRenderTargets(1, pRenderTargetView.GetAddressOf(), NULL);
 
@@ -192,9 +182,7 @@ main(int argc, char *argv[])
 
     ComPtr<ID3D11VertexShader> pVertexShader;
     hr = pDevice->CreateVertexShader(g_VS, sizeof g_VS, NULL, &pVertexShader);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     struct Vertex {
         float position[4];
@@ -211,17 +199,13 @@ main(int argc, char *argv[])
                                     2,
                                     g_VS, sizeof g_VS,
                                     &pVertexLayout);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     pDeviceContext->IASetInputLayout(pVertexLayout.Get());
 
     ComPtr<ID3D11PixelShader> pPixelShader;
     hr = pDevice->CreatePixelShader(g_PS, sizeof g_PS, NULL, &pPixelShader);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     pDeviceContext->VSSetShader(pVertexShader.Get(), NULL, 0);
     pDeviceContext->PSSetShader(pPixelShader.Get(), NULL, 0);
@@ -247,9 +231,7 @@ main(int argc, char *argv[])
 
     ComPtr<ID3D11Buffer> pVertexBuffer;
     hr = pDevice->CreateBuffer(&BufferDesc, &BufferData, &pVertexBuffer);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
 
     UINT Stride = sizeof(Vertex);
     UINT Offset = 0;
@@ -272,9 +254,7 @@ main(int argc, char *argv[])
     RasterizerDesc.DepthClipEnable = true;
     ComPtr<ID3D11RasterizerState> pRasterizerState;
     hr = pDevice->CreateRasterizerState(&RasterizerDesc, &pRasterizerState);
-    if (FAILED(hr)) {
-        return 1;
-    }
+    CHECK_HR(hr);
     pDeviceContext->RSSetState(pRasterizerState.Get());
 
     pDeviceContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
