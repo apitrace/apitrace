@@ -34,6 +34,10 @@
 #include <iostream>
 #include <fstream>
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 #ifndef __has_feature
 #  define __has_feature(x) 0
 #endif
@@ -60,16 +64,62 @@
 
 #ifdef _WIN32
 
+/*
+ * Serializes the --copy traces of the programs in one directory, as they copy
+ * their wrappers to the same place.  Holds an exclusive open of
+ * .apitrace.lock there, which is released when the handle closes, even if the
+ * process is killed, so the lock can't go stale.
+ */
+class ProgramLock {
+public:
+    ProgramLock() : handle(INVALID_HANDLE_VALUE) {}
+
+    ~ProgramLock() {
+        if (handle != INVALID_HANDLE_VALUE) {
+            CloseHandle(handle);
+        }
+    }
+
+    /* Wait for the lock, but not forever, as a stuck trace would otherwise
+     * stall every test in the directory. */
+    bool
+    acquire(const char *programPath, ULONGLONG timeoutMs = 240000) {
+        os::String lockPath(programPath);
+        lockPath.trimFilename();
+        lockPath.join(os::String(".apitrace.lock"));
+
+        ULONGLONG deadline = GetTickCount64() + timeoutMs;
+        for (;;) {
+            handle = CreateFileA(lockPath.str(), GENERIC_READ | GENERIC_WRITE,
+                                 0 /* exclusive */, NULL, OPEN_ALWAYS,
+                                 FILE_ATTRIBUTE_NORMAL | FILE_FLAG_DELETE_ON_CLOSE,
+                                 NULL);
+            if (handle != INVALID_HANDLE_VALUE) {
+                return true;
+            }
+            if (GetTickCount64() > deadline) {
+                std::cerr << "error: timed out waiting for " << lockPath.str() << "\n";
+                return false;
+            }
+            Sleep(100);
+        }
+    }
+
+private:
+    HANDLE handle;
+};
+
 static inline bool
 copyWrapper(const os::String & wrapperPath,
             const char *programPath,
             bool verbose)
 {
+    os::String tmpWrapper(programPath);
+    tmpWrapper.trimFilename();
+
     os::String wrapperFilename(wrapperPath);
     wrapperFilename.trimDirectory();
 
-    os::String tmpWrapper(programPath);
-    tmpWrapper.trimFilename();
     tmpWrapper.join(wrapperFilename);
 
     if (verbose) {
@@ -99,11 +149,16 @@ traceProgram(trace::API api,
              int verbose,
              bool debug,
              bool mhook,
-             bool timestamp)
+             bool timestamp,
+             bool copy)
 {
     const char *wrapperFilename;
     std::vector<const char *> args;
     int status = 1;
+    bool copied = false;
+#ifdef _WIN32
+    ProgramLock lock;
+#endif
 
     /*
      * TODO: simplify code
@@ -152,9 +207,20 @@ traceProgram(trace::API api,
 #if defined(_WIN32)
     /*
      * Use DLL injection method on Windows, even for APIs that don't stricly
-     * need it.
+     * need it, unless asked to copy the wrapper next to the program instead.
+     * Injection doesn't work under WINE running under qemu, whereas a copy
+     * loads with WINEDLLOVERRIDES.
      */
-    useInject = true;
+    useInject = !copy;
+
+    if (copy && api == trace::API_DXGI) {
+        std::cerr << "error: --copy isn't supported for " << wrapperFilename << " yet\n";
+        goto exit;
+    }
+    if (copy && api == trace::API_D2D1) {
+        std::cerr << "error: --copy isn't supported for " << wrapperFilename << ", as programs don't load it by name\n";
+        goto exit;
+    }
 
     if (useInject) {
         args.push_back("inject");
@@ -174,11 +240,16 @@ traceProgram(trace::API api,
         args.push_back(wrapperPath);
         args.push_back("--");
     } else {
-        /* On Windows copy the wrapper to the program directory.
+        /* Copy the wrapper to the program directory, so that the program
+         * loads it instead of the system's DLL (see WINEDLLOVERRIDES).
          */
+        if (!lock.acquire(argv[0])) {
+            goto exit;
+        }
         if (!copyWrapper(wrapperPath, argv[0], verbose)) {
             goto exit;
         }
+        copied = true;
     }
 #else  /* !_WIN32 */
     (void)useInject;
@@ -308,7 +379,8 @@ traceProgram(trace::API api,
 
 exit:
 #if defined(_WIN32)
-    if (!useInject) {
+    /* Only remove a copy this run made, never a file that was already there */
+    if (copied) {
         os::String tmpWrapper(argv[0]);
         tmpWrapper.trimFilename();
         tmpWrapper.join(wrapperFilename);
@@ -355,12 +427,14 @@ usage(void)
 #endif
 #ifdef _WIN32
         "    -m,  --mhook        use Detours (instead of IAT patching)\n"
+        "    -c,  --copy         copy the wrapper next to the program, instead of\n"
+        "                        injecting it (e.g., for WINE under qemu)\n"
 #endif
     ;
 }
 
 const static char *
-shortOptions = "+hva:o:dmt";
+shortOptions = "+hva:o:dmtc";
 
 const static struct option
 longOptions[] = {
@@ -371,6 +445,7 @@ longOptions[] = {
     { "debug", no_argument, 0, 'd' },
     { "mhook", no_argument, 0, 'm' },
     { "timestamp", no_argument, 0, 't' },
+    { "copy", no_argument, 0, 'c' },
     { 0, 0, 0, 0 }
 };
 
@@ -389,6 +464,7 @@ command(int argc, char *argv[])
     bool debug = false;
     bool mhook = false;
     bool timestamp = false;
+    bool copy = false;
 
     int opt;
     while ((opt = getopt_long(argc, argv, shortOptions, longOptions, NULL)) != -1) {
@@ -440,6 +516,14 @@ command(int argc, char *argv[])
         case 't':
             timestamp = true;
             break;
+        case 'c':
+#ifdef _WIN32
+            copy = true;
+#else
+            std::cerr << "error: --copy is only supported on Windows\n";
+            return 1;
+#endif
+            break;
         default:
             std::cerr << "error: unexpected option `" << (char)opt << "`\n";
             usage();
@@ -454,7 +538,7 @@ command(int argc, char *argv[])
     }
 
     assert(argv[argc] == 0);
-    return traceProgram(api, argv + optind, output, verbose, debug, mhook, timestamp);
+    return traceProgram(api, argv + optind, output, verbose, debug, mhook, timestamp, copy);
 }
 
 const Command trace_command = {
