@@ -5,11 +5,18 @@
 # Tests run through WINE, inside a headless X session (ci/headless.sh),
 # including inside WSL.
 #
+# Targets:
+#   mingw32, mingw64            GCC, tested with the host's x86 WINE
+#   aarch64-w64-mingw32-clang   llvm-mingw's Clang, tested with arm64 WINE, run
+#                               in an arm64 container (see ci/arm64/wine), so
+#                               natively on arm64 hosts, and emulated (qemu-user)
+#                               on x86_64 ones
+#
 # Environment:
-#   WINE         wine executable (default: wine from PATH)
+#   WINE         wine executable (default: wine from PATH), for mingw32 and mingw64
 #   WINESERVER   wineserver executable (default: wineserver from PATH or
-#                /usr/lib/x86_64-linux-gnu/wine)
-#   WINEPREFIX   wine prefix (default: $BUILD_DIR/wine)
+#                /usr/lib/x86_64-linux-gnu/wine), for mingw32 and mingw64
+#   WINEPREFIX   wine prefix (default: $BUILD_DIR/wine), for mingw32 and mingw64
 #   BUILD_DIR    build directory (default: $PWD/build)
 #   DOWNLOADS    cache directory for downloaded files (default: $PWD/downloads)
 
@@ -33,9 +40,11 @@ mkdir -p $DOWNLOADS
 
 export CTEST_PARALLEL_LEVEL=${CTEST_PARALLEL_LEVEL:-$(getconf _NPROCESSORS_ONLN)}
 
-WINE=${WINE:-$(which wine)}
-
-$WINE --version
+# The x86 and x64 WINE, used by the mingw32 and mingw64 targets (if any, as
+# arm64 hosts have none)
+host_wine=${WINE:-$(command -v wine || true)}
+host_wineprefix=${WINEPREFIX:-$BUILD_DIR/wine}
+host_wineserver=${WINESERVER:-$(PATH=$PATH:/usr/lib/x86_64-linux-gnu/wine command -v wineserver || true)}
 
 # Prevent Gecko/Mono installation dialogues, use Microsoft's d3dcompiler_47.dll
 # (see below), and prefer apitrace's wrapper DLLs over WINE's builtin ones, as
@@ -44,23 +53,63 @@ $WINE --version
 # WINEDLLOVERRIDES is unset.)
 export WINEDLLOVERRIDES="mscoree,mshtml=;d3dcompiler_47=n;opengl32,ddraw,d3d8,d3d9,d3d10,d3d11,dxgi=n,b"
 
-export WINEPREFIX=${WINEPREFIX:-$BUILD_DIR/wine}
-if ! test -d $WINEPREFIX
-then
-    $WINE wineboot.exe --init
-    $WINE reg.exe ADD 'HKCU\Software\Wine\winedbg' /v ShowCrashDialog /t REG_DWORD /d 0 /f
-fi
+export WINEDEBUG="${WINEDEBUG:--all}"
 
-# Use Microsoft's d3dcompiler_47.dll instead of WINE's, so that shader
-# disassembly (which apitrace puts in traces) is the same as on Windows.
+# Wine servers started so far, as WINEPREFIX and WINESERVER pairs, stopped on
+# exit.
+wine_servers=()
+stop_wine_servers () {
+    local i
+    for ((i = 0; i < ${#wine_servers[@]}; i += 2))
+    do
+        WINEPREFIX=${wine_servers[i]} ${wine_servers[i+1]} -k || true
+    done
+}
+trap stop_wine_servers EXIT
+
+# Select the WINE, wineserver and prefix for the given target
+target_wine () {
+    case $1 in
+    aarch64-w64-mingw32-clang)
+        # arm64 WINE, in its own container, with a prefix of its own (see
+        # ci/arm64/wine)
+        WINE=$PWD/ci/arm64/wine
+        WINESERVER=$PWD/ci/arm64/wineserver
+        WINEPREFIX=$BUILD_DIR/wine-arm64
+        wine_arm64=1
+        ;;
+    *)
+        if [ -z "$host_wine" ]
+        then
+            echo "error: no wine found, to test $1 with" >&2
+            exit 1
+        fi
+        WINE=$host_wine
+        WINESERVER=$host_wineserver
+        WINEPREFIX=$host_wineprefix
+        wine_arm64=0
+        ;;
+    esac
+    export WINE WINESERVER WINEPREFIX
+    $WINE --version
+}
+
+# Install Microsoft's d3dcompiler_47.dll into the prefix, for the given
+# architectures, as arch:dir pairs, with dir in the prefix's drive_c/windows.
 #
 # Extracted from the Windows SDK's redistributables, packaged by Microsoft at
 # https://www.nuget.org/packages/Microsoft.Windows.SDK.CPP
-sdkVersion=10.0.28000.3231
-sdkDigest=bd4d044d4ebde9841fcb89572f803ecf617f13740c433a87a5c1bab6e275fece
-sdkPackage=$DOWNLOADS/microsoft.windows.sdk.cpp.$sdkVersion.nupkg
-if [ ! -f $WINEPREFIX/drive_c/windows/system32/d3dcompiler_47.native.$sdkVersion ]
-then
+install_d3dcompiler () {
+    local sdkVersion=10.0.28000.3231
+    local sdkDigest=bd4d044d4ebde9841fcb89572f803ecf617f13740c433a87a5c1bab6e275fece
+    local stamp=$WINEPREFIX/drive_c/windows/system32/d3dcompiler_47.native.$sdkVersion
+    local sdkPackage=$DOWNLOADS/microsoft.windows.sdk.cpp.$sdkVersion.nupkg
+    local pair
+
+    if [ -f $stamp ]
+    then
+        return
+    fi
     if [ ! -f $sdkPackage ]
     then
         curl -fsSL -o $sdkPackage https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.cpp/$sdkVersion/microsoft.windows.sdk.cpp.$sdkVersion.nupkg
@@ -71,28 +120,50 @@ then
         exit 1
     fi
     rm -rf $DOWNLOADS/d3dcompiler
-    7z x -y -o$DOWNLOADS/d3dcompiler $sdkPackage c/Redist/D3D/x64/d3dcompiler_47.dll c/Redist/D3D/x86/d3dcompiler_47.dll > /dev/null
-    # 64-bit DLLs go to system32, and 32-bit ones to syswow64 (on 64-bit prefixes)
-    if [ -d $WINEPREFIX/drive_c/windows/syswow64 ]
-    then
-        install -m 644 $DOWNLOADS/d3dcompiler/c/Redist/D3D/x64/d3dcompiler_47.dll $WINEPREFIX/drive_c/windows/system32/
-        install -m 644 $DOWNLOADS/d3dcompiler/c/Redist/D3D/x86/d3dcompiler_47.dll $WINEPREFIX/drive_c/windows/syswow64/
-    else
-        install -m 644 $DOWNLOADS/d3dcompiler/c/Redist/D3D/x86/d3dcompiler_47.dll $WINEPREFIX/drive_c/windows/system32/
-    fi
-    touch $WINEPREFIX/drive_c/windows/system32/d3dcompiler_47.native.$sdkVersion
-fi
+    7z x -y -o$DOWNLOADS/d3dcompiler $sdkPackage c/Redist/D3D/x64/d3dcompiler_47.dll c/Redist/D3D/x86/d3dcompiler_47.dll c/Redist/D3D/arm64/d3dcompiler_47.dll > /dev/null
+    for pair in "$@"
+    do
+        install -m 644 $DOWNLOADS/d3dcompiler/c/Redist/D3D/${pair%%:*}/d3dcompiler_47.dll $WINEPREFIX/drive_c/windows/${pair#*:}/
+    done
+    touch $stamp
+}
 
-export WINEDEBUG="${WINEDEBUG:--all}"
-
-# Start a persistent wineserver, and run a process to start WINE's services,
-# with standard handles redirected, so that CTest doesn't wait for them, which
-# it would if winedevice.exe inherited its output pipes.  Kill it on exit.
+# Create the prefix (once), and start its wineserver, with WINE's services
+# started, with standard handles redirected, so that CTest doesn't wait for
+# them, which it would if winedevice.exe inherited its output pipes.
 #
 # Ubuntu 26.04 installs wineserver only in /usr/lib/x86_64-linux-gnu/wine/.
-WINESERVER=${WINESERVER:-$(PATH=$PATH:/usr/lib/x86_64-linux-gnu/wine which wineserver)}
-trap '$WINESERVER -k || true' EXIT
-{ $WINESERVER -p && $WINE cmd.exe /c exit; } </dev/null >/dev/null 2>&1 || true
+wine_init () {
+    case " ${wine_prefixes:-} " in
+    *" $WINEPREFIX "*)
+        return
+        ;;
+    esac
+    wine_prefixes="${wine_prefixes:-} $WINEPREFIX"
+    wine_servers+=("$WINEPREFIX" "$WINESERVER")
+
+    if [ ! -f $WINEPREFIX/system.reg ]
+    then
+        $WINE wineboot.exe --init
+        $WINE reg.exe ADD 'HKCU\Software\Wine\winedbg' /v ShowCrashDialog /t REG_DWORD /d 0 /f
+    fi
+
+    # Use Microsoft's d3dcompiler_47.dll instead of WINE's, so that shader
+    # disassembly (which apitrace puts in traces) is the same as on Windows.
+    # 64-bit DLLs go to system32, and 32-bit ones to syswow64 (on 64-bit
+    # prefixes).
+    if [ "$wine_arm64" = 1 ]
+    then
+        install_d3dcompiler arm64:system32
+    elif [ -d $WINEPREFIX/drive_c/windows/syswow64 ]
+    then
+        install_d3dcompiler x64:system32 x86:syswow64
+    else
+        install_d3dcompiler x86:system32
+    fi
+
+    { $WINESERVER -p && $WINE cmd.exe /c exit; } </dev/null >/dev/null 2>&1 || true
+}
 
 # Use Mesa's llvmpipe software OpenGL implementation (the same one used on
 # native Windows, see ci/build-msvc.ps1) for the OpenGL tests, instead of WINE's
@@ -101,7 +172,7 @@ trap '$WINESERVER -k || true' EXIT
 #
 # Binaries from https://github.com/apitrace/build-mesa/releases (single-DLL
 # llvmpipe builds, statically linked, no extra DLL dependencies), the same as
-# build-msvc.ps1 downloads, sharing the same cache.
+# build-msvc.ps1 downloads, sharing the same cache.  None for arm64.
 #
 # Set TRACE_LIBGL to override (a Windows or Unix path to an opengl32.dll).
 mesa_llvmpipe() {
@@ -130,10 +201,43 @@ mesa_llvmpipe() {
     echo $mesaDir/opengl32.dll
 }
 
+# Download (once) and put llvm-mingw's Clang on the PATH, for the clang targets
+llvm_mingw () {
+    . ci/dependencies-clang.sh
+    local archive=$DOWNLOADS/$llvm_archive
+    if [ ! -f $archive ]
+    then
+        curl -fsSL -o $archive.tmp https://github.com/mstorsjo/llvm-mingw/releases/download/$llvm_release/$llvm_archive
+        if ! echo "$llvm_sum  $archive.tmp" | sha256sum -c -
+        then
+            rm -f $archive.tmp
+            return 1
+        fi
+        mv $archive.tmp $archive
+    fi
+    test -d $DOWNLOADS/$llvm_basename || tar -xJf $archive -C $DOWNLOADS
+    export PATH="$DOWNLOADS/$llvm_basename/bin:$PATH"
+}
+
 for target
 do
     test -f cmake/toolchain/$target.cmake
-    test -f dxsdk/Cache-$target.cmake
+    case $target in
+    *-clang)
+        llvm_mingw
+        ;;
+    esac
+    target_wine $target
+    wine_init
+    cache_args=()
+    if test -f dxsdk/Cache-$target.cmake
+    then
+        cache_args=(-C dxsdk/Cache-$target.cmake)
+    else
+        # Headers only: the DirectX SDK has no libraries for arm64, and the
+        # clang targets link against llvm-mingw's.
+        cache_args=(-DDirectX_ROOT_DIR=$PWD/dxsdk)
+    fi
     if [ ! $BUILD_DIR/$target/CMakeCache.txt -nt "$0" ]
     then
         cmake \
@@ -141,7 +245,7 @@ do
             -B $BUILD_DIR/$target \
             -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE=$PWD/cmake/toolchain/$target.cmake \
-            -C dxsdk/Cache-$target.cmake \
+            "${cache_args[@]}" \
             -DCMAKE_BUILD_TYPE=Debug \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=YES \
             -DENABLE_GUI=NO
@@ -152,12 +256,23 @@ do
     # Make "python" (run by `apitrace diff`, etc) available to WINE, by running
     # the host's Python.
     install -m 755 $BUILD_DIR/$target/tests/python.exe $BUILD_DIR/$target/tests/python.sh $WINEPREFIX/drive_c/windows/
-    export WINE
     # Tracing under WINE is occasionally flaky when the machine is loaded: the
     # traced process sometimes ends without the wrapper flushing its trace, so
     # retry failed tests a couple of times (the root cause is still being
     # investigated).
-    (cd $BUILD_DIR/$target && ctest --output-on-failure --repeat until-pass:3)
+    #
+    # Time out tests after 5 minutes, so that a hung one fails, instead of
+    # stalling the whole build.  Tests take a few seconds at most.
+    ctest_args=()
+    if [ -z "$traceLibGL" ]
+    then
+        # Without Mesa's opengl32.dll (none is built for arm64), GL goes
+        # through WINE's opengl32, which doesn't crash on the bad pointers that
+        # app_gl_exception and replay_crash pass, and gives a double buffered
+        # default framebuffer where app_gl_default_sb expects a single one.
+        ctest_args+=(--exclude-regex '^(app_gl_exception|app_gl_default_sb|replay_crash)$')
+    fi
+    (cd $BUILD_DIR/$target && ctest --output-on-failure --timeout 300 --repeat until-pass:3 "${ctest_args[@]}")
     if [ "${PACKAGE:-false}" = true -o "${GITHUB_ACTIONS:-false}" = true ]
     then
         cmake --build $BUILD_DIR/$target --use-stderr --target package

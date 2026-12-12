@@ -31,6 +31,7 @@ import io
 import os.path
 import platform
 import re
+import struct
 import subprocess
 import sys
 import time
@@ -40,6 +41,32 @@ import base64
 
 import tracematch
 from base_driver import *
+
+
+def pe_machine(path):
+    '''The COFF machine type of a PE file (e.g., 0xaa64 for arm64), or None.'''
+    try:
+        with open(path, 'rb') as f:
+            f.seek(0x3c)
+            offset, = struct.unpack('<I', f.read(4))
+            f.seek(offset)
+            if f.read(4) != b'PE\0\0':
+                return None
+            machine, = struct.unpack('<H', f.read(2))
+            return machine
+    except (OSError, struct.error):
+        return None
+
+
+def is_emulated_wine(exe):
+    '''Whether exe is an arm64 program run by WINE under qemu, i.e., through
+    $APITRACE_EMULATOR on a host that isn't arm64.  Injection can't work there,
+    as qemu doesn't implement the ptrace/cross-process memory it relies on.'''
+    if not os.environ.get('APITRACE_EMULATOR'):
+        return False
+    if platform.machine().lower() in ('aarch64', 'arm64'):
+        return False
+    return pe_machine(exe) == 0xaa64
 
 
 class SrcTraceParser(tracematch.SrcTraceParser):
@@ -134,17 +161,34 @@ class AppDriver(Driver):
         env = os.environ.copy()
 
         # See https://github.com/apitrace/apitrace/wiki/WINE
-        if sys.platform != 'win32':
-            wineDllOverrides = ';'.join([dllName + '=n,b' for dllName in (
-                'opengl32', 'ddraw', 'd3d8', 'd3d9', 'd3d10', 'd3d11', 'dxgi',
-            )])
+        wineDllOverrides = ';'.join([dllName + '=n,b' for dllName in (
+            'opengl32', 'ddraw', 'd3d8', 'd3d9', 'd3d10', 'd3d11', 'dxgi',
+        )])
+        copyWrapper = is_emulated_wine(os.path.join(self.cwd or '', self.cmd[0]))
+        if copyWrapper and self.api.startswith('d3d1'):
+            # `apitrace trace --copy` doesn't support DXGI (D3D10 and up) yet,
+            # so these only run on arm64 hosts, where injection works
+            skip('apitrace trace --copy does not support DXGI yet')
+        if copyWrapper and os.path.basename(self.cmd[0]).lower().startswith('subprocess'):
+            # A copied wrapper is loaded by every child, however created, so
+            # these wouldn't test the injection into child processes
+            skip('subprocess tests check injection, which --copy bypasses')
+        if copyWrapper:
+            # Load the wrapper copied next to the program, instead of injecting
+            # it (see `apitrace trace --copy`), so that WINE prefers it
+            env['WINEDLLOVERRIDES'] = ';'.join(filter(None, [
+                wineDllOverrides, env.get('WINEDLLOVERRIDES'),
+            ]))
+        elif sys.platform != 'win32':
             env.setdefault('WINEDLLOVERRIDES', wineDllOverrides)
-        
+
         cmd = [
-            options.apitrace, 'trace', 
+            options.apitrace, 'trace',
             '-v',
             '-a', self.api_trace_map[self.api],
         ]
+        if copyWrapper:
+            cmd += ['--copy']
         if int(os.environ.get('USE_MHOOK', '0')):
             cmd += ['-m']
         cmd += [

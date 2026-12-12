@@ -119,6 +119,38 @@ jobs:
         restore-keys: mingw-downloads-
     - run: ci/build-mingw.sh ${{ matrix.target }}
 
+  # The aarch64 Clang build, tested with arm64 WINE natively, in an arm64
+  # container (see ci/arm64/wine), on GitHub's arm64 runners.
+  mingw-clang-arm64:
+    runs-on: ubuntu-24.04-arm
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 1
+        submodules: recursive
+    - uses: docker/setup-buildx-action@v4
+    - uses: crazy-max/ghaction-github-runtime@v4
+    - name: apt-install
+      run: >
+        sudo apt-get update -qq &&
+        sudo apt-get install -qq -y --no-install-recommends
+        ninja-build cmake weston xwayland xwayland-run p7zip-full python3-pil
+    - run: mkdir dxsdk && wget -q -O - https://github.com/apitrace/dxsdk/archive/master.tar.gz | tar -xz --strip-components=1 -C dxsdk
+    - name: Cache Downloads
+      uses: actions/cache@v6
+      with:
+        path: downloads
+        key: mingw-clang-arm64-downloads-${{ hashFiles('ci/build-mingw.sh', 'ci/dependencies-clang.sh') }}
+        restore-keys: mingw-clang-arm64-downloads-
+    - run: ci/build-mingw.sh aarch64-w64-mingw32-clang
+    - name: Upload test logs
+      if: failure()
+      uses: actions/upload-artifact@v7
+      with:
+        name: mingw-clang-arm64-testing-logs
+        path: build/aarch64-w64-mingw32-clang/Testing/Temporary/
+        if-no-files-found: ignore
+
   msvc:
     runs-on: windows-2022
     env:
