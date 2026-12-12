@@ -654,6 +654,7 @@ class Tracer:
         else:
             print('extern "C" PRIVATE')
         print(function.prototype() + ' {')
+        self.traceFunctionImplPrologue(function)
         if function.type is not stdapi.Void:
             print('    %s _result;' % function.type)
 
@@ -670,6 +671,9 @@ class Tracer:
 
         print('}')
         print()
+
+    def traceFunctionImplPrologue(self, function):
+        pass
 
     def traceFunctionImplBody(self, function):
         if not function.internal:

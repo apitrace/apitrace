@@ -357,6 +357,43 @@ class D3DCommonTracer(DllTracer):
             return
         DllTracer.traceFunctionImpl(self, function)
 
+    def header(self, api):
+        DllTracer.header(self, api)
+
+        print(r'#ifdef _MSC_VER')
+        print(r'#  include <intrin.h>')
+        print(r'#else')
+        print(r'#  define _ReturnAddress() __builtin_return_address(0)')
+        print(r'#endif')
+        print()
+        print(r'// Whether the address is in one of the real modules (from the system')
+        print(r'// directory) that we loaded.')
+        print(r'static bool')
+        print(r'_isRuntimeCaller(void *pAddress) {')
+        print(r'    HMODULE hModule = nullptr;')
+        print(r'    if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |')
+        print(r'                            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,')
+        print(r'                            static_cast<LPCSTR>(pAddress), &hModule)) {')
+        print(r'        return false;')
+        print(r'    }')
+        print(r'    return %s;' % ' ||\n           '.join(['g_mod%s.isModule(hModule)' % module.name.upper() for module in api.modules]))
+        print(r'}')
+        print()
+
+    def traceFunctionImplPrologue(self, function):
+        # Pass calls from the real runtime straight through, untraced, as
+        # injection does by not hooking these modules (see injectee_iat.cpp).
+        # They only get here when the wrapper is copied next to the program
+        # (`apitrace trace --copy`), as then the runtime binds its own imports
+        # (e.g., d3d11.dll's dxgi.dll ones) to the copied stubs too.
+        print(r'    if (_isRuntimeCaller(_ReturnAddress())) {')
+        if function.type is stdapi.Void:
+            print(r'        _%s(%s);' % (function.name, ', '.join([str(arg.name) for arg in function.args])))
+            print(r'        return;')
+        else:
+            print(r'        return _%s(%s);' % (function.name, ', '.join([str(arg.name) for arg in function.args])))
+        print(r'    }')
+
     def implementDXGID3D10CreateDevice(self, function):
         # This is an undocumented function, called by d3d10.dll/d3d10core.dll.
         #

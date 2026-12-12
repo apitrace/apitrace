@@ -69,6 +69,13 @@ public:
         return m_hModule;
     }
 
+    /* Whether this is the module, if loaded already (never loading it.) */
+    bool
+    isModule(HMODULE hModule) const
+    {
+        return m_hModule && m_hModule == hModule;
+    }
+
     PROC
     getProcAddress(LPCSTR lpProcName)
     {
