@@ -2,8 +2,8 @@
 
 # Build MinGW binaries and run the unit tests.
 #
-# Tests run through WINE, inside a headless X session (xwfb-run), including
-# inside WSL.
+# Tests run through WINE, inside a headless X session (ci/headless.sh),
+# including inside WSL.
 #
 # Environment:
 #   WINE         wine executable (default: wine from PATH)
@@ -19,11 +19,7 @@ set -eux
 if [ -z "${HEADLESS_SESSION:-}" ]
 then
     export HEADLESS_SESSION=true
-    # https://gitlab.freedesktop.org/ofourdan/xwayland-run
-    exec xwfb-run -c weston -n 77 -s \\-nolisten -s unix -s \\-geometry -s 2024x1200 -- "$0" "$@"
-else
-    # xwfb-run redirects stderr to null, so redirect stderr to stdout here
-    exec 2>&1
+    exec ci/headless.sh "$0" "$@"
 fi
 
 test $# -gt 0 || set -- mingw32 mingw64
