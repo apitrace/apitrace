@@ -26,6 +26,12 @@ endif ()
 
 target_optimize (detours)
 
+# Detours' ARM64 disassembly uses Microsoft's integer literal suffixes (e.g.,
+# ui64), which Clang only accepts with -fms-extensions
+if (CMAKE_CXX_COMPILER_ID MATCHES Clang)
+    target_compile_options (detours PRIVATE -fms-extensions)
+endif ()
+
 install (
     FILES "detours/LICENSE.md"
     DESTINATION ${DOC_INSTALL_DIR}

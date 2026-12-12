@@ -133,7 +133,7 @@ if (WIN32)
                     --output-lib ${MGWHELP_IMPLIB}
                     --dllname ${target}.dll
                     --kill-at
-                    --input-def=${CMAKE_CURRENT_LIST_DIR}/${def}
+                    --input-def ${CMAKE_CURRENT_LIST_DIR}/${def}
                 DEPENDS ${CMAKE_CURRENT_LIST_DIR}/${def}
             )
             add_custom_target (lib${target} DEPENDS ${MGWHELP_IMPLIB})

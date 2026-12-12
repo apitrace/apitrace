@@ -10,6 +10,12 @@ target_compile_definitions (dxerr PRIVATE
     HAVE_D3D9
 )
 
+# llvm-mingw's headers declare the secure CRT functions, which dxerr.cpp
+# otherwise defines itself (see MINGW_HAS_SECURE_API there)
+if (CMAKE_CXX_COMPILER_ID MATCHES Clang)
+    target_compile_definitions (dxerr PRIVATE MINGW_HAS_SECURE_API)
+endif ()
+
 if (DirectX_D3D11_4_INCLUDE_FOUND)
     target_include_directories (dxerr SYSTEM BEFORE PRIVATE ${DirectX_D3D11_4_INCLUDE_DIR})
     target_compile_definitions (dxerr PRIVATE
