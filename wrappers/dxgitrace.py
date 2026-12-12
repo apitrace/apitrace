@@ -371,7 +371,8 @@ class D3DCommonTracer(DllTracer):
         # in it.  Because the number of arguments differs, which __stdcall can't
         # cope with on 32-bit, when running under WINE tail-jump to the real
         # function (with the module replaced by the real d3d11.dll), leaving the
-        # stack as the caller set it up.
+        # stack as the caller set it up.  On arm64 all the arguments are passed
+        # in registers, so a C function taking WINE's 7 can forward them.
         print(r'extern "C" PRIVATE')
         print(r'HRESULT __stdcall DXGID3D10CreateDeviceImpl(HMODULE hModule, IDXGIFactory * pFactory, IDXGIAdapter * pAdapter, UINT Flags, const IUnknown * pUnknown, void * * ppDevice) {')
         print(r'    WrapIDXGIFactory::_unwrap(__FUNCTION__, &pFactory);')
@@ -379,10 +380,7 @@ class D3DCommonTracer(DllTracer):
         print(r'    return _DXGID3D10CreateDevice(hModule, pFactory, pAdapter, Flags, pUnknown, ppDevice);')
         print(r'}')
         print()
-        print(r'#if defined(__GNUC__) && (defined(__i386__) || defined(__x86_64__))')
-        print(r'#  define ASM_STR_(x) #x')
-        print(r'#  define ASM_STR(x) ASM_STR_(x)')
-        print(r'#  define ASM_SYM(name) ASM_STR(__USER_LABEL_PREFIX__) #name')
+        print(r'#if defined(__GNUC__) && (defined(__i386__) || defined(__x86_64__) || defined(__aarch64__))')
         print(r'extern "C" HMODULE DXGID3D10CreateDeviceModule __attribute__((used)) = NULL;')
         print(r'')
         print(r'// Returns the real function if running under WINE, or NULL otherwise.')
@@ -399,7 +397,21 @@ class D3DCommonTracer(DllTracer):
         print(r'    return pfn;')
         print(r'}')
         print(r'')
-        print(r'#  if defined(__x86_64__)')
+        print(r'#  define ASM_STR_(x) #x')
+        print(r'#  define ASM_STR(x) ASM_STR_(x)')
+        print(r'#  define ASM_SYM(name) ASM_STR(__USER_LABEL_PREFIX__) #name')
+        print(r'#  if defined(__aarch64__)')
+        print(r'// The 6th argument is ppDevice on Windows, but FeatureLevelCount on WINE.')
+        print(r'extern "C" PUBLIC')
+        print(r'HRESULT WINAPI DXGID3D10CreateDevice(HMODULE hModule, IDXGIFactory * pFactory, IDXGIAdapter * pAdapter, UINT Flags, const void * pUnknown, void * pArg5, void * * ppDevice) {')
+        print(r'    void *pfn = DXGID3D10CreateDeviceResolve();')
+        print(r'    if (pfn) {')
+        print(r'        typedef HRESULT (WINAPI *PFN_WINE)(HMODULE, IDXGIFactory *, IDXGIAdapter *, UINT, const void *, UINT, void **);')
+        print(r'        return reinterpret_cast<PFN_WINE>(pfn)(DXGID3D10CreateDeviceModule, pFactory, pAdapter, Flags, pUnknown, static_cast<UINT>(reinterpret_cast<UINT_PTR>(pArg5)), ppDevice);')
+        print(r'    }')
+        print(r'    return DXGID3D10CreateDeviceImpl(hModule, pFactory, pAdapter, Flags, static_cast<const IUnknown *>(pUnknown), static_cast<void * *>(pArg5));')
+        print(r'}')
+        print(r'#  elif defined(__x86_64__)')
         print(r'asm(')
         print(r'    ".text\n"')
         print(r'    ".globl " ASM_SYM(DXGID3D10CreateDevice) "\n"')
