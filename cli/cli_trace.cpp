@@ -109,9 +109,11 @@ private:
     HANDLE handle;
 };
 
+/* Copy a wrapper next to the program, adding the copy to copies. */
 static inline bool
 copyWrapper(const os::String & wrapperPath,
             const char *programPath,
+            std::vector<os::String> & copies,
             bool verbose)
 {
     os::String tmpWrapper(programPath);
@@ -136,8 +138,21 @@ copyWrapper(const os::String & wrapperPath,
         return false;
     }
 
+    copies.push_back(tmpWrapper);
     return true;
 }
+
+/*
+ * Stubs that programs load by name, which dispatch to dxgitrace.dll, so that a
+ * copy of them traces DXGI and D3D10-12 (like dxgitrace.dll's injection does).
+ */
+static const char * const dxgiStubs[] = {
+    "dxgi.dll",
+    "d3d10.dll",
+    "d3d10_1.dll",
+    "d3d11.dll",
+    "d3d12.dll",
+};
 
 #endif /* _WIN32 */
 
@@ -155,9 +170,9 @@ traceProgram(trace::API api,
     const char *wrapperFilename;
     std::vector<const char *> args;
     int status = 1;
-    bool copied = false;
 #ifdef _WIN32
     ProgramLock lock;
+    std::vector<os::String> copies;
 #endif
 
     /*
@@ -213,10 +228,6 @@ traceProgram(trace::API api,
      */
     useInject = !copy;
 
-    if (copy && api == trace::API_DXGI) {
-        std::cerr << "error: --copy isn't supported for " << wrapperFilename << " yet\n";
-        goto exit;
-    }
     if (copy && api == trace::API_D2D1) {
         std::cerr << "error: --copy isn't supported for " << wrapperFilename << ", as programs don't load it by name\n";
         goto exit;
@@ -246,10 +257,21 @@ traceProgram(trace::API api,
         if (!lock.acquire(argv[0])) {
             goto exit;
         }
-        if (!copyWrapper(wrapperPath, argv[0], verbose)) {
+        if (!copyWrapper(wrapperPath, argv[0], copies, verbose)) {
             goto exit;
         }
-        copied = true;
+        if (api == trace::API_DXGI) {
+            for (const char *stub : dxgiStubs) {
+                os::String stubPath = findWrapper(stub, verbose);
+                if (!stubPath.length()) {
+                    std::cerr << "error: failed to find " << stub << " wrapper (rerun with -v option for more details)\n";
+                    goto exit;
+                }
+                if (!copyWrapper(stubPath, argv[0], copies, verbose)) {
+                    goto exit;
+                }
+            }
+        }
     }
 #else  /* !_WIN32 */
     (void)useInject;
@@ -379,11 +401,8 @@ traceProgram(trace::API api,
 
 exit:
 #if defined(_WIN32)
-    /* Only remove a copy this run made, never a file that was already there */
-    if (copied) {
-        os::String tmpWrapper(argv[0]);
-        tmpWrapper.trimFilename();
-        tmpWrapper.join(wrapperFilename);
+    /* Only remove copies this run made, never files that were already there */
+    for (auto & tmpWrapper : copies) {
         os::removeFile(tmpWrapper);
     }
 #endif

@@ -103,7 +103,8 @@ class AppDriver(Driver):
     def __init__(self):
         Driver.__init__(self)
         self.stateCache = {}
-    
+        self.copyWrapper = False
+
     api_trace_map = {
         'gl': 'gl',
         'gles1': 'gl',
@@ -162,13 +163,11 @@ class AppDriver(Driver):
 
         # See https://github.com/apitrace/apitrace/wiki/WINE
         wineDllOverrides = ';'.join([dllName + '=n,b' for dllName in (
-            'opengl32', 'ddraw', 'd3d8', 'd3d9', 'd3d10', 'd3d11', 'dxgi',
+            'opengl32', 'ddraw', 'd3d8', 'd3d9', 'd3d10', 'd3d10_1', 'd3d11',
+            'd3d12', 'dxgi',
         )])
         copyWrapper = is_emulated_wine(os.path.join(self.cwd or '', self.cmd[0]))
-        if copyWrapper and self.api.startswith('d3d1'):
-            # `apitrace trace --copy` doesn't support DXGI (D3D10 and up) yet,
-            # so these only run on arm64 hosts, where injection works
-            skip('apitrace trace --copy does not support DXGI yet')
+        self.copyWrapper = copyWrapper
         if copyWrapper and os.path.basename(self.cmd[0]).lower().startswith('subprocess'):
             # A copied wrapper is loaded by every child, however created, so
             # these wouldn't test the injection into child processes
@@ -233,6 +232,11 @@ class AppDriver(Driver):
         if self.ref_dump:
             refParser = tracematch.RefTraceParser(self.ref_dump)
             refTrace = refParser.parse()
+            if self.copyWrapper and self.api.startswith('d3d1'):
+                # Programs get D3DPERF_* from d3d9.dll, which only injection
+                # redirects to dxgitrace.dll, so a copy doesn't trace them
+                refTrace.calls = [call for call in refTrace.calls
+                                  if not call.functionName.startswith('D3DPERF_')]
 
             try:
                 mo = refTrace.match(srcTrace)
