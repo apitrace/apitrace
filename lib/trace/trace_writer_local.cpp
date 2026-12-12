@@ -74,6 +74,18 @@ LocalWriter::LocalWriter() :
     os::String process = os::getProcessName();
     os::log("apitrace: loaded into %s\n", process.str());
 
+#ifdef _WIN32
+    // Keep the wrapper loaded until the process exits, whatever the
+    // application's FreeLibrary calls, as it is when injected.  Otherwise a
+    // wrapper copied next to the program is unloaded, and the next
+    // LoadLibrary starts a new trace, overwriting the one so far.
+    HMODULE hModule = nullptr;
+    GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                       GET_MODULE_HANDLE_EX_FLAG_PIN,
+                       reinterpret_cast<LPCSTR>(&exceptionCallback),
+                       &hModule);
+#endif
+
     // Install the signal handlers as early as possible, to prevent
     // interfering with the application's signal handling.
     os::setExceptionCallback(exceptionCallback);
