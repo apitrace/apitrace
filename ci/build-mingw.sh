@@ -279,6 +279,15 @@ do
         excluded_tests+=(app_d3d9_map_readonly)
         ;;
     esac
+    case $target in
+    mingw32)
+        # Crashes inside Mesa's x86 opengl32.dll on CI's runners since they
+        # moved to Ubuntu 26.04 (WINE 10).  It passes on other machines with
+        # the same Mesa, WINE and GCC, and when built with Clang, so the cause
+        # is still unknown.
+        excluded_tests+=(app_gl_wglfont)
+        ;;
+    esac
     ctest_args=()
     if [ ${#excluded_tests[@]} -gt 0 ]
     then
