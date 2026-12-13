@@ -116,7 +116,17 @@ main(int argc, char *argv[])
     }
     SelectObject(hdc, hFont);
 
-    if (!wglUseFontBitmaps(hdc, 0, 256, 1000)) {
+    // Only make lists for the printable ASCII characters, which is all the
+    // text below uses.  WINE's GetGlyphOutline mishandles the negative scale
+    // in the matrix that Mesa's wglUseFontBitmaps passes, whenever WINE's
+    // Unix side is 64-bit (64-bit apps, and 32-bit ones in WoW64 mode): its
+    // FT_FixedFromFIXED zero-extends -1.0 to +65535.0, so every glyph bitmap
+    // comes out 65535 times too tall.  Mesa's display lists for all 256
+    // characters then take nearly all of a 32-bit process's 4GB address
+    // space, and Mesa crashes when an allocation fails.
+    const DWORD first = ' ';
+    const DWORD count = '~' - ' ' + 1;
+    if (!wglUseFontBitmaps(hdc, first, count, 1000 + first)) {
         abort();
     }
 
