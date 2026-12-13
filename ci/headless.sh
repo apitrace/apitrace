@@ -49,34 +49,62 @@ mkfifo "$fifo"
 cat "$fifo" >&2 &
 cat_pid=$!
 
-# https://gitlab.freedesktop.org/ofourdan/xwayland-run
-#
-# The command is run through sh, which marks that it's about to open the FIFO
-# (see below), and does.
-xwfb-run -c weston -n 77 -s \\-nolisten -s unix -s \\-geometry -s 2024x1200 -- \
-    sh -c 'touch "$1.opened" && exec 2>"$1" && shift && exec "$@"' headless.sh "$fifo" "$@" &
-pid=$!
-
 received=
+pid=
 forward () {
     received=$1
-    kill -s "$1" -- "-$pid" 2>/dev/null || true
+    test -z "$pid" || kill -s "$1" -- "-$pid" 2>/dev/null || true
 }
 for signal in INT QUIT TERM HUP
 do
     trap "forward $signal" $signal
 done
 
-# wait returns early whenever a trapped signal arrives, so wait again until
-# xwfb-run is gone.
-while true
+# Whether X display :$1 is taken.  Xwayland, as run here, only listens on an
+# abstract socket, and creates no lock file.
+display_taken () {
+    grep -q "@/tmp/.X11-unix/X$1\$" /proc/net/unix
+}
+
+# https://gitlab.freedesktop.org/ofourdan/xwayland-run
+#
+# Pick the first free display from :77, rather than letting Xwayland pick one,
+# which it would start looking for at :0, which WSLg's X server has under WSL.
+# Two invocations starting at once may still pick the same display, in which
+# case one's Xwayland fails to start, before running the command, so try the
+# next display then.
+#
+# The command is run through sh, which marks that it's about to open the FIFO
+# (see below), and does.
+display=77
+for _ in $(seq 10)
 do
-    status=0
-    wait "$pid" || status=$?
-    if ! kill -0 "$pid" 2>/dev/null
+    while display_taken $display
+    do
+        display=$((display + 1))
+    done
+
+    xwfb-run -c weston -n $display -s \\-nolisten -s unix -s \\-geometry -s 2024x1200 -- \
+        sh -c 'touch "$1.opened" && exec 2>"$1" && shift && exec "$@"' headless.sh "$fifo" "$@" &
+    pid=$!
+
+    # wait returns early whenever a trapped signal arrives, so wait again until
+    # xwfb-run is gone.
+    while true
+    do
+        status=0
+        wait "$pid" || status=$?
+        if ! kill -0 "$pid" 2>/dev/null
+        then
+            break
+        fi
+    done
+
+    if test -n "$received" || test -e "$fifo.opened"
     then
         break
     fi
+    display=$((display + 1))
 done
 
 # Let cat copy what's left, until all the FIFO's writers are gone, but not for
