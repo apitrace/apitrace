@@ -7,16 +7,21 @@
 #
 # Targets:
 #   mingw32, mingw64            GCC, tested with the host's x86 WINE
+#   i686-w64-mingw32-clang,
+#   x86_64-w64-mingw32-clang    llvm-mingw's Clang, tested with the host's x86
+#                               WINE
 #   aarch64-w64-mingw32-clang   llvm-mingw's Clang, tested with arm64 WINE, run
 #                               in an arm64 container (see ci/arm64/wine), so
 #                               natively on arm64 hosts, and emulated (qemu-user)
 #                               on x86_64 ones
 #
 # Environment:
-#   WINE         wine executable (default: wine from PATH), for mingw32 and mingw64
+#   WINE         wine executable (default: wine from PATH), for the x86 and
+#                x86_64 targets
 #   WINESERVER   wineserver executable (default: wineserver from PATH or
-#                /usr/lib/x86_64-linux-gnu/wine), for mingw32 and mingw64
-#   WINEPREFIX   wine prefix (default: $BUILD_DIR/wine), for mingw32 and mingw64
+#                /usr/lib/x86_64-linux-gnu/wine), for the x86 and x86_64 targets
+#   WINEPREFIX   wine prefix (default: $BUILD_DIR/wine), for the x86 and x86_64
+#                targets
 #   BUILD_DIR    build directory (default: $PWD/build)
 #   DOWNLOADS    cache directory for downloaded files (default: $PWD/downloads)
 
@@ -40,8 +45,8 @@ mkdir -p $DOWNLOADS
 
 export CTEST_PARALLEL_LEVEL=${CTEST_PARALLEL_LEVEL:-$(getconf _NPROCESSORS_ONLN)}
 
-# The x86 and x64 WINE, used by the mingw32 and mingw64 targets (if any, as
-# arm64 hosts have none)
+# The x86 and x64 WINE, used by the x86 and x86_64 targets (if any, as arm64
+# hosts have none)
 host_wine=${WINE:-$(command -v wine || true)}
 host_wineprefix=${WINEPREFIX:-$BUILD_DIR/wine}
 host_wineserver=${WINESERVER:-$(PATH=$PATH:/usr/lib/x86_64-linux-gnu/wine command -v wineserver || true)}
@@ -178,8 +183,8 @@ wine_init () {
 mesa_llvmpipe() {
     local mesaVersion=26.3.1 mesaArch mesaDigest
     case $1 in
-    mingw64) mesaArch=x64 mesaDigest=78747cf3e4f364c8087150d88f1785f514f4168239c4c1a813dc227eb9860e50;;
-    mingw32) mesaArch=x86 mesaDigest=c8eee81dc02b2b5480db123b278936362348e2da24c567aca8fe8d05ad5cc607;;
+    mingw64|x86_64-w64-mingw32-clang) mesaArch=x64 mesaDigest=78747cf3e4f364c8087150d88f1785f514f4168239c4c1a813dc227eb9860e50;;
+    mingw32|i686-w64-mingw32-clang) mesaArch=x86 mesaDigest=c8eee81dc02b2b5480db123b278936362348e2da24c567aca8fe8d05ad5cc607;;
     *) return 0;;
     esac
     local mesaArchive=mesa-llvmpipe-$mesaArch-$mesaVersion.7z
@@ -273,9 +278,10 @@ do
         excluded_tests+=(app_gl_exception app_gl_default_sb replay_crash)
     fi
     case $target in
-    mingw32)
+    mingw32|i686-w64-mingw32-clang)
         # The replayed snapshot doesn't match the reference image for x86
-        # binaries under WINE 10 (it does under WINE 9).
+        # binaries under WINE 10 (it does under WINE 9), with GCC and Clang
+        # alike.
         excluded_tests+=(app_d3d9_map_readonly)
         ;;
     esac

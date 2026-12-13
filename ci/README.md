@@ -1,5 +1,12 @@
 This directory contains files to support continuous integration builds.
 
+## Building Windows binaries with Clang
+
+`ci/build-mingw.sh i686-w64-mingw32-clang x86_64-w64-mingw32-clang` builds apitrace with
+[llvm-mingw](https://github.com/mstorsjo/llvm-mingw)'s Clang (downloaded on first use, see
+`ci/dependencies-clang.sh`), and runs its tests with the host's x86 WINE, like the GCC
+targets (`mingw32` and `mingw64`) do.
+
 ## Testing arm64 Windows binaries
 
 `ci/build-mingw.sh aarch64-w64-mingw32-clang` builds apitrace with llvm-mingw's
