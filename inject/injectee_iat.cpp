@@ -1506,6 +1506,10 @@ DllMain(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved)
 EXTERN_C BOOL WINAPI
 DLLMAIN_CRT_STARTUP(HANDLE hDllHandle, DWORD dwReason, LPVOID lpvReserved);
 
+#ifdef ENABLE_COVERAGE
+EXTERN_C void __gcov_dump(void);
+#endif
+
 EXTERN_C BOOL WINAPI
 DllMainStartup(HANDLE hDllHandle, DWORD dwReason, LPVOID lpvReserved)
 {
@@ -1513,6 +1517,11 @@ DllMainStartup(HANDLE hDllHandle, DWORD dwReason, LPVOID lpvReserved)
         if (VERBOSITY > 0) {
             debugPrintf("inject: DLL_PROCESS_DETACH\n");
         }
+#ifdef ENABLE_COVERAGE
+        // The runtime's atexit handlers, which write the coverage data, won't
+        // run, so write it here.
+        __gcov_dump();
+#endif
         return TRUE;
     }
 

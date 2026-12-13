@@ -504,6 +504,10 @@ NTSTATUS fakeWaitForMultipleObjects(DWORD nRealCount, const HANDLE* lpRealHandle
 extern "C" BOOL WINAPI
 DllMainCRTStartup(HANDLE hDllHandle, DWORD dwReason, LPVOID lpvReserved);
 
+#  ifdef ENABLE_COVERAGE
+extern "C" void __gcov_dump(void);
+#  endif
+
 extern "C" BOOL WINAPI
 DllMainStartup(HANDLE hDllHandle, DWORD dwReason, LPVOID lpvReserved)
 {
@@ -512,6 +516,10 @@ DllMainStartup(HANDLE hDllHandle, DWORD dwReason, LPVOID lpvReserved)
         // trace file) exactly once, as the runtime's atexit handler will
         // never run.
         trace::localWriter.~LocalWriter();
+#  ifdef ENABLE_COVERAGE
+        // Nor will the one that writes the coverage data.
+        __gcov_dump();
+#  endif
         return TRUE;
     }
 

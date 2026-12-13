@@ -38,6 +38,8 @@ option (ENABLE_FRAME_POINTER "Disable frame pointer omission" ON)
 
 option (ENABLE_ASAN "Enable Address Sanitizer" OFF)
 
+option (ENABLE_COVERAGE "Enable code coverage (GCC or Clang, gcov format)" OFF)
+
 option (ENABLE_SSP "Enable Stack Smashing Protection" OFF)
 
 option (ENABLE_LLVM_PDB "Enable PDB with LLVM" OFF)
@@ -589,6 +591,21 @@ if (NOT WIN32 AND NOT ENABLE_STATIC_EXE)
 endif ()
 
 add_subdirectory (thirdparty)
+
+# Instrument our own code for coverage, but not the third-party code above.
+#
+# Each instrumented binary writes .gcda files next to its object files when
+# it exits (or, for a DLL, when it's unloaded), which gcovr then reads.
+if (ENABLE_COVERAGE)
+    if (MSVC)
+        message (FATAL_ERROR "ENABLE_COVERAGE requires GCC or Clang")
+    endif ()
+    add_compile_options (--coverage)
+    add_link_options (--coverage)
+    # For the DLLs whose custom entry point skips the runtime's atexit
+    # handlers, which write the coverage data, to write it themselves.
+    add_compile_definitions (ENABLE_COVERAGE)
+endif ()
 
 # We use bundled headers for all Khronos APIs, to guarantee support for both
 # OpenGL and OpenGL ES at build time, because the OpenGL and OpenGL ES 1 APIs
