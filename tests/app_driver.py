@@ -181,6 +181,14 @@ class AppDriver(Driver):
             ]))
         elif sys.platform != 'win32':
             env.setdefault('WINEDLLOVERRIDES', wineDllOverrides)
+        if sys.platform != 'win32':
+            # Run wined3d's commands on the calling thread.  Otherwise its
+            # command stream thread, which a device's destruction ends without
+            # waiting for it, may still be ending when the program exits, and
+            # WINE before 11.2 then sometimes kills the process before the
+            # wrapper writes the trace (fixed by WINE's commit 4a9bc42a4337,
+            # "ntdll: Add SIGQUIT to the blocked signals").
+            env.setdefault('WINE_D3D_CONFIG', 'csmt=0')
 
         cmd = [
             options.apitrace, 'trace',

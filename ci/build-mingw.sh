@@ -261,11 +261,6 @@ do
     # Make "python" (run by `apitrace diff`, etc) available to WINE, by running
     # the host's Python.
     install -m 755 $BUILD_DIR/$target/tests/python.exe $BUILD_DIR/$target/tests/python.sh $WINEPREFIX/drive_c/windows/
-    # Tracing under WINE is occasionally flaky when the machine is loaded: the
-    # traced process sometimes ends without the wrapper flushing its trace, so
-    # retry failed tests a couple of times (the root cause is still being
-    # investigated).
-    #
     # Time out tests after 5 minutes, so that a hung one fails, instead of
     # stalling the whole build.  Tests take a few seconds at most.
     excluded_tests=()
@@ -299,7 +294,7 @@ do
     then
         ctest_args+=(--exclude-regex "^($(IFS='|'; echo "${excluded_tests[*]}"))\$")
     fi
-    (cd $BUILD_DIR/$target && ctest --output-on-failure --timeout 300 --repeat until-pass:3 "${ctest_args[@]}")
+    (cd $BUILD_DIR/$target && ctest --output-on-failure --timeout 300 "${ctest_args[@]}")
     if [ "${PACKAGE:-false}" = true -o "${GITHUB_ACTIONS:-false}" = true ]
     then
         cmake --build $BUILD_DIR/$target --use-stderr --target package
