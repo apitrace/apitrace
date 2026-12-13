@@ -263,14 +263,26 @@ do
     #
     # Time out tests after 5 minutes, so that a hung one fails, instead of
     # stalling the whole build.  Tests take a few seconds at most.
-    ctest_args=()
+    excluded_tests=()
     if [ -z "$traceLibGL" ]
     then
         # Without Mesa's opengl32.dll (none is built for arm64), GL goes
         # through WINE's opengl32, which doesn't crash on the bad pointers that
         # app_gl_exception and replay_crash pass, and gives a double buffered
         # default framebuffer where app_gl_default_sb expects a single one.
-        ctest_args+=(--exclude-regex '^(app_gl_exception|app_gl_default_sb|replay_crash)$')
+        excluded_tests+=(app_gl_exception app_gl_default_sb replay_crash)
+    fi
+    case $target in
+    mingw32)
+        # The replayed snapshot doesn't match the reference image for x86
+        # binaries under WINE 10 (it does under WINE 9).
+        excluded_tests+=(app_d3d9_map_readonly)
+        ;;
+    esac
+    ctest_args=()
+    if [ ${#excluded_tests[@]} -gt 0 ]
+    then
+        ctest_args+=(--exclude-regex "^($(IFS='|'; echo "${excluded_tests[*]}"))\$")
     fi
     (cd $BUILD_DIR/$target && ctest --output-on-failure --timeout 300 --repeat until-pass:3 "${ctest_args[@]}")
     if [ "${PACKAGE:-false}" = true -o "${GITHUB_ACTIONS:-false}" = true ]
