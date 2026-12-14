@@ -147,7 +147,8 @@ if (WIN32 AND (HAVE_X86 OR HAVE_ARM64))
 endif ()
 
 # CMake fails to detect we're crosscompiling when using MSVC Arm cross compilation toolchain
-if (MSVC AND NOT HAVE_X86)
+# (but on arm64 hosts, such as GitHub's windows-11-arm runners, arm64 builds are native)
+if (MSVC AND NOT HAVE_X86 AND NOT (HAVE_ARM64 AND CMAKE_HOST_SYSTEM_PROCESSOR MATCHES "^(ARM64|aarch64)$"))
     set (CMAKE_CROSSCOMPILING TRUE)
 endif ()
 

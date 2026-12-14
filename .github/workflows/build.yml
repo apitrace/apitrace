@@ -153,7 +153,8 @@ jobs:
         if-no-files-found: ignore
 
   msvc:
-    runs-on: windows-2025
+    # arm64 binaries are built, and tested, natively on GitHub's arm64 runners
+    runs-on: ${{ matrix.arch == 'arm' && 'windows-11-arm' || 'windows-2025' }}
     env:
       PACKAGE: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) }}
     strategy:
@@ -179,6 +180,13 @@ jobs:
         key: ${{ runner.os }}-${{ matrix.target }}-${{ matrix.arch }}-6.8.3-1
     - name: Build
       run: .\ci\build-msvc.ps1 -arch:${{ matrix.arch }} -target:${{ matrix.target }} -buildRoot:build
+    - name: Upload test logs
+      if: failure()
+      uses: actions/upload-artifact@v7
+      with:
+        name: msvc-${{ matrix.target }}-${{ matrix.arch }}-testing-logs
+        path: build/Testing/Temporary/
+        if-no-files-found: ignore
     - name: Upload artifacts
       if: env.PACKAGE == 'true'
       uses: actions/upload-artifact@v7

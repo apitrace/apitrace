@@ -18,3 +18,7 @@ to make it permanent).
 
 Once a container is started, it lives as long as its wineserver, so `ci/arm64/wineserver -p`
 starts it, and `ci/arm64/wineserver -k` stops it.
+
+The MSVC arm64 build (`ci/build-msvc.ps1 -arch arm`) is also tested natively, without WINE, when run
+on an arm64 host, such as GitHub's `windows-11-arm` runners.  The OpenGL tests are excluded there until
+there is an arm64 build of Mesa's llvmpipe to run them with (see `TRACE_LIBGL` in `ci/build-msvc.ps1`).

@@ -212,10 +212,31 @@ if (!$Env:CTEST_PARALLEL_LEVEL) {
     $Env:CTEST_PARALLEL_LEVEL = [Environment]::ProcessorCount
 }
 
-$targets = @('--target', 'ALL_BUILD', '--target', 'check')
+$targets = @('--target', 'ALL_BUILD')
+if ($arch -eq 'x86') {
+    $targets += @('--target', 'check')
+}
 if ($Env:PACKAGE -eq 'true' -Or $Env:GITHUB_ACTIONS -eq 'true') {
     $targets += @('--target', 'package')
 }
 
 Write-Host "Building ..."
 Exec { cmake --build $buildRoot --config $config @targets "--" /verbosity:minimal /maxcpucount }
+
+# Arm binaries can only be tested natively, on arm64 hosts (e.g., GitHub's
+# windows-11-arm runners), and only arm64 ones, as Windows 11 no longer runs
+# 32-bit Arm code.  ctest is run directly, rather than through the check target,
+# so that tests can be excluded.
+if ($arch -eq 'arm' -and $target -eq 'win64' -and [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq 'Arm64') {
+    $ctestArgs = @()
+    if (!$traceLibGl) {
+        # Without Mesa's llvmpipe (none is built for arm64 yet), OpenGL goes
+        # through Windows' own opengl32.dll, i.e. GDI's OpenGL 1.1, which the
+        # OpenGL tests can't run with.
+        $ctestArgs += @('--exclude-regex', '^(app_(gl|gles1|egl)_.*|replay_crash)$')
+    }
+    Write-Host "Testing ..."
+    # Time out tests after 5 minutes, so that a hung one fails, instead of
+    # stalling the whole build.  Tests take a few seconds at most.
+    Exec { ctest --test-dir $buildRoot -C $config --output-on-failure --timeout 300 @ctestArgs }
+}
