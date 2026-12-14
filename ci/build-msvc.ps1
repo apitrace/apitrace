@@ -111,9 +111,11 @@ if ($arch -eq 'x86') {
 # It can also be installed system-wide as the software OpenGL ICD (MSOGL), see
 # https://docs.mesa3d.org/drivers/llvmpipe.html#windows
 $traceLibGl = $Env:TRACE_LIBGL
-if ($arch -eq 'x86' -and !$traceLibGl) {
-    $mesaRelease = '26.3.1'
-    $mesaArch = if ($target -eq 'win64') { 'x64' } else { 'x86' }
+if (($arch -eq 'x86' -or $target -eq 'win64') -and !$traceLibGl) {
+    # The release tag is the Mesa version, plus -N for rebuilds
+    $mesaRelease = '26.3.1-1'
+    $mesaVersion = '26.3.1'
+    $mesaArch = if ($arch -eq 'arm') { 'arm64' } elseif ($target -eq 'win64') { 'x64' } else { 'x86' }
     # A directory of its own, so archives of other origins with the same names
     # (e.g. formerly from mmozeiko/build-mesa) aren't picked up.
     $mesaDownloadsDir = "downloads\apitrace-build-mesa-$mesaRelease"
@@ -122,14 +124,16 @@ if ($arch -eq 'x86' -and !$traceLibGl) {
     # symbolized backtraces of crashes in the tests (on x86, without it the
     # stack walk can't even get through Mesa's frames), as replay_crash checks.
     $mesaFiles = @(
-        ,@("mesa-llvmpipe-$mesaArch-$mesaRelease.7z", 'opengl32.dll')
-        ,@("mesa-llvmpipe-$mesaArch-$mesaRelease-pdb.7z", 'opengl32.pdb')
+        ,@("mesa-llvmpipe-$mesaArch-$mesaVersion.7z", 'opengl32.dll')
+        ,@("mesa-llvmpipe-$mesaArch-$mesaVersion-pdb.7z", 'opengl32.pdb')
     )
     $mesaDigests = @{
-        "mesa-llvmpipe-x64-$mesaRelease.7z" = '78747cf3e4f364c8087150d88f1785f514f4168239c4c1a813dc227eb9860e50'
-        "mesa-llvmpipe-x64-$mesaRelease-pdb.7z" = '9dd771d5aaee96823be955035cd16ebd7d8ba4cf05a586b9186ae7f7400daf4d'
-        "mesa-llvmpipe-x86-$mesaRelease.7z" = 'c8eee81dc02b2b5480db123b278936362348e2da24c567aca8fe8d05ad5cc607'
-        "mesa-llvmpipe-x86-$mesaRelease-pdb.7z" = '0aed832fcff4370b1ff33909ec909f9b7d156a8b0f39c69ae519ec062280c7b1'
+        "mesa-llvmpipe-arm64-$mesaVersion.7z" = '103a59b009cd2ec808cacadbeff6a0facde5235ec0f5162abe9ffb1a9bfb6539'
+        "mesa-llvmpipe-arm64-$mesaVersion-pdb.7z" = 'dc66ccd4831036509c91917a027bbfd3afeaafce35ddf97295f8e20a1b4f2ded'
+        "mesa-llvmpipe-x64-$mesaVersion.7z" = '75380fb55a34102b2bd43dfe860ff87caff17a965c3d19de58354c43982ba290'
+        "mesa-llvmpipe-x64-$mesaVersion-pdb.7z" = '91d11e9271b1826d5edb55c9f304fa962a5fb8dd993d7469724fa3bc4869920a'
+        "mesa-llvmpipe-x86-$mesaVersion.7z" = '1516ed42693d0638eb9336fd178966dd6512d9a2cb964d8150e4fcc348afecf4'
+        "mesa-llvmpipe-x86-$mesaVersion-pdb.7z" = '5bd7be47b2d10e28958e03a48faa66ea52fb9c321276a1d5f9120d179dc9d47b'
     }
 
     foreach ($mesaFile in $mesaFiles) {
@@ -230,7 +234,7 @@ Exec { cmake --build $buildRoot --config $config @targets "--" /verbosity:minima
 if ($arch -eq 'arm' -and $target -eq 'win64' -and [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq 'Arm64') {
     $ctestArgs = @()
     if (!$traceLibGl) {
-        # Without Mesa's llvmpipe (none is built for arm64 yet), OpenGL goes
+        # Without Mesa's llvmpipe (no download for the target), OpenGL goes
         # through Windows' own opengl32.dll, i.e. GDI's OpenGL 1.1, which the
         # OpenGL tests can't run with.
         $ctestArgs += @('--exclude-regex', '^(app_(gl|gles1|egl)_.*|replay_crash)$')

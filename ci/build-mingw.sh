@@ -182,24 +182,26 @@ wine_init () {
 #
 # Binaries from https://github.com/apitrace/build-mesa/releases (single-DLL
 # llvmpipe builds, statically linked, no extra DLL dependencies), the same as
-# build-msvc.ps1 downloads, sharing the same cache.  None for arm64.
+# build-msvc.ps1 downloads, sharing the same cache.
 #
 # Set TRACE_LIBGL to override (a Windows or Unix path to an opengl32.dll).
 mesa_llvmpipe() {
-    local mesaVersion=26.3.1 mesaArch mesaDigest
+    # The release tag is the Mesa version, plus -N for rebuilds
+    local mesaRelease=26.3.1-1 mesaVersion=26.3.1 mesaArch mesaDigest
     case $1 in
-    mingw64|x86_64-w64-mingw32-clang) mesaArch=x64 mesaDigest=78747cf3e4f364c8087150d88f1785f514f4168239c4c1a813dc227eb9860e50;;
-    mingw32|i686-w64-mingw32-clang) mesaArch=x86 mesaDigest=c8eee81dc02b2b5480db123b278936362348e2da24c567aca8fe8d05ad5cc607;;
+    mingw64|x86_64-w64-mingw32-clang) mesaArch=x64 mesaDigest=75380fb55a34102b2bd43dfe860ff87caff17a965c3d19de58354c43982ba290;;
+    mingw32|i686-w64-mingw32-clang) mesaArch=x86 mesaDigest=1516ed42693d0638eb9336fd178966dd6512d9a2cb964d8150e4fcc348afecf4;;
+    aarch64-w64-mingw32-clang) mesaArch=arm64 mesaDigest=103a59b009cd2ec808cacadbeff6a0facde5235ec0f5162abe9ffb1a9bfb6539;;
     *) return 0;;
     esac
     local mesaArchive=mesa-llvmpipe-$mesaArch-$mesaVersion.7z
-    local mesaDir=$DOWNLOADS/apitrace-build-mesa-$mesaVersion/$mesaArch
+    local mesaDir=$DOWNLOADS/apitrace-build-mesa-$mesaRelease/$mesaArch
     if [ ! -f $mesaDir/opengl32.dll ]
     then
         mkdir -p $mesaDir
         if [ ! -f $mesaDir/../$mesaArchive ]
         then
-            curl -fsSL -o $mesaDir/../$mesaArchive https://github.com/apitrace/build-mesa/releases/download/$mesaVersion/$mesaArchive
+            curl -fsSL -o $mesaDir/../$mesaArchive https://github.com/apitrace/build-mesa/releases/download/$mesaRelease/$mesaArchive
         fi
         if ! echo "$mesaDigest  $mesaDir/../$mesaArchive" | sha256sum -c - >&2
         then
@@ -314,7 +316,10 @@ do
             -DENABLE_GUI=NO
     fi
     traceLibGL=${TRACE_LIBGL:-$(mesa_llvmpipe $target)}
-    cmake -B $BUILD_DIR/$target -DCMAKE_CROSSCOMPILING_EMULATOR=$WINE -DENABLE_TESTS=1 -DENABLE_COVERAGE=$([ "$COVERAGE" = 1 ] && echo ON || echo OFF) -DTRACE_LIBGL:STRING=${traceLibGL:+$(winepath -w "$traceLibGL")}
+    # With the target's WINE, as the host's (if any, as arm64 hosts have none)
+    # would turn the arm64 prefix into an x86_64 one, which arm64 WINE then
+    # fails to start in.
+    cmake -B $BUILD_DIR/$target -DCMAKE_CROSSCOMPILING_EMULATOR=$WINE -DENABLE_TESTS=1 -DENABLE_COVERAGE=$([ "$COVERAGE" = 1 ] && echo ON || echo OFF) -DTRACE_LIBGL:STRING=${traceLibGL:+$($WINE winepath -w "$traceLibGL")}
     cmake --build $BUILD_DIR/$target --use-stderr
     # Make "python" (run by `apitrace diff`, etc) available to WINE, by running
     # the host's Python.
@@ -324,13 +329,23 @@ do
     excluded_tests=()
     if [ -z "$traceLibGL" ]
     then
-        # Without Mesa's opengl32.dll (none is built for arm64), GL goes
+        # Without Mesa's opengl32.dll (no download for the target), GL goes
         # through WINE's opengl32, which doesn't crash on the bad pointers that
         # app_gl_exception and replay_crash pass, and gives a double buffered
         # default framebuffer where app_gl_default_sb expects a single one.
         excluded_tests+=(app_gl_exception app_gl_default_sb replay_crash)
     fi
     case $target in
+    aarch64-w64-mingw32-clang)
+        if [ -n "$traceLibGL" ]
+        then
+            # With Mesa's opengl32.dll under arm64 WINE, LoadLibrary("OPENGL32")
+            # returns Mesa's rather than the wrapper, so app_gl_dlopen's
+            # glClearColor isn't traced, and replay_crash's stack walk stops in
+            # Mesa's frames, never reaching glretrace's.
+            excluded_tests+=(app_gl_dlopen replay_crash)
+        fi
+        ;;
     mingw32|i686-w64-mingw32-clang)
         # The replayed snapshot doesn't match the reference image for x86
         # binaries under WINE 10 (it does under WINE 9), with GCC and Clang
