@@ -109,7 +109,7 @@ To build with Visual Studio first open a Command Prompt window (*not* Visual
 Studio Command Prompt window), change into the Apitrace source, and invoke
 CMake GUI as:
 
-    cmake-gui -S. -Bbuild -DCMAKE_PREFIX_PATH=C:\Qt\QtX.Y.Z\X.Y\msvc2019
+    cmake-gui -S. -Bbuild -DCMAKE_PREFIX_PATH=C:\Qt\X.Y.Z\msvc2022_64
 
 and press the _Configure_ button.
 
@@ -132,7 +132,7 @@ generators are available on your system:
 
 At the end of the output, choose a generator and start configuring the project:
 
-    cmake -S. -Bbuild -G "Visual Studio 17 2022" -A Win32 -DCMAKE_PREFIX_PATH=C:\Qt\QtX.Y.Z\X.Y\msvc2019
+    cmake -S. -Bbuild -G "Visual Studio 18 2026" -A x64 -DCMAKE_PREFIX_PATH=C:\Qt\X.Y.Z\msvc2022_64
 
 After you've successfully configured, you can start the build by invoking CMake as:
 
@@ -140,17 +140,19 @@ After you've successfully configured, you can start the build by invoking CMake 
 
 ### Deployment ###
 
-To run qapitrace, either ensure that `C:\Qt\QtX.Y.Z\X.Y\msvc????\bin` is in the system path, or use
+To run qapitrace, either ensure that `C:\Qt\X.Y.Z\msvc????\bin` is in the system path, or use
 [Qt's Windows deployment tool](https://doc.qt.io/qt-6/windows-deployment.html#the-windows-deployment-tool)
 to copy all necessary DLLs, like:
 
-    set Path=C:\Qt\QtX.Y.Z\X.Y\msvc2019\bin;%Path%
+    set Path=C:\Qt\X.Y.Z\msvc2022_64\bin;%Path%
     windeployqt build\qapitrace.exe
 
-### 64-bits ###
+### 32-bits ###
 
-The steps to build 64-bits version are similar, but choosing `-A x64` instead
-of `-A Win32`, and using `C:\Qt\QtX.Y.Z\X.Y\msvc2019_64` for Qt path.
+The steps to build the 32-bits version are similar, but choosing `-A Win32` instead
+of `-A x64`.  There are no official Qt 6 binaries for 32-bit Windows, so either
+pass `-DENABLE_GUI=OFF`, or use Qt 5.15 (e.g. `C:\Qt\5.15.2\msvc2019`) with
+`-DENABLE_QT6=FALSE`.
 
 ### Windows XP ###
 

@@ -153,7 +153,7 @@ jobs:
         if-no-files-found: ignore
 
   msvc:
-    runs-on: windows-2022
+    runs-on: windows-2025
     env:
       PACKAGE: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) }}
     strategy:
