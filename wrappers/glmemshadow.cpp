@@ -51,6 +51,40 @@ static size_t sPageSize;
 
 static std::mutex mutex;
 
+/*
+ * Whether the current thread holds the mutex above.
+ *
+ * The page fault handlers must not try to lock it again in that case, as that
+ * would deadlock (or worse, with MSVC's STL, which raises an error that needs
+ * memory, from an allocator possibly already locked by the faulting code).
+ * Faults while the mutex is held aren't from writes to shadow memory, but from
+ * something else that relies on faults, e.g. AddressSanitizer on Windows, which
+ * commits its shadow memory on demand.
+ */
+static OS_THREAD_LOCAL bool sMutexHeld = false;
+
+/*
+ * Lock for the mutex above, which keeps track of it being held.
+ */
+class MutexLock
+{
+    std::unique_lock<std::mutex> lock;
+
+public:
+    MutexLock() :
+        lock(mutex)
+    {
+        sMutexHeld = true;
+    }
+
+    ~MutexLock() {
+        sMutexHeld = false;
+    }
+
+    MutexLock(const MutexLock &) = delete;
+    MutexLock & operator = (const MutexLock &) = delete;
+};
+
 enum class MemProtection {
 #ifdef _WIN32
     NO_ACCESS = PAGE_NOACCESS,
@@ -106,12 +140,13 @@ VectoredHandler(PEXCEPTION_POINTERS pExceptionInfo)
 
     if (ExceptionCode == EXCEPTION_ACCESS_VIOLATION &&
         pExceptionRecord->NumberParameters >= 2 &&
-        pExceptionRecord->ExceptionInformation[0] == 1) { // writing
+        pExceptionRecord->ExceptionInformation[0] == 1 && // writing
+        !sMutexHeld) {
 
         const uintptr_t addr = static_cast<uintptr_t>(pExceptionRecord->ExceptionInformation[1]);
         const size_t page = addr / sPageSize;
 
-        std::unique_lock<std::mutex> lock(mutex);
+        MutexLock lock;
 
         const auto it = sPages.find(page);
         if (it != sPages.end()) {
@@ -129,11 +164,11 @@ VectoredHandler(PEXCEPTION_POINTERS pExceptionInfo)
 static struct sigaction sPrevSigAction;
 
 void PageGuardExceptionHandler(int sig, siginfo_t *si, void *context) {
-    if (sig == SIGSEGV && si->si_code == SEGV_ACCERR) {
+    if (sig == SIGSEGV && si->si_code == SEGV_ACCERR && !sMutexHeld) {
         const uintptr_t addr = reinterpret_cast<uintptr_t>(si->si_addr);
         const size_t page = addr / sPageSize;
 
-        std::unique_lock<std::mutex> lock(mutex);
+        MutexLock lock;
 
         const auto it = sPages.find(page);
         if (it != sPages.end()) {
@@ -163,7 +198,14 @@ void initializeGlobals()
     sPageSize = getSystemPageSize();
 
 #ifdef _WIN32
-    if (AddVectoredExceptionHandler(1, VectoredHandler) == NULL) {
+#ifdef __SANITIZE_ADDRESS__
+    // Call ours after AddressSanitizer's handler, which commits its shadow
+    // memory on demand, so that it isn't involved in ASan's faults at all.
+    const ULONG first = 0;
+#else
+    const ULONG first = 1;
+#endif
+    if (AddVectoredExceptionHandler(first, VectoredHandler) == NULL) {
         os::log("apitrace: error: %s: add vectored exception handler failed\n", __FUNCTION__);
     }
 #else
@@ -179,7 +221,7 @@ void initializeGlobals()
 
 GLMemoryShadow::~GLMemoryShadow()
 {
-    std::unique_lock<std::mutex> lock(mutex);
+    MutexLock lock;
 
     const size_t startPage = reinterpret_cast<uintptr_t>(shadowMemory) / sPageSize;
     for (size_t i = 0; i < nPages; i++) {
@@ -221,7 +263,7 @@ bool GLMemoryShadow::init(const void *data, size_t size)
     memProtect(shadowMemory, adjustedSize, MemProtection::NO_ACCESS);
 
     {
-        std::unique_lock<std::mutex> lock(mutex);
+        MutexLock lock;
 
         const size_t startPage = reinterpret_cast<uintptr_t>(shadowMemory) / sPageSize;
         for (size_t i = 0; i < nPages; i++) {
@@ -263,12 +305,12 @@ void *GLMemoryShadow::map(gltrace::Context *_ctx, void *_glMemory, GLbitfield _f
 void GLMemoryShadow::unmap(Callback callback)
 {
     if (isDirty) {
-        std::unique_lock<std::mutex> lock(mutex);
+        MutexLock lock;
         commitWrites(callback);
     }
 
     {
-        std::unique_lock<std::mutex> lock(mutex);
+        MutexLock lock;
 
         shared_context_res_ptr_t res = sharedRes.lock();
         if (res) {
@@ -407,7 +449,7 @@ void GLMemoryShadow::updateForReads()
 void GLMemoryShadow::commitAllWrites(gltrace::Context *_ctx, Callback callback)
 {
     if (!_ctx->sharedRes->dirtyShadows.empty()) {
-        std::unique_lock<std::mutex> lock(mutex);
+        MutexLock lock;
 
         for (GLMemoryShadow *memoryShadow : _ctx->sharedRes->dirtyShadows) {
             memoryShadow->commitWrites(callback);
@@ -420,7 +462,7 @@ void GLMemoryShadow::commitAllWrites(gltrace::Context *_ctx, Callback callback)
 void GLMemoryShadow::syncAllForReads(gltrace::Context *_ctx)
 {
     if (!_ctx->sharedRes->bufferToShadowMemory.empty()) {
-        std::unique_lock<std::mutex> lock(mutex);
+        MutexLock lock;
 
         for (auto& it : _ctx->sharedRes->bufferToShadowMemory) {
             GLMemoryShadow* memoryShadow = it.second.get();
