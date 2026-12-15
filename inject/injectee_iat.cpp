@@ -1507,7 +1507,15 @@ EXTERN_C BOOL WINAPI
 DLLMAIN_CRT_STARTUP(HANDLE hDllHandle, DWORD dwReason, LPVOID lpvReserved);
 
 #ifdef ENABLE_COVERAGE
+#  ifdef _MSC_VER
+// clang-cl, with Clang's source-based coverage
+EXTERN_C int __llvm_profile_write_file(void);
+#    define COVERAGE_DUMP() __llvm_profile_write_file()
+#  else
+// gcov
 EXTERN_C void __gcov_dump(void);
+#    define COVERAGE_DUMP() __gcov_dump()
+#  endif
 #endif
 
 EXTERN_C BOOL WINAPI
@@ -1520,7 +1528,7 @@ DllMainStartup(HANDLE hDllHandle, DWORD dwReason, LPVOID lpvReserved)
 #ifdef ENABLE_COVERAGE
         // The runtime's atexit handlers, which write the coverage data, won't
         // run, so write it here.
-        __gcov_dump();
+        COVERAGE_DUMP();
 #endif
         return TRUE;
     }

@@ -38,7 +38,7 @@ option (ENABLE_FRAME_POINTER "Disable frame pointer omission" ON)
 
 option (ENABLE_ASAN "Enable Address Sanitizer" OFF)
 
-option (ENABLE_COVERAGE "Enable code coverage (GCC or Clang, gcov format)" OFF)
+option (ENABLE_COVERAGE "Enable code coverage (GCC or Clang, gcov format; clang-cl, source-based)" OFF)
 
 option (ENABLE_SSP "Enable Stack Smashing Protection" OFF)
 
@@ -87,7 +87,30 @@ if (ENABLE_ASAN)
         # https://docs.microsoft.com/en-us/cpp/sanitizers/asan?view=msvc-160
         # https://devblogs.microsoft.com/cppblog/addresssanitizer-asan-for-windows-with-msvc/
         add_compile_options (/fsanitize=address)
-        # TODO: Replace /incremental with /incremental:no
+        # ASan doesn't support incremental linking.
+        add_link_options (/INCREMENTAL:NO)
+        if (CMAKE_CXX_COMPILER_ID STREQUAL Clang)
+            # Unlike MSVC's link.exe (/INFERASANLIBS), lld-link doesn't add
+            # ASan's runtime by itself, so do as clang-cl does when it links.
+            # clang-cl's ASan doesn't support the debug C runtime, so it's
+            # always the static release one (/MT) here.
+            if (NOT CMAKE_CXX_COMPILER_ARCHITECTURE_ID STREQUAL x64)
+                message (FATAL_ERROR "ENABLE_ASAN with clang-cl requires x64")
+            endif ()
+            execute_process (
+                COMMAND "${CMAKE_CXX_COMPILER}" /clang:-print-runtime-dir
+                OUTPUT_VARIABLE CLANG_RUNTIME_DIR
+                OUTPUT_STRIP_TRAILING_WHITESPACE
+            )
+            add_link_options (
+                "/LIBPATH:${CLANG_RUNTIME_DIR}"
+                clang_rt.asan_dynamic-x86_64.lib
+                /WHOLEARCHIVE:clang_rt.asan_static_runtime_thunk-x86_64.lib
+                # Folding identical instrumented globals (e.g., string
+                # literals) leads to false positives.
+                /OPT:NOICF
+            )
+        endif ()
     else ()
         add_compile_options (-fsanitize=address)
         add_link_options (-fsanitize=address)
@@ -594,15 +617,25 @@ endif ()
 add_subdirectory (thirdparty)
 
 # Instrument our own code for coverage, but not the third-party code above.
-#
-# Each instrumented binary writes .gcda files next to its object files when
-# it exits (or, for a DLL, when it's unloaded), which gcovr then reads.
 if (ENABLE_COVERAGE)
-    if (MSVC)
+    if (MSVC AND CMAKE_CXX_COMPILER_ID STREQUAL Clang)
+        # clang-cl: Clang's source-based coverage, as Visual Studio's LLVM has
+        # the tools to report it (llvm-profdata and llvm-cov), but not gcov.
+        #
+        # Each instrumented binary writes a .profraw file, named after the
+        # LLVM_PROFILE_FILE environment variable, when it exits (or, for a
+        # DLL, when it's unloaded).  clang-cl makes the object files pull in
+        # the profile runtime, so there's nothing to add when linking.
+        add_compile_options (-fprofile-instr-generate -fcoverage-mapping)
+    elseif (MSVC)
         message (FATAL_ERROR "ENABLE_COVERAGE requires GCC or Clang")
+    else ()
+        # gcov: each instrumented binary writes .gcda files next to its object
+        # files when it exits (or, for a DLL, when it's unloaded), which gcovr
+        # then reads.
+        add_compile_options (--coverage)
+        add_link_options (--coverage)
     endif ()
-    add_compile_options (--coverage)
-    add_link_options (--coverage)
     # For the DLLs whose custom entry point skips the runtime's atexit
     # handlers, which write the coverage data, to write it themselves.
     add_compile_definitions (ENABLE_COVERAGE)
@@ -671,6 +704,53 @@ if (ENABLE_TESTS)
     else ()
         add_subdirectory (tests)
     endif ()
+endif ()
+
+# clang-cl's ASan runtime is a DLL, which MSVC also has, incompatible, by the
+# same name (and which MSBuild puts first in the Path, e.g., for the check
+# target).  So copy the right one next to every binary, as Windows looks for
+# DLLs in the executable's directory first.  This must be done at configure
+# time, as add_custom_command can't add build events to targets of other
+# directories.
+if (ENABLE_ASAN AND MSVC AND CMAKE_CXX_COMPILER_ID STREQUAL Clang)
+    function (collect_binary_dirs dir)
+        get_property (targets DIRECTORY "${dir}" PROPERTY BUILDSYSTEM_TARGETS)
+        foreach (target IN LISTS targets)
+            get_target_property (type ${target} TYPE)
+            if (type STREQUAL EXECUTABLE OR type STREQUAL SHARED_LIBRARY)
+                get_target_property (output_dir ${target} RUNTIME_OUTPUT_DIRECTORY)
+            elseif (type STREQUAL MODULE_LIBRARY)
+                get_target_property (output_dir ${target} LIBRARY_OUTPUT_DIRECTORY)
+            else ()
+                continue ()
+            endif ()
+            if (NOT output_dir)
+                get_property (output_dir DIRECTORY "${dir}" PROPERTY BINARY_DIR)
+            endif ()
+            set_property (GLOBAL APPEND PROPERTY ASAN_BINARY_DIRS "${output_dir}")
+        endforeach ()
+        get_property (subdirs DIRECTORY "${dir}" PROPERTY SUBDIRECTORIES)
+        foreach (subdir IN LISTS subdirs)
+            collect_binary_dirs ("${subdir}")
+        endforeach ()
+    endfunction ()
+    collect_binary_dirs ("${CMAKE_CURRENT_SOURCE_DIR}")
+    get_property (ASAN_BINARY_DIRS GLOBAL PROPERTY ASAN_BINARY_DIRS)
+    list (REMOVE_DUPLICATES ASAN_BINARY_DIRS)
+    set (ASAN_RUNTIME_DLL "${CLANG_RUNTIME_DIR}/clang_rt.asan_dynamic-x86_64.dll")
+    foreach (output_dir IN LISTS ASAN_BINARY_DIRS)
+        if (CMAKE_CONFIGURATION_TYPES)
+            # Multi-config generators put binaries in per-config directories.
+            # Debug isn't supported (see above).
+            foreach (config IN LISTS CMAKE_CONFIGURATION_TYPES)
+                if (NOT config STREQUAL Debug)
+                    file (COPY "${ASAN_RUNTIME_DLL}" DESTINATION "${output_dir}/${config}")
+                endif ()
+            endforeach ()
+        else ()
+            file (COPY "${ASAN_RUNTIME_DLL}" DESTINATION "${output_dir}")
+        endif ()
+    endforeach ()
 endif ()
 
 

@@ -3,7 +3,15 @@ param (
     [ValidateSet('win64','win32')][string]$target = 'win64',
     [string]$config,
     [string]$buildRoot,
-    [string]$qtRoot = 'Qt'
+    [string]$qtRoot = 'Qt',
+    # Build with the clang-cl that comes with Visual Studio (ClangCL toolset)
+    [switch]$clang,
+    # Build with code coverage (implies -clang), run the tests, and report the
+    # coverage, with llvm-cov, in coverage\index.html and coverage.lcov, in the
+    # build directory
+    [switch]$coverage,
+    # Build with Address Sanitizer
+    [switch]$asan
 )
 
 # https://stackoverflow.com/a/48999101
@@ -18,6 +26,19 @@ function Exec {
     if ($LastExitCode -ne 0) {
         throw
     }
+}
+
+if ($coverage) {
+    # MSVC's compiler has no code coverage instrumentation
+    $clang = $true
+    # Visual Studio's LLVM has no profile runtime for 32-bit targets
+    if ($target -ne 'win64') {
+        throw "-coverage requires -target win64"
+    }
+}
+if ($asan -and $clang -and !($arch -eq 'x86' -and $target -eq 'win64')) {
+    # Visual Studio's LLVM only has ASan runtimes for x86_64
+    throw "-asan with -clang requires -arch x86 -target win64"
 }
 
 $qtVersion = '6.8.3'
@@ -189,6 +210,23 @@ if ($product.DisplayName -notmatch '^.* (?<year>\d\d\d\d)$') {
 }
 $generator = "Visual Studio $($productVersion.Major) $($Matches.year)"
 
+$toolsetArgs = @()
+if ($clang) {
+    # Visual Studio's LLVM (the "C++ Clang tools for Windows" component), for
+    # the host's architecture
+    $llvmHostArch = if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq 'Arm64') { 'ARM64' } else { 'x64' }
+    $llvmDir = "$($product.installationPath)\VC\Tools\Llvm\$llvmHostArch"
+    if (!(Test-Path "$llvmDir\bin\clang-cl.exe" -PathType Leaf)) {
+        throw "clang-cl not found in $llvmDir\bin; install Visual Studio's C++ Clang tools for Windows"
+    }
+    $llvmBinDir = "$llvmDir\bin"
+
+    $toolsetArgs += @('-T', 'ClangCL')
+}
+
+$extraCmakeArgs += "-DENABLE_COVERAGE=$(if ($coverage) { 'ON' } else { 'OFF' })"
+$extraCmakeArgs += "-DENABLE_ASAN=$(if ($asan) { 'ON' } else { 'OFF' })"
+
 if (!$config) {
     if ($arch -eq 'arm') {
         # Avoid fatal error LNK1322: cannot avoid potential ARM hazard (Cortex-A53 MPCore processor bug 843419)
@@ -200,6 +238,13 @@ if (!$config) {
     if ($Env:GITHUB_EVENT_NAME -eq "push" -And ($Env:GITHUB_REF -eq 'refs/heads/main' -Or $Env:GITHUB_REF.StartsWith('refs/tags/'))) {
         $config = 'RelWithDebInfo'
     }
+    # clang-cl's ASan doesn't support the debug C runtime
+    if ($asan -and $clang) {
+        $config = 'RelWithDebInfo'
+    }
+}
+if ($asan -and $clang -and $config -eq 'Debug') {
+    throw "-asan with -clang doesn't support -config Debug (clang-cl's ASan can't use the debug C runtime)"
 }
 
 if (!$buildRoot) {
@@ -208,39 +253,142 @@ if (!$buildRoot) {
     } else {
 	    $buildRoot = "build\$target-$arch"
     }
+    # Separate build directories for each variant, so they don't overlap
+    if ($clang) {
+        $buildRoot += '-clang'
+    }
+    if ($coverage) {
+        $buildRoot += '-coverage'
+    }
+    if ($asan) {
+        $buildRoot += '-asan'
+    }
 }
 Write-Host "Configuring onto $buildRoot ..."
-Exec { cmake "-S." "-B$buildRoot" -G $generator -A $toolset "-DCMAKE_PREFIX_PATH=$qtToolchainPath" "-DENABLE_GUI=$gui" -DENABLE_QT6=1  -DENABLE_TESTS=1 @extraCmakeArgs}
+Exec { cmake "-S." "-B$buildRoot" -G $generator -A $toolset @toolsetArgs "-DCMAKE_PREFIX_PATH=$qtToolchainPath" "-DENABLE_GUI=$gui" -DENABLE_QT6=1  -DENABLE_TESTS=1 @extraCmakeArgs}
 
 if (!$Env:CTEST_PARALLEL_LEVEL) {
     $Env:CTEST_PARALLEL_LEVEL = [Environment]::ProcessorCount
 }
 
+if ($asan -and $clang) {
+    # So that ASan symbolizes its reports with the matching llvm-symbolizer.
+    # (CMake copies ASan's runtime DLL next to the binaries.)
+    $Env:ASAN_SYMBOLIZER_PATH = "$llvmBinDir\llvm-symbolizer.exe"
+}
+
+# Whether to run ctest directly, rather than through the check target, so that
+# tests can be excluded, or coverage be reported after them.
+$ctest = $false
+$ctestArgs = @()
+
 $targets = @('--target', 'ALL_BUILD')
 if ($arch -eq 'x86') {
-    $targets += @('--target', 'check')
+    if ($coverage) {
+        $ctest = $true
+    } else {
+        $targets += @('--target', 'check')
+    }
 }
 if ($Env:PACKAGE -eq 'true' -Or $Env:GITHUB_ACTIONS -eq 'true') {
     $targets += @('--target', 'package')
 }
 
-Write-Host "Building ..."
-Exec { cmake --build $buildRoot --config $config @targets "--" /verbosity:minimal /maxcpucount }
-
 # Arm binaries can only be tested natively, on arm64 hosts (e.g., GitHub's
 # windows-11-arm runners), and only arm64 ones, as Windows 11 no longer runs
-# 32-bit Arm code.  ctest is run directly, rather than through the check target,
-# so that tests can be excluded.
+# 32-bit Arm code.
 if ($arch -eq 'arm' -and $target -eq 'win64' -and [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq 'Arm64') {
-    $ctestArgs = @()
+    $ctest = $true
     if (!$traceLibGl) {
         # Without Mesa's llvmpipe (no download for the target), OpenGL goes
         # through Windows' own opengl32.dll, i.e. GDI's OpenGL 1.1, which the
         # OpenGL tests can't run with.
         $ctestArgs += @('--exclude-regex', '^(app_(gl|gles1|egl)_.*|replay_crash)$')
     }
-    Write-Host "Testing ..."
-    # Time out tests after 5 minutes, so that a hung one fails, instead of
-    # stalling the whole build.  Tests take a few seconds at most.
-    Exec { ctest --test-dir $buildRoot -C $config --output-on-failure --timeout 300 @ctestArgs }
+}
+
+Write-Host "Building ..."
+Exec { cmake --build $buildRoot --config $config @targets "--" /verbosity:minimal /maxcpucount }
+
+if (!$ctest) {
+    exit 0
+}
+
+$buildRootPath = (Resolve-Path $buildRoot).ProviderPath
+
+if ($coverage) {
+    # Each instrumented binary (executable or DLL, of which there can be several
+    # in a process, each with its own copy of the profile runtime) writes its
+    # own raw profile, so name them by module signature (%m) and process (%p).
+    $profileDir = "$buildRootPath\profiles"
+    Remove-Item -Recurse -ErrorAction Ignore $profileDir
+    $Env:LLVM_PROFILE_FILE = "$profileDir\%m-%p.profraw"
+}
+
+Write-Host "Testing ..."
+# Time out tests after 5 minutes, so that a hung one fails, instead of
+# stalling the whole build.  Tests take a few seconds at most.
+Write-Host "> ctest --test-dir $buildRoot -C $config --output-on-failure --timeout 300 $ctestArgs"
+& ctest --test-dir $buildRoot -C $config --output-on-failure --timeout 300 @ctestArgs
+$ctestStatus = $LastExitCode
+
+if ($coverage) {
+    Remove-Item Env:LLVM_PROFILE_FILE
+
+    # Report the coverage of our own sources, by the tests, including the C++
+    # code generated by the Python scripts (the wrappers', retracers', etc.),
+    # which is in the build directory, but neither third-party code, nor the
+    # test apps, nor frametrim, nor system headers.
+    #
+    # llvm-cov needs the instrumented binaries, i.e., those with a coverage
+    # mapping section (.lcovmap), which is listed among the section headers at
+    # the start of the file.
+    $coverageObjects = @()
+    foreach ($binary in Get-ChildItem $buildRootPath -Recurse -Include '*.exe', '*.dll' -File) {
+        $stream = [System.IO.File]::OpenRead($binary.FullName)
+        try {
+            $header = New-Object byte[] 4096
+            $length = $stream.Read($header, 0, $header.Length)
+        } finally {
+            $stream.Close()
+        }
+        if ([System.Text.Encoding]::ASCII.GetString($header, 0, $length).Contains('.lcovmap')) {
+            $coverageObjects += $binary.FullName
+        }
+    }
+    $profraws = @(Get-ChildItem $profileDir -Filter '*.profraw' -File -ErrorAction Ignore | ForEach-Object { $_.FullName })
+    if (!$coverageObjects -or !$profraws) {
+        throw "no instrumented binaries or coverage data found"
+    }
+    # There can be too many profiles for a command line, so list them in a file.
+    $profileList = "$buildRootPath\coverage-profiles.txt"
+    Set-Content -Path $profileList -Value $profraws
+    $profdata = "$buildRootPath\coverage.profdata"
+    Exec { & "$llvmBinDir\llvm-profdata.exe" merge -sparse -f $profileList -o $profdata }
+
+    # The first object is positional, the others are given with -object.
+    $objectArgs = @($coverageObjects[0])
+    foreach ($object in $coverageObjects | Select-Object -Skip 1) {
+        $objectArgs += @('-object', $object)
+    }
+    # And the arguments in a response file, one per line, quoted, as the paths
+    # may have spaces.  (LLVM tools on Windows tokenize it like a Windows
+    # command line, so backslashes needn't be escaped.)
+    $covResponseFile = "$buildRootPath\coverage-args.rsp"
+    @(
+        "-instr-profile=$profdata"
+        '-ignore-filename-regex=[\\/](thirdparty|tests|frametrim|Qt)[\\/]'
+        '-ignore-filename-regex=Program Files|Windows Kits'
+    ) + $objectArgs | ForEach-Object { '"' + $_ + '"' } | Set-Content -Path $covResponseFile
+    $covArgs = @("@$covResponseFile")
+    $coverageHtml = "$buildRootPath\coverage"
+    Remove-Item -Recurse -ErrorAction Ignore $coverageHtml
+    Exec { & "$llvmBinDir\llvm-cov.exe" show -format=html "-output-dir=$coverageHtml" -show-line-counts-or-regions @covArgs }
+    Exec { & "$llvmBinDir\llvm-cov.exe" export -format=lcov @covArgs > "$buildRootPath\coverage.lcov" }
+    Exec { & "$llvmBinDir\llvm-cov.exe" report @covArgs }
+    Write-Host "Coverage report in $coverageHtml\index.html"
+}
+
+if ($ctestStatus -ne 0) {
+    throw "ctest failed"
 }

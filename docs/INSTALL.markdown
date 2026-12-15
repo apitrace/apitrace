@@ -138,6 +138,18 @@ After you've successfully configured, you can start the build by invoking CMake 
 
     cmake --build build --config RelWithDebInfo
 
+### Clang ###
+
+To build with the `clang-cl` that comes with Visual Studio (the _C++ Clang tools for Windows_
+component), pass `-T ClangCL` to CMake.  `ci\build-msvc.ps1 -clang` does that, in a separate build
+directory (e.g. `build\win64-clang`), and furthermore:
+
+* `ci\build-msvc.ps1 -coverage` builds with `-DENABLE_COVERAGE=ON` (Clang's source-based coverage),
+  runs the tests, and reports the coverage, with Visual Studio's `llvm-profdata` and `llvm-cov`, in
+  `coverage\index.html` and `coverage.lcov` in the build directory (64-bit only);
+
+* `ci\build-msvc.ps1 -clang -asan` builds with `-DENABLE_ASAN=ON` and runs the tests (x64 only).
+
 ### Deployment ###
 
 To run qapitrace, either ensure that `C:\Qt\X.Y.Z\msvc????\bin` is in the system path, or use
