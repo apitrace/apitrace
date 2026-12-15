@@ -1,1 +1,4 @@
 //!coherent_memory_write_threaded
+<check1> glDrawArrays(mode = GL_TRIANGLES, first = 0, count = 3)
+<check2> glDrawArrays(mode = GL_TRIANGLES, first = 0, count = 3)
+<check3> glDrawArrays(mode = GL_TRIANGLES, first = 0, count = 3)
