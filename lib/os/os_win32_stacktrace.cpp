@@ -73,6 +73,31 @@ typedef BOOL (WINAPI *PFNSTACKWALK64)(DWORD, HANDLE, HANDLE, LPSTACKFRAME64, PVO
                                       PFUNCTION_TABLE_ACCESS_ROUTINE64,
                                       PGET_MODULE_BASE_ROUTINE64,
                                       PTRANSLATE_ADDRESS_ROUTINE64);
+
+/*
+ * StackWalk2 (DbgHelp 10.0.22621.4602 or later) takes a callback for target
+ * attributes, which on ARM64 gives it the pointer authentication mask to strip
+ * from signed return addresses (e.g., in MSVC code and Windows' own DLLs).
+ * Only used on ARM64, see enableCrashReporting().
+ *
+ * MinGW's dbghelp.h doesn't declare it, so declare what we need here.
+ */
+struct StackFrameEx {
+    STACKFRAME64 frame;  // STACKFRAME_EX starts with STACKFRAME64's members
+    DWORD StackFrameSize;
+    DWORD InlineFrameContext;
+};
+static const DWORD inlineFrameContextIgnore = 0xFFFFFFFF;  // INLINE_FRAME_CONTEXT_IGNORE
+static const DWORD targetAttributePacMask = 0x01;  // TARGET_ATTRIBUTE_PACMASK
+static const DWORD64 targetAttributePacMaskLiveTarget = ~0ULL;  // TARGET_ATTIBUTE_PACMASK_LIVETARGET
+typedef BOOL (__stdcall *PFNGETTARGETATTRIBUTEVALUE64)(HANDLE, DWORD, DWORD64, DWORD64 *);
+typedef BOOL (WINAPI *PFNSTACKWALK2)(DWORD, HANDLE, HANDLE, StackFrameEx *, PVOID,
+                                     PREAD_PROCESS_MEMORY_ROUTINE64,
+                                     PFUNCTION_TABLE_ACCESS_ROUTINE64,
+                                     PGET_MODULE_BASE_ROUTINE64,
+                                     PTRANSLATE_ADDRESS_ROUTINE64,
+                                     PFNGETTARGETATTRIBUTEVALUE64,
+                                     DWORD);
 typedef BOOL (WINAPI *PFNSYMFROMADDR)(HANDLE, DWORD64, PDWORD64, PSYMBOL_INFO);
 typedef BOOL (WINAPI *PFNSYMGETLINEFROMADDR64)(HANDLE, DWORD64, PDWORD, PIMAGEHLP_LINE64);
 typedef BOOL (WINAPI *PFNMINIDUMPWRITEDUMP)(HANDLE, DWORD, HANDLE, MINIDUMP_TYPE,
@@ -84,6 +109,7 @@ static PFNSYMINITIALIZE pfnSymInitialize = NULL;
 static PFNSYMSETOPTIONS pfnSymSetOptions = NULL;
 static PFNSYMREFRESHMODULELIST pfnSymRefreshModuleList = NULL;
 static PFNSTACKWALK64 pfnStackWalk64 = NULL;
+static PFNSTACKWALK2 pfnStackWalk2 = NULL;
 static PFUNCTION_TABLE_ACCESS_ROUTINE64 pfnSymFunctionTableAccess64 = NULL;
 static PGET_MODULE_BASE_ROUTINE64 pfnSymGetModuleBase64 = NULL;
 static PFNSYMFROMADDR pfnSymFromAddr = NULL;
@@ -258,6 +284,20 @@ logFrame(HANDLE hProcess, DWORD64 pc, bool isReturnAddress)
 }
 
 
+static BOOL __stdcall
+getTargetAttributeValue(HANDLE hProcess, DWORD Attribute, DWORD64 AttributeData, DWORD64 *AttributeValue)
+{
+    (void)hProcess;
+    (void)AttributeData;
+    // We only walk our own process's stacks.
+    if (Attribute == targetAttributePacMask) {
+        *AttributeValue = targetAttributePacMaskLiveTarget;
+        return TRUE;
+    }
+    return FALSE;
+}
+
+
 static void
 logBacktrace(const CONTEXT *pContextRecord, DWORD threadId)
 {
@@ -273,8 +313,10 @@ logBacktrace(const CONTEXT *pContextRecord, DWORD threadId)
     // StackWalk64 updates the context, so work on a copy.
     CONTEXT context = *pContextRecord;
 
-    STACKFRAME64 frame;
-    memset(&frame, 0, sizeof frame);
+    StackFrameEx frameEx;
+    memset(&frameEx, 0, sizeof frameEx);
+    frameEx.StackFrameSize = sizeof frameEx;
+    STACKFRAME64 &frame = frameEx.frame;
     DWORD machine;
 #if defined(_M_ARM64) || defined(__aarch64__)
     machine = IMAGE_FILE_MACHINE_ARM64;
@@ -303,11 +345,28 @@ logBacktrace(const CONTEXT *pContextRecord, DWORD threadId)
     DWORD64 prevPc = 0;
     DWORD64 prevSp = 0;
     for (unsigned i = 0; i < maxFrames; ++i) {
-        if (!pfnStackWalk64(machine, hProcess, hThread, &frame, &context,
-                            NULL,
-                            pfnSymFunctionTableAccess64,
-                            pfnSymGetModuleBase64,
-                            NULL)) {
+        BOOL ok;
+        if (pfnStackWalk2) {
+            // Don't report inline frames, as StackWalk64 doesn't.  StackWalk2
+            // overwrites this, so set it every time, as otherwise it returns
+            // inline frames after the first one, with the same PC and SP as
+            // their parents, which the check below takes for the stack's end.
+            frameEx.InlineFrameContext = inlineFrameContextIgnore;
+            ok = pfnStackWalk2(machine, hProcess, hThread, &frameEx, &context,
+                               NULL,
+                               pfnSymFunctionTableAccess64,
+                               pfnSymGetModuleBase64,
+                               NULL,
+                               getTargetAttributeValue,
+                               0 /* SYM_STKWALK_DEFAULT */);
+        } else {
+            ok = pfnStackWalk64(machine, hProcess, hThread, &frame, &context,
+                                NULL,
+                                pfnSymFunctionTableAccess64,
+                                pfnSymGetModuleBase64,
+                                NULL);
+        }
+        if (!ok) {
             break;
         }
 
@@ -549,6 +608,11 @@ enableCrashReporting(const char *dir)
     pfnSymSetOptions = (PFNSYMSETOPTIONS)GetProcAddress(hDbgHelp, "SymSetOptions");
     pfnSymRefreshModuleList = (PFNSYMREFRESHMODULELIST)GetProcAddress(hDbgHelp, "SymRefreshModuleList");
     pfnStackWalk64 = (PFNSTACKWALK64)GetProcAddress(hDbgHelp, "StackWalk64");
+#if defined(_M_ARM64) || defined(__aarch64__)
+    // Optional, only in recent DbgHelp versions.  Other architectures have no
+    // pointer authentication to strip, so StackWalk64 does for them.
+    pfnStackWalk2 = (PFNSTACKWALK2)GetProcAddress(hDbgHelp, "StackWalk2");
+#endif
     pfnSymFunctionTableAccess64 = (PFUNCTION_TABLE_ACCESS_ROUTINE64)GetProcAddress(hDbgHelp, "SymFunctionTableAccess64");
     pfnSymGetModuleBase64 = (PGET_MODULE_BASE_ROUTINE64)GetProcAddress(hDbgHelp, "SymGetModuleBase64");
     pfnSymFromAddr = (PFNSYMFROMADDR)GetProcAddress(hDbgHelp, "SymFromAddr");
