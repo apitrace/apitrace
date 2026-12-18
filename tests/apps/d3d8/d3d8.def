@@ -1,0 +1,9 @@
+; Import library definition for the system d3d8.dll (32-bit only; D3D8 does not exist on x64).
+;
+; Direct3DCreate8 is __stdcall, so its decorated name is _Direct3DCreate8@4.  lib.exe reads
+; "@N" in a .def file as an ordinal, so the export is listed undecorated here, and the
+; decorated name is aliased to it at link time (see CMakeLists.txt).
+
+LIBRARY d3d8.dll
+EXPORTS
+    Direct3DCreate8

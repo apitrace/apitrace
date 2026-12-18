@@ -97,7 +97,7 @@ if (WIN32)
     add_subdirectory (d3d9)
 
     if (CMAKE_SIZEOF_VOID_P EQUAL 4)
-        if (DirectX_D3D8_FOUND)
+        if (DirectX_D3D8_INCLUDE_FOUND)
             add_subdirectory (d3d8)
         endif ()
 
