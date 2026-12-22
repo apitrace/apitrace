@@ -19,6 +19,12 @@ to make it permanent).
 Once a container is started, it lives as long as its wineserver, so `ci/arm64/wineserver -p`
 starts it, and `ci/arm64/wineserver -k` stops it.
 
+Under qemu-user, processes can't access each other's memory, so injecting the wrappers into
+another process doesn't work.  There the application tests use `apitrace trace --preload`, which
+loads the program and the wrapper into a single process (see `inject/preloader.cpp`), except the
+ones that trace child processes, which are skipped.  Set `APITRACE_PRELOAD=1` to test that on
+other targets too.
+
 The MSVC arm64 build (`ci/build-msvc.ps1 -arch arm`) is also tested natively, without WINE, when run
 on an arm64 host, such as GitHub's `windows-11-arm` runners.  Both run the OpenGL tests with an arm64
 build of Mesa's llvmpipe (see `TRACE_LIBGL` in `ci/build-msvc.ps1` and `ci/build-mingw.sh`).

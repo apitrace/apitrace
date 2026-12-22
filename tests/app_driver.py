@@ -60,8 +60,9 @@ def pe_machine(path):
 
 def is_emulated_wine(exe):
     '''Whether exe is an arm64 program run by WINE under qemu, i.e., through
-    $APITRACE_EMULATOR on a host that isn't arm64.  Injection can't work there,
-    as qemu doesn't implement the ptrace/cross-process memory it relies on.'''
+    $APITRACE_EMULATOR on a host that isn't arm64.  Injection into another
+    process can't work there, as qemu doesn't implement the ptrace/cross-process
+    memory it relies on.'''
     if not os.environ.get('APITRACE_EMULATOR'):
         return False
     if platform.machine().lower() in ('aarch64', 'arm64'):
@@ -164,22 +165,13 @@ class AppDriver(Driver):
         wineDllOverrides = ';'.join([dllName + '=n,b' for dllName in (
             'opengl32', 'ddraw', 'd3d8', 'd3d9', 'd3d10', 'd3d11', 'dxgi',
         )])
-        copyWrapper = is_emulated_wine(os.path.join(self.cwd or '', self.cmd[0]))
-        if copyWrapper and self.api.startswith('d3d1'):
-            # `apitrace trace --copy` doesn't support DXGI (D3D10 and up) yet,
-            # so these only run on arm64 hosts, where injection works
-            skip('apitrace trace --copy does not support DXGI yet')
-        if copyWrapper and os.path.basename(self.cmd[0]).lower().startswith('subprocess'):
-            # A copied wrapper is loaded by every child, however created, so
-            # these wouldn't test the injection into child processes
-            skip('subprocess tests check injection, which --copy bypasses')
-        if copyWrapper:
-            # Load the wrapper copied next to the program, instead of injecting
-            # it (see `apitrace trace --copy`), so that WINE prefers it
-            env['WINEDLLOVERRIDES'] = ';'.join(filter(None, [
-                wineDllOverrides, env.get('WINEDLLOVERRIDES'),
-            ]))
-        elif sys.platform != 'win32':
+        emulated = is_emulated_wine(os.path.join(self.cwd or '', self.cmd[0]))
+        if emulated and os.path.basename(self.cmd[0]).lower().startswith(('subprocess', 'child')):
+            # Tracing child processes still relies on injecting into them
+            skip('tracing child processes needs cross-process injection')
+        # Set APITRACE_PRELOAD=1 to test the preloader where injection works too
+        preload = emulated or bool(int(os.environ.get('APITRACE_PRELOAD', '0')))
+        if sys.platform != 'win32':
             env.setdefault('WINEDLLOVERRIDES', wineDllOverrides)
         if sys.platform != 'win32':
             # Run wined3d's commands on the calling thread.  Otherwise its
@@ -195,8 +187,8 @@ class AppDriver(Driver):
             '-v',
             '-a', self.api_trace_map[self.api],
         ]
-        if copyWrapper:
-            cmd += ['--copy']
+        if preload:
+            cmd += ['--preload']
         if int(os.environ.get('USE_MHOOK', '0')):
             cmd += ['-m']
         cmd += [

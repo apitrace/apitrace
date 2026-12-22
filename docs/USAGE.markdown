@@ -210,6 +210,11 @@ same name, causing internal calls to be traced erroneously. `apitrace trace`
 solves this issue by injecting a DLL `dxgitrace.dll` and patching all modules
 to hook only the APIs of interest.
 
+Where injecting into another process isn't possible, such as with WINE under
+qemu, use `apitrace trace --preload ...`. It loads the program and the DLLs into
+a single process instead. Programs' manifests are ignored then, and .NET
+programs aren't supported.
+
 
 ## Emitting annotations to the trace ##
 
