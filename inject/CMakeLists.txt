@@ -61,3 +61,60 @@ target_link_libraries (injector PRIVATE
 )
 install (TARGETS injector)
 install_pdb (injector TYPE BIN)
+
+# Without the C runtime (see preloader.cpp), hence without ASan either.
+if (NOT ENABLE_ASAN)
+    add_executable (preloader
+        preloader.cpp
+    )
+    target_link_libraries (preloader PRIVATE kernel32)
+    # Stay clear of the addresses programs are usually linked at
+    if (CMAKE_SIZEOF_VOID_P EQUAL 4)
+        set (preloader_base 0x60000000)
+    else ()
+        set (preloader_base 0x160000000)
+    endif ()
+    if (MSVC)
+        # The static C runtime, for memset() and the like, but with our own
+        # entry point, so it's never initialized.
+        set_target_properties (preloader PROPERTIES
+            MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>"
+        )
+        target_compile_options (preloader PRIVATE /GS-)
+        target_link_options (preloader PRIVATE
+            /ENTRY:preloaderStartup
+            /SUBSYSTEM:CONSOLE
+            /BASE:${preloader_base}
+            /STACK:8388608
+        )
+    else ()
+        target_compile_options (preloader PRIVATE
+            -fno-builtin
+            # Exceptions can't be dispatched past our frame otherwise
+            -fasynchronous-unwind-tables
+            -fno-exceptions
+            -fno-rtti
+            -fno-stack-protector
+            -fno-threadsafe-statics
+            -fno-profile-arcs
+            -fno-test-coverage
+        )
+        if (CMAKE_CXX_COMPILER_ID STREQUAL GNU)
+            # Don't replace loops with calls to memset() and the like
+            target_compile_options (preloader PRIVATE -fno-tree-loop-distribute-patterns)
+        endif ()
+        if (CMAKE_SIZEOF_VOID_P EQUAL 4)
+            set (preloader_entry _preloaderStartup@0)
+        else ()
+            set (preloader_entry preloaderStartup)
+        endif ()
+        target_link_options (preloader PRIVATE
+            -nostdlib
+            -Wl,--entry=${preloader_entry}
+            -Wl,--image-base,${preloader_base}
+            -Wl,--stack,8388608
+        )
+    endif ()
+    install (TARGETS preloader)
+    install_pdb (preloader TYPE BIN)
+endif ()

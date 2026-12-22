@@ -150,7 +150,8 @@ traceProgram(trace::API api,
              bool debug,
              bool mhook,
              bool timestamp,
-             bool copy)
+             bool copy,
+             bool preload)
 {
     const char *wrapperFilename;
     std::vector<const char *> args;
@@ -208,8 +209,8 @@ traceProgram(trace::API api,
     /*
      * Use DLL injection method on Windows, even for APIs that don't stricly
      * need it, unless asked to copy the wrapper next to the program instead.
-     * Injection doesn't work under WINE running under qemu, whereas a copy
-     * loads with WINEDLLOVERRIDES.
+     * Injection into another process doesn't work under WINE running under
+     * qemu, whereas preloading does, and a copy loads with WINEDLLOVERRIDES.
      */
     useInject = !copy;
 
@@ -222,7 +223,14 @@ traceProgram(trace::API api,
         goto exit;
     }
 
-    if (useInject) {
+    if (preload) {
+        /* Load the program and the injectee in a single process.  The injectee
+         * reads INJECT_VERBOSITY. */
+        os::setEnvironment("INJECT_VERBOSITY", std::to_string(verbose > 1 ? verbose - 1 : 0).c_str());
+        args.push_back("preloader");
+        args.push_back(mhook ? "injectee_detours.dll" : "injectee_iat.dll");
+        args.push_back(wrapperPath);
+    } else if (useInject) {
         args.push_back("inject");
         if (debug) {
             args.push_back("-d");
@@ -253,6 +261,7 @@ traceProgram(trace::API api,
     }
 #else  /* !_WIN32 */
     (void)useInject;
+    (void)preload;
 #endif /* !_WIN32 */
 
 #if defined(__APPLE__)
@@ -428,13 +437,16 @@ usage(void)
 #ifdef _WIN32
         "    -m,  --mhook        use Detours (instead of IAT patching)\n"
         "    -c,  --copy         copy the wrapper next to the program, instead of\n"
-        "                        injecting it (e.g., for WINE under qemu)\n"
+        "                        injecting it\n"
+        "    -p,  --preload      load the program and the wrapper in the same process,\n"
+        "                        instead of injecting the wrapper into another one\n"
+        "                        (e.g., for WINE under qemu)\n"
 #endif
     ;
 }
 
 const static char *
-shortOptions = "+hva:o:dmtc";
+shortOptions = "+hva:o:dmtcp";
 
 const static struct option
 longOptions[] = {
@@ -446,6 +458,7 @@ longOptions[] = {
     { "mhook", no_argument, 0, 'm' },
     { "timestamp", no_argument, 0, 't' },
     { "copy", no_argument, 0, 'c' },
+    { "preload", no_argument, 0, 'p' },
     { 0, 0, 0, 0 }
 };
 
@@ -465,6 +478,7 @@ command(int argc, char *argv[])
     bool mhook = false;
     bool timestamp = false;
     bool copy = false;
+    bool preload = false;
 
     int opt;
     while ((opt = getopt_long(argc, argv, shortOptions, longOptions, NULL)) != -1) {
@@ -524,11 +538,24 @@ command(int argc, char *argv[])
             return 1;
 #endif
             break;
+        case 'p':
+#ifdef _WIN32
+            preload = true;
+#else
+            std::cerr << "error: --preload is only supported on Windows\n";
+            return 1;
+#endif
+            break;
         default:
             std::cerr << "error: unexpected option `" << (char)opt << "`\n";
             usage();
             return 1;
         }
+    }
+
+    if (preload && (copy || debug)) {
+        std::cerr << "error: --preload can't be combined with --copy or --debug\n";
+        return 1;
     }
 
     if (optind == argc) {
@@ -538,7 +565,7 @@ command(int argc, char *argv[])
     }
 
     assert(argv[argc] == 0);
-    return traceProgram(api, argv + optind, output, verbose, debug, mhook, timestamp, copy);
+    return traceProgram(api, argv + optind, output, verbose, debug, mhook, timestamp, copy, preload);
 }
 
 const Command trace_command = {
