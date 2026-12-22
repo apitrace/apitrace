@@ -37,6 +37,9 @@
  */
 
 
+#include <stdlib.h>
+#include <string.h>
+
 #include <windows.h>
 #include <sddl.h>
 
@@ -129,9 +132,6 @@ getModuleName(char *szModuleName, size_t n, const char *szFilename) {
 }
 
 
-#define USE_SHARED_MEM 1
-
-
 struct SharedMem
 {
     BOOL bReplaced;
@@ -202,6 +202,44 @@ CloseSharedMem(void) {
 
     CloseHandle(hFileMapping);
     hFileMapping = NULL;
+}
+
+
+/*
+ * Get the wrapper DLL's path and the verbosity, from inside the target process.
+ *
+ * The preloader passes them through the INJECT_DLL and INJECT_VERBOSITY
+ * environment variables, whereas the injector passes them through shared
+ * memory, as it can also attach to running processes.
+ */
+static inline BOOL
+getSettings(char *szDllName, DWORD nSize, int *pVerbosity)
+{
+    // Not getenv(), as the C runtime might have copied the environment before
+    DWORD dwRet = GetEnvironmentVariableA("INJECT_DLL", szDllName, nSize);
+    if (dwRet >= nSize) {
+        debugPrintf("inject: error: INJECT_DLL too long\n");
+        return FALSE;
+    }
+    if (dwRet) {
+        char szVerbosity[16];
+        dwRet = GetEnvironmentVariableA("INJECT_VERBOSITY", szVerbosity, sizeof szVerbosity);
+        if (dwRet && dwRet < sizeof szVerbosity) {
+            *pVerbosity = atoi(szVerbosity);
+        }
+        return TRUE;
+    }
+
+    if (!OpenSharedMemory(NULL)) {
+        debugPrintf("inject: error: failed to open shared memory\n");
+        return FALSE;
+    }
+
+    *pVerbosity = pSharedMem->cVerbosity;
+
+    strncpy(szDllName, pSharedMem->szDllName, nSize - 1);
+    szDllName[nSize - 1] = '\0';
+    return TRUE;
 }
 
 

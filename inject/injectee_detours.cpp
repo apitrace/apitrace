@@ -475,16 +475,23 @@ patchModule(HMODULE hModule,
             g_pRealFunctions[lpOrigAddress] = lpRealAddress;
             LeaveCriticalSection(&g_Mutex);
             
-            pSharedMem->bReplaced = TRUE;
+            if (pSharedMem) {
+                pSharedMem->bReplaced = TRUE;
+            }
         }
     }
 }
 
 
+/*
+ * NOTE: Refer to the current process as 0, and not GetCurrentProcessId(), as
+ * WINE treats the latter like any other process, whose memory it can't read
+ * under qemu.
+ */
 static void
 patchAllModules(Action action)
 {
-    HANDLE hModuleSnap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, GetCurrentProcessId());
+    HANDLE hModuleSnap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, 0);
     if (hModuleSnap == INVALID_HANDLE_VALUE) {
         return;
     }
@@ -697,7 +704,7 @@ MyFreeLibrary(HMODULE hModule)
     DWORD dwLastError = GetLastError();
 
     std::set<HMODULE> hCurrentModules;
-    HANDLE hModuleSnap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, GetCurrentProcessId());
+    HANDLE hModuleSnap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, 0);
     if (hModuleSnap != INVALID_HANDLE_VALUE) {
         MODULEENTRY32 me32;
         me32.dwSize = sizeof me32;
@@ -772,27 +779,11 @@ DllMain(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved)
          * - http://msdn.microsoft.com/en-us/library/ms682583
          */
 
-        if (!USE_SHARED_MEM) {
-            szNewDllName = getenv("INJECT_DLL");
-            if (!szNewDllName) {
-                debugPrintf("inject: warning: INJECT_DLL not set\n");
-                return FALSE;
-            }
-        } else {
-            SharedMem *pSharedMem = OpenSharedMemory(NULL);
-            if (!pSharedMem) {
-                debugPrintf("inject: error: failed to open shared memory\n");
-                return FALSE;
-            }
-
-            VERBOSITY = pSharedMem->cVerbosity;
-
-            static char szSharedMemCopy[MAX_PATH];
-            strncpy(szSharedMemCopy, pSharedMem->szDllName, _countof(szSharedMemCopy) - 1);
-            szSharedMemCopy[_countof(szSharedMemCopy) - 1] = '\0';
-
-            szNewDllName = szSharedMemCopy;
+        static char szDllName[MAX_PATH];
+        if (!getSettings(szDllName, sizeof szDllName, &VERBOSITY)) {
+            return FALSE;
         }
+        szNewDllName = szDllName;
 
         if (VERBOSITY > 0) {
             debugPrintf("inject: DLL_PROCESS_ATTACH\n");

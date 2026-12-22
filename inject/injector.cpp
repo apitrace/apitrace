@@ -546,47 +546,46 @@ main(int argc, char *argv[])
         return 1;
     }
 
-    HANDLE hSemaphore = NULL;
-    if (!USE_SHARED_MEM) {
-        SetEnvironmentVariableA("INJECT_DLL", szDll);
-    } else {
-        hSemaphore = CreateSemaphore(NULL, 1, 1, "inject_semaphore");
-        if (hSemaphore == NULL) {
-            debugPrintf("error: failed to create semaphore\n");
-            return 1;
-        }
+    // Pass the settings through shared memory, and not through the environment
+    // like the preloader does, which would take precedence if inherited.
+    SetEnvironmentVariableA("INJECT_DLL", NULL);
 
-        DWORD dwWait = WaitForSingleObject(hSemaphore, 0);
-        if (dwWait == WAIT_TIMEOUT) {
-            debugPrintf("info: waiting for another inject instance to finish\n");
-            dwWait = WaitForSingleObject(hSemaphore, INFINITE);
-        }
-        if (dwWait != WAIT_OBJECT_0) {
-            debugPrintf("error: failed to enter semaphore gate\n");
-            return 1;
-        }
-
-        // Create a NULL DACL to enable the shared memory being accessed by any
-        // process we attach to.
-        SECURITY_DESCRIPTOR sd;
-        SECURITY_DESCRIPTOR *lpSD = NULL;
-        if (InitializeSecurityDescriptor(&sd, SECURITY_DESCRIPTOR_REVISION) &&
-            SetSecurityDescriptorDacl(&sd, TRUE, NULL, FALSE))
-        {
-            lpSD = &sd;
-        }
-
-        SharedMem *pSharedMem = OpenSharedMemory(lpSD);
-        if (!pSharedMem) {
-            debugPrintf("error: failed to open shared memory\n");
-            return 1;
-        }
-
-        pSharedMem->cVerbosity = cVerbosity;
-
-        strncpy(pSharedMem->szDllName, szDll, _countof(pSharedMem->szDllName) - 1);
-        pSharedMem->szDllName[_countof(pSharedMem->szDllName) - 1] = '\0';
+    HANDLE hSemaphore = CreateSemaphore(NULL, 1, 1, "inject_semaphore");
+    if (hSemaphore == NULL) {
+        debugPrintf("error: failed to create semaphore\n");
+        return 1;
     }
+
+    DWORD dwWait = WaitForSingleObject(hSemaphore, 0);
+    if (dwWait == WAIT_TIMEOUT) {
+        debugPrintf("info: waiting for another inject instance to finish\n");
+        dwWait = WaitForSingleObject(hSemaphore, INFINITE);
+    }
+    if (dwWait != WAIT_OBJECT_0) {
+        debugPrintf("error: failed to enter semaphore gate\n");
+        return 1;
+    }
+
+    // Create a NULL DACL to enable the shared memory being accessed by any
+    // process we attach to.
+    SECURITY_DESCRIPTOR sd;
+    SECURITY_DESCRIPTOR *lpSD = NULL;
+    if (InitializeSecurityDescriptor(&sd, SECURITY_DESCRIPTOR_REVISION) &&
+        SetSecurityDescriptorDacl(&sd, TRUE, NULL, FALSE))
+    {
+        lpSD = &sd;
+    }
+
+    SharedMem *pSharedMem = OpenSharedMemory(lpSD);
+    if (!pSharedMem) {
+        debugPrintf("error: failed to open shared memory\n");
+        return 1;
+    }
+
+    pSharedMem->cVerbosity = cVerbosity;
+
+    strncpy(pSharedMem->szDllName, szDll, _countof(pSharedMem->szDllName) - 1);
+    pSharedMem->szDllName[_countof(pSharedMem->szDllName) - 1] = '\0';
 
     BOOL bAttachDwm = FALSE;
     PROCESS_INFORMATION processInfo;
