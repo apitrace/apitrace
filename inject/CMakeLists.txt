@@ -81,6 +81,11 @@ if (NOT ENABLE_ASAN)
             MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>"
         )
         target_compile_options (preloader PRIVATE /GS-)
+        # The C runtime's own entry points are what pulls these in otherwise
+        target_link_libraries (preloader PRIVATE
+            libvcruntime$<$<CONFIG:Debug>:d>
+            libucrt$<$<CONFIG:Debug>:d>
+        )
         target_link_options (preloader PRIVATE
             /ENTRY:preloaderStartup
             /SUBSYSTEM:CONSOLE
