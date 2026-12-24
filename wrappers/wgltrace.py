@@ -28,9 +28,15 @@
 
 
 from gltrace import GlTracer
-from specs.stdapi import Module, API, Void
+from specs.stdapi import Module, API, StdFunction, Void
 from specs.glapi import glapi
 from specs.wglapi import wglapi
+from specs.winapi import HDC, HWND
+
+
+# Not a WGL function, hence not in wglapi, and never intercepted.  Only used to
+# emit fake calls.
+GetDC = StdFunction(HDC, "GetDC", [(HWND, "hWnd")])
 
 
 class WglTracer(GlTracer):
@@ -55,6 +61,58 @@ class WglTracer(GlTracer):
         'wglMakeContextCurrentEXT',
     ]
 
+    getPbufferDCFunctionNames = [
+        'wglGetPbufferDCARB',
+        'wglGetPbufferDCEXT',
+    ]
+
+    # Functions which cause glretrace to look up the drawable of their HDCs
+    drawableFunctionNames = makeCurrentFunctionNames + [
+        'wglCreatePbufferARB',
+        'wglCreatePbufferEXT',
+        'wglSwapBuffers',
+        'wglSwapLayerBuffers',
+    ]
+
+    def header(self, api):
+        GlTracer.header(self, api)
+
+        # An application can use several HDCs for the same window (e.g., when
+        # it calls GetDC/ReleaseDC every frame, and the window class doesn't
+        # have CS_OWNDC), but GetDC is not traced, so replay can't tell from
+        # the WGL calls alone.
+        print('// Last known window of each HDC')
+        print('static std::map<HDC, HWND> g_WindowFromDC;')
+        print('static std::mutex g_WindowFromDCMutex;')
+        print()
+        print('static void _traceWindowFromDC(HDC hdc);')
+        print()
+
+    def footer(self, api):
+        GlTracer.footer(self, api)
+
+        self.traceFunctionDecl(GetDC)
+        print('// Emit a fake GetDC call whenever the window of a HDC is not the last known one.')
+        print('static void _traceWindowFromDC(HDC hdc)')
+        print('{')
+        print('    if (!hdc) {')
+        print('        return;')
+        print('    }')
+        print('    HWND hWnd = WindowFromDC(hdc);')
+        print('    // Held while emitting the call, so that no other thread can record a')
+        print('    // call with this HDC before it.')
+        print('    std::lock_guard<std::mutex> _lock(g_WindowFromDCMutex);')
+        print('    HWND & hLastWnd = g_WindowFromDC[hdc];')
+        print('    if (hWnd == hLastWnd) {')
+        print('        return;')
+        print('    }')
+        print('    hLastWnd = hWnd;')
+        print('    if (hWnd) {')
+        self.fake_call(GetDC, ['hWnd'], 'hdc')
+        print('    }')
+        print('}')
+        print()
+
     def traceFunctionImplBody(self, function):
         if function.name.startswith('wgl'):
             # When implementing WGL extensions OpenGL ICDs often have no
@@ -74,6 +132,11 @@ class WglTracer(GlTracer):
             print(r'    ReentryScope _reentry;')
             print(r'    (void)_reentry;')
             print()
+
+        if function.name in self.drawableFunctionNames:
+            for arg in function.args:
+                if arg.type is HDC:
+                    print('    _traceWindowFromDC(%s);' % arg.name)
 
         if function.name in self.destroyContextFunctionNames:
             # Unlike other GL APIs like EGL or GLX, WGL will make the context
@@ -244,6 +307,15 @@ class WglTracer(GlTracer):
             print('    if (_result)')
             print('        gltrace::createContext((uintptr_t)_result, 0);')
 
+        if function.name in self.getPbufferDCFunctionNames:
+            # Some OpenGL implementations (e.g., Mesa) back pbuffers with hidden
+            # windows.  Remember them, so that no fake GetDC call is emitted,
+            # and the HDC keeps referring to the pbuffer on replay.
+            print('    if (_result) {')
+            print('        std::lock_guard<std::mutex> _lock(g_WindowFromDCMutex);')
+            print('        g_WindowFromDC[_result] = WindowFromDC(_result);')
+            print('    }')
+
         if function.name in self.makeCurrentFunctionNames:
             print('    if (_result) {')
             print('        if (hglrc != NULL)')
@@ -260,6 +332,8 @@ if __name__ == '__main__':
     print('#include <string.h>')
     print('#include <windows.h>')
     print()
+    print('#include <map>')
+    print('#include <mutex>')
     print('#include <sstream>')
     print()
     print('#include "trace_writer_local.hpp"')

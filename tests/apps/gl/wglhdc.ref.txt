@@ -1,0 +1,18 @@
+//!wglhdc
+wglChoosePixelFormat(hdc = <hdc1>, ppfd = &{nSize = 40, nVersion = 1, dwFlags = PFD_DOUBLEBUFFER | PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL, iPixelType = PFD_TYPE_RGBA, cColorBits = 24, cRedBits = 0, cRedShift = 0, cGreenBits = 0, cGreenShift = 0, cBlueBits = 0, cBlueShift = 0, cAlphaBits = 0, cAlphaShift = 0, cAccumBits = 0, cAccumRedBits = 0, cAccumGreenBits = 0, cAccumBlueBits = 0, cAccumAlphaBits = 0, cDepthBits = 0, cStencilBits = 0, cAuxBuffers = 0, iLayerType = PFD_MAIN_PLANE, bReserved = 0, dwLayerMask = 0, dwVisibleMask = 0, dwDamageMask = 0}) = <iPixelFormat>
+wglSetPixelFormat(hdc = <hdc1>, iPixelFormat = <iPixelFormat>, ppfd = &<>) = TRUE
+wglCreateContext(hdc = <hdc1>) = <hglrc>
+GetDC(hWnd = <hwnd>) = <hdc1>
+wglMakeCurrent(hdc = <hdc1>, hglrc = <hglrc>) = TRUE
+glViewport(x = 0, y = 0, width = 250, height = 250)
+glScissor(x = 0, y = 0, width = 250, height = 250)
+glClearColor(red = 0, green = 1, blue = 0, alpha = 1)
+glClear(mask = GL_COLOR_BUFFER_BIT)
+GetDC(hWnd = <hwnd>) = <hdc2>
+wglMakeCurrent(hdc = <hdc2>, hglrc = <hglrc>) = TRUE
+<flush> glFlush()
+wglMakeCurrent(hdc = <hdc1>, hglrc = <hglrc>) = TRUE
+wglSwapBuffers(hdc = <hdc2>) = TRUE
+
+wglMakeCurrent(hdc = NULL, hglrc = NULL) = TRUE
+wglDeleteContext(hglrc = <hglrc>) = TRUE

@@ -39,6 +39,7 @@ typedef std::map<unsigned long long, Context *> ContextMap;
 typedef std::map<unsigned long long, int> FBConfigMap;
 
 static DrawableMap drawable_map;
+static DrawableMap window_map;
 static DrawableMap pbuffer_map;
 static ContextMap context_map;
 static FBConfigMap fbconfig_map;
@@ -56,6 +57,27 @@ getDrawable(unsigned long long hdc) {
     }
 
     return it->second;
+}
+
+/*
+ * Fake call emitted by the tracer when a HDC is first used with a window, so
+ * that all HDCs of a window share the same drawable.
+ *
+ * Older traces don't have it, and get a drawable per HDC.
+ */
+static void retrace_GetDC(trace::Call &call) {
+    unsigned long long hwnd = call.arg(0).toUIntPtr();
+    unsigned long long hdc = call.ret ? call.ret->toUIntPtr() : 0;
+    if (!hwnd || !hdc) {
+        return;
+    }
+
+    glws::Drawable *&drawable = window_map[hwnd];
+    if (!drawable) {
+        drawable = glretrace::createDrawable();
+    }
+
+    drawable_map[hdc] = drawable;
 }
 
 static Context *
@@ -472,6 +494,7 @@ static void retrace_wglChoosePixelFormat(trace::Call &call) {
 }
 
 const retrace::Entry glretrace::wgl_callbacks[] = {
+    {"GetDC", &retrace_GetDC},
     {"glAddSwapHintRectWIN", &retrace::ignore},
     {"wglBindTexImageARB", &retrace_wglBindTexImageARB},
     {"wglChoosePixelFormat", &retrace_wglChoosePixelFormat},
