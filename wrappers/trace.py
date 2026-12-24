@@ -1094,7 +1094,7 @@ class Tracer:
     def emit_memcpy(self, ptr, size):
         print('    trace::fakeMemcpy(%s, %s);' % (ptr, size))
     
-    def fake_call(self, function, args):
+    def fake_call(self, function, args, result=None):
         print('        {')
         print('            unsigned _fake_call = trace::localWriter.beginEnter(&_%s_sig, true);' % (function.name,))
         for arg, instance in zip(function.args, args):
@@ -1104,6 +1104,8 @@ class Tracer:
             print('            trace::localWriter.endArg();')
         print('            trace::localWriter.endEnter();')
         print('            trace::localWriter.beginLeave(_fake_call);')
+        if result is not None:
+            self.serializeRet(function, result)
         print('            trace::localWriter.endLeave();')
         print('        }')
        

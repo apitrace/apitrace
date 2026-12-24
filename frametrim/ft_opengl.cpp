@@ -780,6 +780,7 @@ void OpenGLImpl::registerRequiredCalls()
         "eglSwapInterval", 
         "eglTerminate",
         
+        "GetDC", /* Fake calls emitted by wgltrace */
         "wglChoosePixelFormat", 
         "wglSetPixelFormat", 
         "wglSwapIntervalEXT", 
