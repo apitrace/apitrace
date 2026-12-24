@@ -377,6 +377,12 @@ logBacktrace(const CONTEXT *pContextRecord, DWORD threadId)
         if (i > 0 && pc == prevPc && frame.AddrStack.Offset == prevSp) {
             break;
         }
+        // Callers' frames are never below their callees', so the stack is
+        // corrupt, or the walk went astray.  They can be at the same address,
+        // as ARM64 leaf functions don't touch the stack pointer.
+        if (i > 0 && frame.AddrStack.Offset < prevSp) {
+            break;
+        }
         prevPc = pc;
         prevSp = frame.AddrStack.Offset;
 
