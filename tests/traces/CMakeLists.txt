@@ -34,10 +34,15 @@ if (APITRACE_EXECUTABLE AND APITRACE_SOURCE_DIR)
             # _NT_SYMBOL_PATH (see TEST_ENVIRONMENT), the driver frames are
             # symbolized, and the stack walk gets through them back into
             # glretrace, on x86 too.
+            #
+            # It should also get all the way to the thread's start, in ntdll.
+            # On ARM64 that takes stripping the pointer authentication of
+            # Windows' own frames, as signed addresses are in no module.
             list (APPEND CRASH_EXPECT
                 --expect "^apitrace: backtrace:$"
                 --expect "^apitrace:   [0-9a-f]+  \\S+\\+0x[0-9a-f]+  _mesa_TexImage2D\\+0x"
                 --expect "^apitrace:   [0-9a-f]+  glretrace\\.exe\\+0x[0-9a-f]+  retrace_glTexImage2D\\+0x"
+                --expect "^apitrace:   [0-9a-f]+  ntdll\\.dll\\+0x"
             )
         elseif (WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
             # On x86 the stack walk can't get past driver frames without frame
