@@ -16,6 +16,20 @@ if (APITRACE_EXECUTABLE AND APITRACE_SOURCE_DIR)
         )
     endforeach ()
 
+    # Repair a long trace that always has a destroy call in flight.
+    add_test (
+        NAME fixup_release_chain
+        COMMAND
+        ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/fixup_chain_driver.py
+            --apitrace ${APITRACE_EXECUTABLE}
+            --apitrace-source ${APITRACE_SOURCE_DIR}
+            30000
+    )
+    set_tests_properties (fixup_release_chain PROPERTIES
+        TIMEOUT 60
+        ENVIRONMENT "${TEST_ENVIRONMENT}"
+    )
+
     # Replay a trace that crashes inside the GL driver, and check that the
     # crash gets reported, with the offending call and a backtrace.
     if (OpenGL_FOUND)

@@ -573,7 +573,8 @@ protected:
     void handleLeave(trace::Call *call) override;
 
 private:
-    // Safety valve for pointer calls that are never followed by a draw call.
+    // Safety valve for pointer calls that are never followed by a draw call,
+    // and destroy calls that take too long to leave.
     static const size_t maxDelayed = 100000;
 
     bool quiet;
@@ -590,6 +591,9 @@ private:
         trace::Call *call;
     };
     std::deque<Event> delayed;
+
+    // One past the number of the last call whose enter event was flushed.
+    unsigned flushedEnters = 0;
 
     // Number given by the writer to the calls entered but not left yet, by
     // their original number.
@@ -622,7 +626,9 @@ private:
     void onPixelUpload(ThreadState &ts, trace::Call *call);
 
     bool anyPending(void) const;
+    void flushFront(void);
     void flush(void);
+    void flushUnneeded(void);
     void flushIfPossible(void);
 
     void logChange(const std::string &what, const std::string &before, trace::Call *after);
@@ -998,30 +1004,64 @@ Fixer::anyPending(void) const
 }
 
 
+// Write (and delete) the oldest delayed event.
+void
+Fixer::flushFront(void)
+{
+    Event event = delayed.front();
+    delayed.pop_front();
+
+    trace::Call *call = event.call;
+    switch (event.type) {
+    case ENTER:
+        flushedEnters = call->no + 1;
+        if (writer) {
+            written[call->no] = writer->writeEnter(call);
+        }
+        break;
+    case LEAVE:
+        if (writer) {
+            auto it = written.find(call->no);
+            if (it != written.end()) {
+                writer->writeLeave(call, it->second);
+                written.erase(it);
+            }
+        }
+        break;
+    }
+    delete call;
+}
+
+
 void
 Fixer::flush(void)
 {
-    for (const Event &event : delayed) {
-        trace::Call *call = event.call;
-        switch (event.type) {
-        case ENTER:
-            if (writer) {
-                written[call->no] = writer->writeEnter(call);
-            }
-            break;
-        case LEAVE:
-            if (writer) {
-                auto it = written.find(call->no);
-                if (it != written.end()) {
-                    writer->writeLeave(call, it->second);
-                    written.erase(it);
-                }
-            }
-            break;
-        }
-        delete call;
+    while (!delayed.empty()) {
+        flushFront();
     }
-    delayed.clear();
+}
+
+
+// Flush the events that precede all destroy calls in flight.
+//
+// The leave event of a destroy call is never moved ahead of its enter event,
+// so these are not needed.  With many threads destroying objects there might
+// always be some destroy call in flight, so waiting for there to be none could
+// delay events indefinitely.
+void
+Fixer::flushUnneeded(void)
+{
+    // Calls are numbered in enter order, so this is the oldest.
+    unsigned oldest = detector.destroys.begin()->first;
+    if (oldest < flushedEnters) {
+        // Its enter event was flushed due to maxDelayed, so all the events
+        // delayed since come after it.
+        return;
+    }
+    while (!delayed.empty() &&
+           !(delayed.front().type == ENTER && delayed.front().call->no == oldest)) {
+        flushFront();
+    }
 }
 
 
@@ -1156,7 +1196,14 @@ Fixer::flushIfPossible(void)
 {
     if (!anyPending() && !detector.active()) {
         flush();
-    } else if (delayed.size() > maxDelayed) {
+        return;
+    }
+
+    if (!anyPending()) {
+        flushUnneeded();
+    }
+
+    if (delayed.size() > maxDelayed) {
         if (anyPending()) {
             std::cerr << "warning: no draw call after client array pointer call(s); "
                          "giving up on fixing them\n";
