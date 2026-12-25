@@ -16,6 +16,7 @@
 *.gz
 *.ilk
 *.json
+!/CMakePresets.json
 *.lib
 *.log
 *.moc*

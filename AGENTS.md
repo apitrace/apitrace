@@ -20,6 +20,13 @@ The packages it needs are listed in the `ubuntu64` job of
     ci/headless.sh cmake --build build/linux --target check
     ci/headless.sh ctest --test-dir build/linux --output-on-failure -R <regex>
 
+Alternatively, use the presets in `CMakePresets.json`, which build in
+`build/<preset>`: `dev`, `coverage` (gcov), or `sanitize` (ASan and UBSan):
+
+    cmake --preset dev
+    cmake --build --preset dev
+    ci/headless.sh ctest --preset dev -j$(nproc)
+
 * `check` only builds the unit tests before running ctest, so build everything
   first.
 * Without `-DENABLE_TESTS=1` only the unit tests are built and run.

@@ -18,7 +18,7 @@ then
     export CMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE:-Release}
 fi
 
-test -f $build_dir/CMakeCache.txt || cmake -S. -B$build_dir -G Ninja -DENABLE_STATIC_SNAPPY=0 -DENABLE_GUI=1 -DENABLE_QT6=1 -DENABLE_TESTS=1
+test -f $build_dir/CMakeCache.txt || cmake --preset ci
 cmake --build $build_dir --use-stderr
 ci/headless.sh cmake --build $build_dir --use-stderr --target check
 if [ "${PACKAGE:-false}" = true -o "${GITHUB_ACTIONS:-false}" = true ]

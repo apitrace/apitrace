@@ -1,0 +1,78 @@
+{
+    "version": 3,
+    "cmakeMinimumRequired": {"major": 3, "minor": 22, "patch": 0},
+    "configurePresets": [
+        {
+            "name": "base",
+            "hidden": true,
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/${presetName}",
+            "cacheVariables": {
+                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+                "ENABLE_TESTS": "ON"
+            }
+        },
+        {
+            "name": "dev",
+            "displayName": "Debug build, with all tests",
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug"
+            }
+        },
+        {
+            "name": "ci",
+            "displayName": "Linux continuous integration build, see ci/build-linux.sh",
+            "inherits": "base",
+            "binaryDir": "${sourceDir}/build/linux",
+            "cacheVariables": {
+                "ENABLE_STATIC_SNAPPY": "OFF",
+                "ENABLE_GUI": "ON",
+                "ENABLE_QT6": "ON"
+            }
+        },
+        {
+            "name": "coverage",
+            "displayName": "Debug build, with code coverage (GCC or Clang)",
+            "inherits": "dev",
+            "cacheVariables": {
+                "ENABLE_COVERAGE": "ON"
+            }
+        },
+        {
+            "name": "sanitize",
+            "displayName": "Debug build, with Address and Undefined Behavior Sanitizers (GCC or Clang)",
+            "inherits": "dev",
+            "cacheVariables": {
+                "ENABLE_ASAN": "ON",
+                "CMAKE_C_FLAGS": "-fsanitize=undefined",
+                "CMAKE_CXX_FLAGS": "-fsanitize=undefined"
+            }
+        }
+    ],
+    "buildPresets": [
+        {"name": "dev", "configurePreset": "dev"},
+        {"name": "ci", "configurePreset": "ci"},
+        {"name": "coverage", "configurePreset": "coverage"},
+        {"name": "sanitize", "configurePreset": "sanitize"}
+    ],
+    "testPresets": [
+        {
+            "name": "base",
+            "hidden": true,
+            "output": {"outputOnFailure": true}
+        },
+        {"name": "dev", "inherits": "base", "configurePreset": "dev"},
+        {"name": "ci", "inherits": "base", "configurePreset": "ci"},
+        {"name": "coverage", "inherits": "base", "configurePreset": "coverage"},
+        {
+            "name": "sanitize",
+            "inherits": "base",
+            "configurePreset": "sanitize",
+            "environment": {
+                "ASAN_OPTIONS": "detect_leaks=0:verify_asan_link_order=0",
+                "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1"
+            }
+        }
+    ]
+}
