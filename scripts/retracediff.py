@@ -169,8 +169,8 @@ def read_pnm(stream):
         # represent the image as numpy arrays
 
         import numpy
-        pixels = numpy.fromstring(data, dtype=numpy.float32)
-        pixels.resize((height, width, channels))
+        pixels = numpy.frombuffer(data, dtype=numpy.float32)
+        pixels = pixels.reshape((height, width, channels))
         return pixels, comment
 
     image = Image.frombuffer(mode, (width, height), data, 'raw', mode, 0, 1)
@@ -194,10 +194,12 @@ def dumpNumpyImage(output, pixels, filename):
             mode = 'RGBA'
         else:
             if channels < 3:
-                pixels = numpy.c_[arr, 255*numpy.ones((heigth * width, 3 - channels), numpy.uint8)]
+                # Missing channels are black
+                pixels = numpy.c_[pixels, numpy.zeros((height * width, 3 - channels), numpy.uint8)]
+                channels = 3
             assert channels == 3
             mode = 'RGB'
-        im = Image.frombuffer(mode, (width, height), pixels.tostring(), 'raw', mode, 0, 1)
+        im = Image.frombuffer(mode, (width, height), pixels.tobytes(), 'raw', mode, 0, 1)
     im.save(filename)
 
     if 0:
