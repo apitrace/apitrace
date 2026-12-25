@@ -55,6 +55,7 @@ FrameTrimmer::create(trace::API api, bool keep_all_states, bool swap_to_finish)
         return std::make_shared<OpenGLImpl>(keep_all_states, swap_to_finish);
     } else {
         assert(0);
+        return nullptr;
     }
 }
 
