@@ -308,7 +308,7 @@ class DeclParser:
                 assert tags[0] == '"'
                 assert tags[-1] == '"'
                 tags = tags[1:-1]
-                tags = parse_sal_annotation(tags)
+                tags = self.parse_sal_annotation(tags)
         token = self.lookahead()
         if token[0] == '_' and (token[1] == '_' or token[-1] == '_'):
             # Parse __in, __out, etc tags
