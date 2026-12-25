@@ -36,7 +36,6 @@ from specs import winapi
 from specs import dxgi
 from specs import d3d10
 from specs import d3d11
-from specs import d3d11
 
 
 class ValueDumper(stdapi.Visitor, stdapi.ExpanderMixin):
