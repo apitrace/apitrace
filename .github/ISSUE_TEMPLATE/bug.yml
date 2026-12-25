@@ -1,0 +1,60 @@
+name: Bug report
+description: Something doesn't work when tracing, replaying, or using the GUI or command line
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Please check the known issues in
+        [Reporting bugs](https://github.com/apitrace/apitrace/blob/main/docs/BUGS.markdown)
+        first.  It also explains how to share traces and get stack back-traces.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where does it happen?
+      options:
+        - Tracing an application
+        - Replaying a trace
+        - GUI (qapitrace)
+        - Other command line tools
+        - Building apitrace
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: apitrace version
+      description: Output of `apitrace version`, and whether it was downloaded or built from source
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and version
+    validations:
+      required: true
+  - type: input
+    id: driver
+    attributes:
+      label: GPU, and graphics driver name and version
+      description: On Linux, `glxinfo -B` shows these
+  - type: input
+    id: api
+    attributes:
+      label: Graphics API
+      placeholder: OpenGL, OpenGL ES, Direct3D 11, ...
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: >
+        The exact commands, and how to obtain the application (for tracing bugs) or
+        a link to the trace file (for replay and GUI bugs)
+    validations:
+      required: true
+  - type: textarea
+    id: results
+    attributes:
+      label: What happened, and what did you expect?
+      description: Include error messages, and link to long logs
+    validations:
+      required: true

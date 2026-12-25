@@ -1,0 +1,20 @@
+name: Feature request
+description: Suggest an improvement
+labels: [Feature Request]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like apitrace to do?
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Contributing
+      options:
+        - label: I'm willing to work on this myself
