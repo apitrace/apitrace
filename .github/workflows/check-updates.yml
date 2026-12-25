@@ -1,0 +1,26 @@
+name: check-updates
+
+# Keep an issue with the dependencies that have updates, see
+# ci/check-updates.py
+on:
+  schedule:
+  - cron: '0 6 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check-updates:
+    # Scheduled workflows would run in forks too
+    if: github.repository == 'apitrace/apitrace'
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 1
+        persist-credentials: false
+    - run: ci/check-updates.py --issue
+      env:
+        GH_TOKEN: ${{ github.token }}

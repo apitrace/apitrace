@@ -72,6 +72,18 @@ in the build directory.  `docs/HACKING.markdown` describes the architecture.
   state.  Rerun CMake after adding one.  See `tests/apps/README.markdown`.
 * `*.trace` files are ignored by git, so new ones need `git add -f`.
 
+## Updating dependencies
+
+`ci/check-updates.py` reports the pinned dependencies that have updates, and the
+"Dependency updates" GitHub issue has its monthly report.  To update them, make
+one commit for each, on a branch, and let CI test it:
+
+* Submodules: check out the release's tag, and update `thirdparty/<name>.cmake`
+  for any source files added or removed.
+* Downloads in `ci/`: update the version and the checksums.
+* Test the compression libraries (brotli, snappy, zlib and zstd) by reading
+  traces compressed with the previous versions.
+
 ## Conventions
 
 * Follow the coding style and commit policy in `docs/HACKING.markdown`, and
@@ -81,4 +93,4 @@ in the build directory.  `docs/HACKING.markdown` describes the architecture.
   care with invalid parameters and multiple threads.
 * One concern per commit.  Subjects are `component: Sentence.`, for example
   `retrace: Warn about ...`; the body explains why.
-* Don't edit `thirdparty/`, other than to update it from upstream.
+* Don't edit the sources in `thirdparty/`, other than to update them from upstream.
