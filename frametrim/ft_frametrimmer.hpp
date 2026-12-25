@@ -57,6 +57,7 @@ class FrameTrimmer
 {
 public:
     FrameTrimmer(bool keep_all_states, bool swap_to_finish);
+    virtual ~FrameTrimmer() = default;
 
     static bool isSupported(trace::API api);
     static std::shared_ptr<FrameTrimmer> create(trace::API api, bool keep_all_states, bool swap_to_finish);
