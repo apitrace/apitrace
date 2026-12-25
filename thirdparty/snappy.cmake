@@ -1,4 +1,4 @@
-project (Snappy VERSION 1.1.8 LANGUAGES C CXX)
+project (Snappy VERSION 1.3.1 LANGUAGES C CXX)
 
 # TODO generate config.h from snappy/cmake/config.h.in
 
