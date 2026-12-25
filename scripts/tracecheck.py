@@ -208,7 +208,7 @@ def main():
         if returncode:
             bad()
 
-    # TODO: allow more criterias here, such as, performance threshold
+    # TODO: allow more criteria here, such as, performance threshold
 
     # Success
     good()

@@ -247,7 +247,7 @@ class D3DCommonTracer(DllTracer):
             else:
                 print(r'    static bool _warned = false;')
                 print(r'    if (_this->GetType() == D3D11_DEVICE_CONTEXT_DEFERRED && !_warned) {')
-                print(r'        os::log("apitrace: warning: map with deferred context may not be realiably traced\n");')
+                print(r'        os::log("apitrace: warning: map with deferred context may not be reliably traced\n");')
                 print(r'        _warned = true;')
                 print(r'    }')
                 print('    _MAP_DESC & _MapDesc = m_MapDescs[std::pair<%s, UINT>(pResource, Subresource)];' % resourceArg.type)
@@ -282,7 +282,7 @@ class D3DCommonTracer(DllTracer):
                 print('    if (SUCCEEDED(_result))')
                 print('        _map_subresource(m_pInstance, Subresource, ppData ? *ppData : nullptr);')
             else:
-                # NOTE: recursive locks are explicitely forbidden
+                # NOTE: recursive locks are explicitly forbidden
                 print('    if (SUCCEEDED(_result)) {')
                 print('        _getMapDesc(_this, %s, _MapDesc);' % ', '.join(method.argNames()))
                 print('        if (_MapDesc.pData && _shouldShadowMap(pResourceInstance)) {')
@@ -592,7 +592,7 @@ class D3DCommonTracer(DllTracer):
 
         # When D2D is used on top of WARP software rasterizer it seems to do
         # most of its rendering via the undocumented and opaque IWarpPrivateAPI
-        # interface.  Althought hiding this interface will affect behavior,
+        # interface.  Although hiding this interface will affect behavior,
         # there's little point in traces that use it, as they lack enough
         # information to replay correctly.
         #
@@ -621,7 +621,7 @@ class D3DCommonTracer(DllTracer):
             print(r'    }')
 
         # Ensure buffers are initialized, otherwise we can fail to detect
-        # changes when unititialized data matches what the app wrote.
+        # changes when uninitialized data matches what the app wrote.
         if method.name == 'CreateBuffer':
             print(r'    if (pInitialData == &initialData) {')
             print(r'        _initialBufferFree(&initialData);')

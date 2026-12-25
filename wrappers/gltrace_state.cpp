@@ -165,7 +165,7 @@ void setContext(uintptr_t context_id)
         /*
          * The default viewport and scissor state is set when a context is
          * first made current, with values matching the bound drawable.  Many
-         * applications never thouch the default state ever again.
+         * applications never touch the default state ever again.
          *
          * Since we currently don't trace window sizes, and rely on viewport
          * calls to deduct, emit fake calls here so that viewport/scissor state

@@ -400,7 +400,7 @@ class ValueSerializer(stdapi.Visitor, stdapi.ExpanderMixin):
 
 
 class WrapDecider(stdapi.Traverser):
-    '''Type visitor which will decide wheter this type will need wrapping or not.
+    '''Type visitor which will decide whether this type will need wrapping or not.
     
     For complex types (arrays, structures), we need to know this before hand.
     '''
@@ -566,7 +566,7 @@ class Tracer:
     def serializerFactory(self):
         '''Create a serializer.
         
-        Can be overriden by derived classes to inject their own serialzer.
+        Can be overridden by derived classes to inject their own serialzer.
         '''
 
         return ValueSerializer()
@@ -591,7 +591,7 @@ class Tracer:
         
         print()
 
-        # Interfaces wrapers
+        # Interfaces wrappers
         self.traceInterfaces(api)
 
         # Function wrappers

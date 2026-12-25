@@ -23,7 +23,7 @@
 /*
  * \file coherent_memory_read.cpp
  *
- * The main purpose of this test is to verify the correctnes of reading
+ * The main purpose of this test is to verify the correctness of reading
  * of the coherent memory after it was written to from GPU.
  *
  * \author Illia Iorin <illia.iorin@globallogic.com>
@@ -392,7 +392,7 @@ bool test_script(test_case test)
         pass &= probe_value_in_range(buff_c.data, test, one_third, two_third, modified_value);
     }
 
-    /* Check that the values outside the maped bounds aren't modified */
+    /* Check that the values outside the mapped bounds aren't modified */
     pass &= probe_offseted_part_of_ssbo(buff_a.ssbo_id, test);
     pass &= probe_offseted_part_of_ssbo(buff_b.ssbo_id, test);
     pass &= probe_offseted_part_of_ssbo(buff_c.ssbo_id, test);

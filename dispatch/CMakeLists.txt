@@ -24,7 +24,7 @@ add_custom_command (
 
 
 # Wrap glproc.{hpp,cpp} as a target to prevent the command from being executed
-# multiple times simultanously, when the targets that depend on it are built in
+# multiple times simultaneously, when the targets that depend on it are built in
 # parallel.
 add_convenience_library (glproc EXCLUDE_FROM_ALL
     ${CMAKE_CURRENT_BINARY_DIR}/glproc.hpp

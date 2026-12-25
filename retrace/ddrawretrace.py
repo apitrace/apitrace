@@ -56,7 +56,7 @@ class D3DRetracer(Retracer):
             else:
                 print(r'    d3d7Dumper.bindDevice(_this);')
 
-        # create windows as neccessary
+        # create windows as necessary
         hWndArg = method.getArgByType(HWND)
         if hWndArg is not None:
             # FIXME: Try to guess the window size (e.g., from IDirectDrawSurface7::Blt)

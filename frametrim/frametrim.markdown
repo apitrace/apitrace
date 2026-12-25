@@ -17,7 +17,7 @@ eliminated, and then the set is sorted based on call number and written.
 
 The following types of calls need to be considered:
 
-* State calls: These need to be updated whenever they occure, but only the
+* State calls: These need to be updated whenever they occur, but only the
   last call before the target framess or setup frames are copied needs to
   be remembered. Set --keep-all-states to override this behaviour and retain
   all state calls.
@@ -34,14 +34,14 @@ The following types of calls need to be considered:
   frame: An attached texture can be used as data source in the target frame
   and an attached renderbuffer can be the source of a blit. In both cases,
   the calls to create the output need to be recorded.
-  - Since an FBO needs to keep track of its attachements, and a
+  - Since an FBO needs to keep track of its attachments, and a
     texture/renderbuffer needs to keep track of its data source(s)  a circular
     reference is created, this needs to be handled when writing the calls.
 
 ## Currently known problems
 
 * in CIV5 the terrain tiles are not retained and some icons are not drawn
-  correctly, this is probably a texture attachement problem. One can work
+  correctly, this is probably a texture attachment problem. One can work
   around this by selecting a series of frames as setup frames. These will
   all be put into the one setup frame.
 

@@ -410,7 +410,7 @@ setExceptionCallback(void (*callback)(void))
 
             /*
              * SIGPIPE can be emitted when writing to stderr that is redirected
-             * to a pipe without readers.  It is also very unlikely to ocurr
+             * to a pipe without readers.  It is also very unlikely to occur
              * inside graphics APIs, and most applications where it can occur
              * normally already ignore it.  In summary, it is unlikely that a
              * SIGPIPE will cause abnormal termination, which it is likely that

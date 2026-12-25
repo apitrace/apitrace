@@ -196,7 +196,7 @@ private:
             if (dur >= static_cast<uint32_t>(TimeoutInSec)) {
                 fprintf(
                     stderr,
-                    "Exception: Retrace watchdog timeout has occured at call %u!\n",
+                    "Exception: Retrace watchdog timeout has occurred at call %u!\n",
                     static_cast<uint32_t>(mark >> 32));
                 abort();
             }
@@ -833,7 +833,7 @@ usage(const char *argv0) {
         "      --snapshot-alpha    Include alpha channel in snapshots.\n"
         "      --snapshot-format=FMT       use (PNM, RGB, or MD5; default is PNM) when writing to stdout output\n"
         "  -S, --snapshot=CALLSET  calls to snapshot (default is every frame)\n"
-        "      --snapshot-interval=N    specify a frame interval when generating snaphots (default is 0)\n"
+        "      --snapshot-interval=N    specify a frame interval when generating snapshots (default is 0)\n"
         "  -t, --snapshot-threaded encode screenshots on multiple threads\n"
         "      --snapshot-force-backbuffer always read from the backbuffer when taking a snapshot (default read from the current draw buffer)\n"
         "  -v, --verbose           increase output verbosity\n"

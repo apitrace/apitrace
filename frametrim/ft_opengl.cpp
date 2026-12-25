@@ -1310,10 +1310,10 @@ void OpenGLImpl::oglDispatchCompute(const trace::Call& call, bool indirect)
     assert(cur_prog);
 
     cur_prog->addCall(trace2call(call));
-    // Without knowning how the compute program is actually written
+    // Without knowing how the compute program is actually written
     // we have to assume that any bound ssbo and any bound image can be
     // changed by the program, so the program has to depend on all bound
-    // ssbos and images, ane they in turn must depend on the program
+    // ssbos and images, and they in turn must depend on the program
 
     m_buffers.addSSBODependencies(cur_prog);
     m_textures.addImageDependencies(cur_prog);

@@ -69,7 +69,7 @@ public:
     virtual size_t containerBytesRead(void) const = 0;
     // returns the size of uncompressed data read in bytes
     virtual size_t dataBytesRead(void) const = 0;
-    // returns the name of the continer type as a user friendly string
+    // returns the name of the container type as a user friendly string
     virtual const char* containerType() const = 0;
 
     virtual bool supportsOffsets(void) const;

@@ -53,7 +53,7 @@ PUBLIC ssize_t
 readlink(const char *pathname, char *buf, size_t bufsiz)
 {
     /*
-     * NOTE: Best to avoid std::cerr/cout as this fuction might be called
+     * NOTE: Best to avoid std::cerr/cout as this function might be called
      * before libstdc++ has initialized.
      */
     unsigned long pid = 0;

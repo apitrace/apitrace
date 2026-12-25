@@ -195,7 +195,7 @@ add_subdirectory (traces)
 #
 # - They use 64x64 drawables, but on Windows these get bumped to bigger sizes
 #   to make space for title bar, buttons, etc.
-# - The 64x64 resize is not effctive on some platforms (e.g., xvfb-run)
+# - The 64x64 resize is not effective on some platforms (e.g., xvfb-run)
 #
 if (OpenGL_FOUND)
     add_subdirectory (cli)

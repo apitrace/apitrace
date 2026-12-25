@@ -394,7 +394,7 @@ You can make a video of the output with gstreamer by doing
 
 You can truncate a trace by doing:
 
-    apitrace trim --calls 0-12345 -o trimed.trace application.trace
+    apitrace trim --calls 0-12345 -o trimmed.trace application.trace
 
 If you need precise control over which calls to trim you can specify the
 individual call numbers in a plain text file, as described in the 'Call sets'

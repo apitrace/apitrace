@@ -107,7 +107,7 @@ class WglTracer(GlTracer):
         # XXX: In spite what
         # https://msdn.microsoft.com/en-us/library/windows/desktop/dd374392.aspx
         # implies, GetGlyphOutline(GGO_BITMAP) does not seem to work with
-        # certain fonts.  The only solution is to draw the font charactors with
+        # certain fonts.  The only solution is to draw the font characters with
         # a HBITMAP like the old Mesa fxwgl.c code used to do.  That too, seems
         # to be the way that opengl32.dll implements wglUseFontBitmaps.
         #

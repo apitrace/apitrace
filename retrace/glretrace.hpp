@@ -51,7 +51,7 @@ private:
 
 public:
     inline void
-    aquire(void) {
+    acquire(void) {
         assert(refCount);
         ++refCount;
     }

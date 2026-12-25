@@ -289,7 +289,7 @@ draw_framebuffer(GLFWwindow* window, const int width, const int height,
         start_y = quads_positions[i][1] + height / 2;
 
         //As test operates only with four quads there is no need to
-        //create offset for every quad indepentently
+        //create offset for every quad independently
         offset_x = start_x == 0 ? 0 : quad_offset_x;
         offset_y = start_y == 0 ? 0 : quad_offset_y;
 

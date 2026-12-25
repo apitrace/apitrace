@@ -236,7 +236,7 @@ getCurrentContextProfile(void)
          * From OpenGL and OpenGL ES version 3 onwards, the GL version may also
          * be queried via GL_MAJOR VERSION and GL_MINOR_VERSION, which should
          * match the major number and minor number in GL_VERSION string, so use
-         * it to check we parsed the versions correcly.
+         * it to check we parsed the versions correctly.
          */
 
         GLint majorVersion = 0;

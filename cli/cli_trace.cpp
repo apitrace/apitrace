@@ -208,7 +208,7 @@ traceProgram(trace::API api,
 
 #if defined(_WIN32)
     /*
-     * Use DLL injection method on Windows, even for APIs that don't stricly
+     * Use DLL injection method on Windows, even for APIs that don't strictly
      * need it, unless asked to copy the wrapper next to the program instead.
      * Injection into another process doesn't work under WINE running under
      * qemu, whereas preloading does, and a copy loads with WINEDLLOVERRIDES.

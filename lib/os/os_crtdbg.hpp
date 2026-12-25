@@ -24,7 +24,7 @@
  **************************************************************************/
 
 /*
- * Abstrations to force where CRT debug output should go.
+ * Abstractions to force where CRT debug output should go.
  */
 
 #pragma once

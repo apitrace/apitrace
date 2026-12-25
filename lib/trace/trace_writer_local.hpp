@@ -60,7 +60,7 @@ namespace trace {
          * This mutex guarantees that only one thread writes to the trace file
          * at one given instance.
          *
-         * We need a recursive mutex so that we dont't dead lock in the event
+         * We need a recursive mutex so that we don't dead lock in the event
          * of a segfault happens while the mutex is held.
          *
          * To prevent deadlocks, the call for the real function (the one being

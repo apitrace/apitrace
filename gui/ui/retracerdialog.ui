@@ -76,7 +76,7 @@
       <item row="2" column="1">
        <widget class="QSpinBox" name="queryCheckReportThreshold">
         <property name="toolTip">
-         <string>Thresshold to report differentce between recorded query result and result obtained while executing the query.</string>
+         <string>Threshold to report difference between recorded query result and result obtained while executing the query.</string>
         </property>
         <property name="maximum">
          <number>100000</number>

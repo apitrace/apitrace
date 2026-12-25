@@ -87,7 +87,7 @@ canTakeFastPath(const UnpackParams& unpack_params, GLsizei width, GLsizei height
     *
     *  To also enable UNPACK_SKIP_ROWS and UNPACK_IMAGE_HEIGHT, b_h must be non-zero.
     *
-    * If zero - other paramters won't matter.
+    * If zero - other parameters won't matter.
     */
   if (height == 0 || unpack_params.block_height == 0)
     return true;

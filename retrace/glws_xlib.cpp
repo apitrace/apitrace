@@ -44,7 +44,7 @@ int screen = 0;
 
 
 // Ignore headless with NVIDIA proprietary drivers, as glReadPixels is not
-// realiable for occluded windows due to the fragment ownership test,
+// reliable for occluded windows due to the fragment ownership test,
 //
 // A simple workaround is to use a X desktop compositor, if we could detect
 // when one is in use.

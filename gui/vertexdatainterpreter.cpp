@@ -190,7 +190,7 @@ void VertexDataInterpreter::interpretData()
                                   m_startingOffset);
         break;
     default:
-        qDebug()<<"unkown gltype = "<<m_type;
+        qDebug()<<"unknown gltype = "<<m_type;
     }
     //qDebug()<<"list is "<<lst;
     m_listWidget->addItems(lst);

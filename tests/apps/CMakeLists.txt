@@ -44,7 +44,7 @@ macro (add_app_tests)
             set (TEST_TARGET "${CMAKE_MATCH_1}")
             set (TEST_ARGS ${CMAKE_MATCH_2})
 
-            # Split the remaning arguments
+            # Split the remaining arguments
             string (REPLACE " " ";" TEST_ARGS_SPLIT "${TEST_ARGS}")
 
             if (TEST_TARGET)

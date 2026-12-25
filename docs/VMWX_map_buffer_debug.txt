@@ -105,7 +105,7 @@ Issues
     writes to coherent mappings if the application calls MapBufferRange with
     MAP_COHERENT_BIT and MAP_NOTIFY_EXPLICIT_BIT_VMWX.
 
-    It is therefore crucial that applications that want to explicitily notify
+    It is therefore crucial that applications that want to explicitly notify
     modified subranges with calls NotifyMappedBufferRangeVMWX set the
     MAP_NOTIFY_EXPLICIT_BIT_VMWX bit both on BufferStorage and MapBufferRange
     calls, to opt-out of further interference from debugging tools.

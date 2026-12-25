@@ -175,7 +175,7 @@ class Dumper:
     def dumperFactory(self):
         '''Create a dumper.
 
-        Can be overriden by derived classes to inject their own dumper visitor.
+        Can be overridden by derived classes to inject their own dumper visitor.
         '''
 
         return ValueDumper()

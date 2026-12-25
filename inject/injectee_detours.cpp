@@ -846,7 +846,7 @@ DllMain(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved)
  * DLL_PROCESS_DETACH -- patched DLLs might get detacched after we are --, and
  * unpatching our hooks doesn't always work.  So instead just do nothing (and
  * prevent C/C++ runtime from doing anything too), so our hooks can still work
- * after we are dettached.
+ * after we are detached.
  */
 
 #ifdef _MSC_VER

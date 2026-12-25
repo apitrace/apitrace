@@ -232,7 +232,7 @@ class Blob:
 
 
 class BlobReplacer(Rebuilder):
-    '''Replace blobs with proxys.'''
+    '''Replace blobs with proxies.'''
 
     def visitBytes(self, obj):
         return Blob(len(obj), hash(str(obj)))

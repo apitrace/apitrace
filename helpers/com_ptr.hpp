@@ -70,7 +70,7 @@ public:
         return &p;
     }
 
-    // Implict cast to T*
+    // Implicit cast to T*
     operator T * () const {
         return p;
     }

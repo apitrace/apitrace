@@ -38,7 +38,7 @@ File::File(void)
 
 File::~File()
 {
-    // We can't invoke any overriden virtual method here anymore
+    // We can't invoke any overridden virtual method here anymore
     assert(!m_isOpened);
 }
 

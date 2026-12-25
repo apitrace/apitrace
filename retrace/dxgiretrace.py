@@ -79,7 +79,7 @@ class D3DRetracer(Retracer):
             print(r'    }')
 
         if function.name in self.createDeviceFunctionNames:
-            # create windows as neccessary
+            # create windows as necessary
             if 'pSwapChainDesc' in function.argNames():
                 print(r'    if (pSwapChainDesc) {')
                 print(r'        d3dretrace::createWindowForSwapChain(pSwapChainDesc);')
@@ -504,7 +504,7 @@ class D3DRetracer(Retracer):
             print(r'    }')
             return
 
-        # create windows as neccessary
+        # create windows as necessary
         if method.name == 'CreateSwapChain':
             print(r'    d3dretrace::createWindowForSwapChain(pDesc);')
         if method.name == 'CreateSwapChainForHwnd':
@@ -611,7 +611,7 @@ class D3DRetracer(Retracer):
             # The D3D10 debug layer is buggy (or at least inconsistent with the
             # runtime), as it seems to estimate and enforce the data size based on the
             # SrcDepthPitch, even for non 3D textures, but in some traces
-            # SrcDepthPitch is garbagge for non 3D textures.
+            # SrcDepthPitch is garbage for non 3D textures.
             # XXX: It also seems to expect padding bytes at the end of the last
             # row, but we never record (or allocate) those...
             print(r'    if (retrace::debug >= 2 && pDstBox && pDstBox->front == 0 && pDstBox->back == 1) {')

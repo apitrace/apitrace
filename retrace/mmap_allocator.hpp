@@ -43,8 +43,8 @@
 #define ALLOC_CHUNK_SIZE 64 * 1024 * 1024L
 
 /*
- * Allocator that backs up memory with mmaped file
- * File is grown by ALLOC_CHUNK_SIZE, this new region is mmaped then
+ * Allocator that backs up memory with mmapped file
+ * File is grown by ALLOC_CHUNK_SIZE, this new region is mmapped then
  * Nothing is deallocated
 */
 

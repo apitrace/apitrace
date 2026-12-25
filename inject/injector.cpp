@@ -541,7 +541,7 @@ main(int argc, char *argv[])
     }
 
     if (!szDll) {
-        debugPrintf("inject: error: DLL not specificed\n");
+        debugPrintf("inject: error: DLL not specified\n");
         help();
         return 1;
     }
@@ -679,7 +679,7 @@ main(int argc, char *argv[])
             fprintf(stderr, "inject: error: failed to execute %s (%lu)\n",
                     commandLine.c_str(), dwLastError);
             if (dwLastError == ERROR_ELEVATION_REQUIRED) {
-                fprintf(stderr, "error: target program requires elevated priviledges and must be started from an Administrator Command Prompt, or UAC must be disabled\n");
+                fprintf(stderr, "error: target program requires elevated privileges and must be started from an Administrator Command Prompt, or UAC must be disabled\n");
             }
             return 1;
         }

@@ -427,7 +427,7 @@ elseif (APPLE)
         FRAMEWORK true
     )
 
-    # Specificy the version and reexport GLU symbols
+    # Specify the version and reexport GLU symbols
     #
     # SHELL: keeps each option and its argument together, as otherwise
     # target_link_options would de-duplicate/reorder them independently.

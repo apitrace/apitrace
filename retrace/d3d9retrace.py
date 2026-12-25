@@ -201,7 +201,7 @@ class D3DRetracer(Retracer):
             print(r'        break;')
             print(r'    }')
 
-        # create windows as neccessary
+        # create windows as necessary
         if method.name in ('CreateDevice', 'CreateDeviceEx', 'CreateAdditionalSwapChain'):
             print(r'    HWND hWnd = pPresentationParameters->hDeviceWindow;')
             if 'hFocusWindow' in method.argNames():
@@ -235,7 +235,7 @@ class D3DRetracer(Retracer):
             # On D3D8, ensure we use BackBufferFormat compatible with the
             # current DisplayFormat.
             #
-            # TODO: BackBufferFormat doesn't need to be always exectly to
+            # TODO: BackBufferFormat doesn't need to be always exactly to
             # DisplayFormat.  For example, if DisplayFormat is D3DFMT_X1R5G5B5,
             # valid values for BackBufferFormat include D3DFMT_X1R5G5B5 and
             # D3DFMT_A1R5G5B5, but exclude D3DFMT_R5G6B5.

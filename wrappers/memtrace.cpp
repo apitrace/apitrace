@@ -177,7 +177,7 @@ hashBlock(const void *p)
 // We must reset the data on discard, otherwise the old data could match just
 // by chance.
 //
-// XXX: if the appplication writes 0xCDCDCDCD at the start or the end of the
+// XXX: if the application writes 0xCDCDCDCD at the start or the end of the
 // buffer range, we'll fail to detect.  The only way to be 100% sure things
 // won't fall through would be to setup memory traps.
 void MemoryShadow::zero(void *_ptr, size_t _size)

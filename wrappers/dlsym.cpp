@@ -199,7 +199,7 @@ void * dlopen(const char *filename, int flag)
  * Intercept _exit so we can flush our trace even when the app (eg. Wine)
  * aborts.
  *
- * TODO: Currently we dispatch to _Exit, but for completness we should
+ * TODO: Currently we dispatch to _Exit, but for completeness we should
  * intercept _Exit too.
  */
 void

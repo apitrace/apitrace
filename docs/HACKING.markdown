@@ -15,7 +15,7 @@ generic infrastructure to trace any kind of API:
    * The _Visitor_ design pattern is used to navigate over the types.
 
    * The _Template_ design pattern is used to enable any step of code
-     generation to be overriden by derived classes, allowing to handle
+     generation to be overridden by derived classes, allowing to handle
      cases that need special treatment without sacrifycing code reuse.
 
 apitrace's architecture is composed of several layers/components.  There are

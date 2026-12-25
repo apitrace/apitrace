@@ -965,7 +965,7 @@ __glPathGetCodePointUTF8(const void *&utf_string,
             return false;
         }
         if ((c0 & 0xE0) == 0xC0) {
-            // One contination (128 to 2047)
+            // One continuation (128 to 2047)
             code_point = ((c0 & 0x1F) << 6) | (c1 & 0x3F);
             if (code_point < 128) {
                 return false;

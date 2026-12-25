@@ -167,7 +167,7 @@ dumpProgram(StateWriter &writer, Context &context, GLint program)
                         break;
                     }
 
-                    // And is preceeded by a length DWORD
+                    // And is preceded by a length DWORD
                     assert(start >= end + 4);
                     if (start < end + 4) {
                         break;
@@ -438,7 +438,7 @@ dumpAttribArray(StateWriter &writer,
 
 
 /**
- * Dump an uniform that belows to an uniform block.
+ * Dump an uniform that belongs to an uniform block.
  */
 static void
 dumpUniformBlock(StateWriter &writer,
@@ -635,7 +635,7 @@ dumpProgramUniforms(StateWriter &writer, GLint program)
 
         /*
          * We can get here when the driver describes the uniform as active, but
-         * on an inactive uniform block.  So just ingnore that.
+         * on an inactive uniform block.  So just ignore that.
          */
     }
 
@@ -982,7 +982,7 @@ dumpVertexAttributes(StateWriter &writer, Context &context, GLint program)
         GLint divisor = 0;
         glGetVertexAttribiv(location, GL_VERTEX_ATTRIB_ARRAY_DIVISOR, &divisor);
         if (divisor) {
-            // TODO: not clear the best way of presenting instanced attibutes on the dump
+            // TODO: not clear the best way of presenting instanced attributes on the dump
             std::cerr << "warning: dumping of instanced attributes (" << &name[0] << ") not yet supported\n";
             return;
         }

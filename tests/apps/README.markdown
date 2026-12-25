@@ -14,7 +14,7 @@ This block specifies a test with NAME "gl_default_sb" that involves
 executing the TARGET program "gl_tri" with ARGS of "-sb". The REF
 script contains a reference trance that should result from tracing the
 given program, along with specifications for additional checks to be
-peformed.
+performed.
 
 The actual execution of the test (and parsing of the REF script) is
 performed by the python program in ../app_driver.py. This driver

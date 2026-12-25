@@ -886,7 +886,7 @@ class GlTracer(Tracer):
             return
 
         # We may be faking KHR_debug, so ensure the pointer queries result is
-        # always zeroed to prevent dereference of unitialized pointers
+        # always zeroed to prevent dereference of uninitialized pointers
         if function.name == 'glGetPointerv':
             print('    if (params &&')
             print('        (pname == GL_DEBUG_CALLBACK_FUNCTION ||')

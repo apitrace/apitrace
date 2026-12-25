@@ -325,7 +325,7 @@ class ParseError(Exception):
 class Scanner:
     """Stateless scanner."""
 
-    # should be overriden by derived classes
+    # should be overridden by derived classes
     tokens = []
     symbols = {}
     literals = {}
@@ -367,7 +367,7 @@ class Token:
 
 class Lexer:
 
-    # should be overriden by derived classes
+    # should be overridden by derived classes
     scanner = None
     tabsize = 8
 

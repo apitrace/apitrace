@@ -55,7 +55,7 @@ def dumpSurfaces(state, memberName):
             elif magic in (b'Pf', b'PF'):
                 extName = 'pfm'
             else:
-                sys.stderr.write('warning: unsupport Netpbm format %s\n' % magic)
+                sys.stderr.write('warning: unsupported Netpbm format %s\n' % magic)
                 continue
 
         imageName = '%s.%s' % (name, extName)

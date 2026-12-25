@@ -20,7 +20,7 @@
  * Wrapper around a QProcess which enforces IO to block .
  *
  * Several QIODevice users (notably QJSON) expect blocking semantics, e.g.,
- * they expect that QIODevice::read() will blocked until the requested ammount
+ * they expect that QIODevice::read() will block until the requested amount
  * of bytes is read or end of file is reached. But by default QProcess, does
  * not block.  And passing QIODevice::Unbuffered mitigates but does not fully
  * address the problem either.

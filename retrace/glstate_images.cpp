@@ -2144,7 +2144,7 @@ dumpFramebuffer(StateWriter &writer, Context &context)
         GLuint fboCopy = 0;
 
         if (multisample) {
-            // glReadPixels doesnt support multisampled buffers so we need
+            // glReadPixels doesn't support multisampled buffers so we need
             // to blit the fbo to a temporary one
             fboCopy = downsampledFramebuffer(boundDrawFbo, colorDescs, depthDesc, stencilDesc, rbs);
         } else {

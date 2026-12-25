@@ -23,7 +23,7 @@ Optional dependencies:
 
 * zstd
 
-The GUI also dependends on:
+The GUI also depends on:
 
 * Qt version 6 (Qt 5.15 is also supported, by passing `-DENABLE_QT6=FALSE` to CMake)
 

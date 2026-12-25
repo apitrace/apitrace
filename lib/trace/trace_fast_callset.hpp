@@ -70,7 +70,7 @@ public:
     int level;
     std::vector<FastCallRangePtr> next;
 
-    // (NOTE: Initalize ref_counter to 0 in all constructors)
+    // (NOTE: Initialize ref_counter to 0 in all constructors)
     FastCallRange(CallNo first, CallNo last, int level);
 
     bool contains(CallNo call_no) const;

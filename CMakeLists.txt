@@ -15,7 +15,7 @@ include(GNUInstallDirs)
 # Options
 
 # We use a cached string variable instead of the standard (boolean) OPTION
-# command so that we can default to auto-detecting optional depencies, while
+# command so that we can default to auto-detecting optional dependencies, while
 # still providing a mechanism to force/disable these optional dependencies, as
 # prescribed in http://www.gentoo.org/proj/en/qa/automagic.xml
 if (NOT MINGW)

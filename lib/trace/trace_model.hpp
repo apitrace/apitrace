@@ -479,7 +479,7 @@ enum {
      * but emitted and recorded for completeness, to provide contextual information
      * necessary for retracing, that would not be available through other ways.
      *
-     * XXX: This one definetely needs to go into the trace file.
+     * XXX: This one definitely needs to go into the trace file.
      */
     CALL_FLAG_FAKE                      = (1 << 0),
 

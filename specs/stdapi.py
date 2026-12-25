@@ -40,7 +40,7 @@ class Type:
         self.expr = expr
 
         # Generate a default tag, used when naming functions that will operate
-        # on this type, so it should preferrably be something representative of
+        # on this type, so it should preferably be something representative of
         # the type.
         if tag is None:
             if expr is not None:

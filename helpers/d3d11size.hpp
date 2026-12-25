@@ -33,7 +33,7 @@
 #pragma once
 
 
-/* We purposedly don't include any D3D header, so that this header can be used
+/* We purposely don't include any D3D header, so that this header can be used
  * with all D3D versions. */
 
 #include <assert.h>

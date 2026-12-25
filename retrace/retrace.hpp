@@ -141,7 +141,7 @@ extern bool snapshotMRT;
 extern bool snapshotAlpha;
 
 /**
- * Whether to force windowed. Recommeded, as there is no guarantee that the
+ * Whether to force windowed. Recommended, as there is no guarantee that the
  * original display mode is available.
  */
 extern bool forceWindowed;

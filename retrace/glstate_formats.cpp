@@ -497,7 +497,7 @@ protected:
         static_assert( normalized, "should only be instantiated for normalized types" );
         static constexpr Type typeMax = std::numeric_limits<Type>::max();
         static_assert( static_cast<Type>(static_cast<Scale>(typeMax)) == typeMax,
-                       "intermediate type cannot represent maximum value without loss of precission" );
+                       "intermediate type cannot represent maximum value without loss of precision" );
         static constexpr Scale scaleFactor = Scale(1) / Scale(typeMax);
         static_assert( Scale(typeMax) * scaleFactor == Scale(1), "cannot represent unity" );
         static_assert( Scale(0) * scaleFactor == Scale(0), "cannot represent zero" );

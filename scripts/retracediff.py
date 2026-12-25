@@ -305,9 +305,9 @@ def main():
     else:
         output = sys.stdout
 
-    highligher = AutoHighlighter(output)
+    highlighter = AutoHighlighter(output)
 
-    highligher.write('call\tprecision\n')
+    highlighter.write('call\tprecision\n')
 
     last_bad = -1
     last_good = 0
@@ -355,11 +355,11 @@ def main():
                 mismatch = precision < options.threshold
 
                 if mismatch:
-                    highligher.color(highligher.red)
-                    highligher.bold()
-                highligher.write('%u\t%f\n' % (callNo, precision))
+                    highlighter.color(highlighter.red)
+                    highlighter.bold()
+                highlighter.write('%u\t%f\n' % (callNo, precision))
                 if mismatch:
-                    highligher.normal()
+                    highlighter.normal()
 
                 if mismatch:
                     if options.diff_prefix:
@@ -380,7 +380,7 @@ def main():
                 else:
                     last_good = callNo
 
-                highligher.flush()
+                highlighter.flush()
         finally:
             srcRun.terminate()
     finally:

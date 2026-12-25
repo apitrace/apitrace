@@ -192,7 +192,7 @@ makeCurrent(trace::Call &call, glws::Drawable *drawable,
 
     if (context != currentContext) {
         if (context) {
-            context->aquire();
+            context->acquire();
         }
         currentContextPtr = context;
         if (currentContext) {
