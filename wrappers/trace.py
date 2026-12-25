@@ -212,7 +212,7 @@ class ValueSerializer(stdapi.Visitor, stdapi.ExpanderMixin):
         index = '_i' + array.type.tag
         array_length = self.expand(array.length)
         print('    if (%s) {' % instance)
-        print('        size_t %s = %s > 0 ? %s : 0;' % (length, array_length, array_length))
+        print('        size_t %s = (%s) > 0 ? (%s) : 0;' % (length, array_length, array_length))
         print('        trace::localWriter.beginArray(%s);' % length)
         print('        for (size_t %s = 0; %s < %s; ++%s) {' % (index, index, length, index))
         print('            trace::localWriter.beginElement();')
