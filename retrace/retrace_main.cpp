@@ -1473,6 +1473,7 @@ int main(int argc, char **argv)
             break;
         case MIN_CPU_TIME_OPT:
             retrace::minCpuTime = atol(optarg);
+            break;
         case IGNORE_CALLS_OPT:
             retrace::ignoreCalls = true;
             if (retrace::callsToIgnore.empty()) {
