@@ -4,11 +4,11 @@ on:
   push:
   pull_request:
 
-# Cancel the previous run of this workflow for the same branch/tag/PR when a
-# new one is started.
+# Cancel the previous run of this workflow for the same branch/PR when a new one
+# is started, but never a tag's, as it makes the release.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   ubuntu64:
