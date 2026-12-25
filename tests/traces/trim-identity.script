@@ -7,7 +7,7 @@ dump --verbose trim-identity.src.trace
 4 glXIsDirect(dpy = 0xfc52b0, ctx = 0xfdd650) = True
 5 glXMakeContextCurrent(dpy = 0xfc52b0, draw = 44040194, read = 44040194, ctx = 0xfdd650) = True
 6 glXMakeContextCurrent(dpy = 0xfc52b0, draw = 44040194, read = 44040194, ctx = 0xfdd650) = True
-7 glGetString(name = GL_RENDERER) = "Mesa DRI Mobile Intel\2\556 GM45 Express Chipset "
+7 glGetString(name = GL_RENDERER) = "Mesa DRI Mobile Intel\302\256 GM45 Express Chipset "
 8 glGetString(name = GL_VERSION) = "2.1 Mesa 7.11.2"
 9 glGetString(name = GL_VENDOR) = "Tungsten Graphics, Inc"
 10 glClearColor(red = 0.3, green = 0.1, blue = 0.3, alpha = 0)

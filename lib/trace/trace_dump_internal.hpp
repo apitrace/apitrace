@@ -26,6 +26,8 @@
 
 #pragma once
 
+#include <type_traits>
+
 #include "highlight.hpp"
 #include "trace_dump.hpp"
 
@@ -62,7 +64,7 @@ public:
     void visitString(const C *value) {
         os << literal << "\"";
         for (const C *it = value; *it; ++it) {
-            unsigned c = (unsigned) *it;
+            unsigned c = static_cast<std::make_unsigned_t<C>>(*it);
             if (c == '\"')
                 os << "\\\"";
             else if (c == '\\')
@@ -84,13 +86,8 @@ public:
                 // FIXME: handle wchar_t octals properly
                 unsigned octal0 = c & 0x7;
                 unsigned octal1 = (c >> 3) & 0x7;
-                unsigned octal2 = (c >> 3) & 0x7;
-                os << "\\";
-                if (octal2)
-                    os << octal2;
-                if (octal1)
-                    os << octal1;
-                os << octal0;
+                unsigned octal2 = (c >> 6) & 0x7;
+                os << "\\" << octal2 << octal1 << octal0;
             }
         }
         os << "\"" << normal;

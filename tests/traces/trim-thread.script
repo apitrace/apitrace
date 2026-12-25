@@ -1,7 +1,7 @@
 trim -o trim-thread.src.trace --thread=1 glthreads.trace
 dump --verbose --thread-ids --call-nos=no trim-thread.src.trace
 @1 glXMakeCurrent(dpy = 0x751280, drawable = 62914565, ctx = 0xa99be0) = True
-@1 glGetString(name = GL_RENDERER) = "Mesa DRI Mobile Intel\2\556 GM45 Express Chipset "
+@1 glGetString(name = GL_RENDERER) = "Mesa DRI Mobile Intel\302\256 GM45 Express Chipset "
 @1 glEnable(cap = GL_DEPTH_TEST)
 @1 glViewport(x = 0, y = 0, width = 160, height = 160)
 @1 glMatrixMode(mode = GL_PROJECTION)

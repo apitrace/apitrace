@@ -5,4 +5,4 @@ dump --verbose trim-range.src.trace
 2 glXIsDirect(dpy = 0xfc52b0, ctx = 0xfdd650) = True
 3 glXMakeContextCurrent(dpy = 0xfc52b0, draw = 44040194, read = 44040194, ctx = 0xfdd650) = True
 4 glXMakeContextCurrent(dpy = 0xfc52b0, draw = 44040194, read = 44040194, ctx = 0xfdd650) = True
-5 glGetString(name = GL_RENDERER) = "Mesa DRI Mobile Intel\2\556 GM45 Express Chipset "
+5 glGetString(name = GL_RENDERER) = "Mesa DRI Mobile Intel\302\256 GM45 Express Chipset "
