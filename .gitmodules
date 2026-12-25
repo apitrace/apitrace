@@ -16,7 +16,7 @@
 	shallow = true
 [submodule "thirdparty/libpng"]
 	path = thirdparty/libpng
-	url = https://github.com/apitrace/libpng
+	url = https://github.com/pnggroup/libpng
 	shallow = true
 [submodule "thirdparty/snappy"]
 	path = thirdparty/snappy
