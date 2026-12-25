@@ -114,6 +114,13 @@ mm_crc32_u32(uint32_t crc, uint32_t current)
 #endif /* HAVE_SSE2 */
 
 
+// Blocks may extend beyond the mapped memory, as MemoryShadow::cover rounds it
+// to whole blocks, so don't let Address Sanitizer complain about it.
+#if defined(_MSC_VER) && !defined(__clang__)
+__declspec(no_sanitize_address)
+#else
+__attribute__((no_sanitize_address))
+#endif
 uint32_t
 hashBlock(const void *p)
 {
