@@ -54,6 +54,7 @@ contains(RegionMap::iterator &it, unsigned long long address) {
 }
 
 
+[[maybe_unused]]
 static inline bool
 intersects(RegionMap::iterator &it, unsigned long long start, unsigned long long size) {
     unsigned long long it_start = it->first;

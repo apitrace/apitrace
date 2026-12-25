@@ -78,13 +78,11 @@ typedef void (APIENTRY * PFNDEBUGMESSAGEINSERT)(GLsizei length, const GLchar *bu
 typedef void (APIENTRY * PFNPUSHDEBUGGROUP)(GLsizei length, const char *message);
 typedef void (APIENTRY * PFNPOPDEBUGGROUP)(void);
 typedef void (APIENTRY * PFNOBJECTLABEL)(GLenum identifier, GLuint name, GLsizei length, const GLchar *label);
-typedef void (APIENTRY * PFNGETOBJECTLABEL)(GLenum identifier, GLuint name, GLsizei bufSize, GLsizei *length, GLchar *label);
 
 static void APIENTRY noopDebugMessageInsert(GLsizei length, const GLchar *buf) {}
 static void APIENTRY noopPushDebugGroup(GLsizei length, const char *message) {}
 static void APIENTRY noopPopDebugGroup(void) {}
 static void APIENTRY noopObjectLabel(GLenum identifier, GLuint name, GLsizei length, const GLchar *label) {}
-static void APIENTRY noopGetobjectLabel(GLenum identifier, GLuint name, GLsizei bufSize, GLsizei *length, GLchar *label) {}
 
 static void APIENTRY
 khrDebugMessageInsert(GLsizei length, const GLchar *buf) {
@@ -132,7 +130,6 @@ static PFNDEBUGMESSAGEINSERT debugMessageInsert = noopDebugMessageInsert;
 static PFNPUSHDEBUGGROUP pushDebugGroup = noopPushDebugGroup;
 static PFNPOPDEBUGGROUP popDebugGroup = noopPopDebugGroup;
 static PFNOBJECTLABEL objectLabel = noopObjectLabel;
-static PFNGETOBJECTLABEL getObjectLabel = noopGetobjectLabel;
 
 
 static void
@@ -187,7 +184,6 @@ Init(void)
            pushDebugGroup = khrPushDebugGroup;
            popDebugGroup = khrPopDebugGroup;
            objectLabel = glObjectLabel;
-           getObjectLabel = glGetObjectLabel;
            break;
        case ARB_DEBUG_OUTPUT:
            debugMessageInsert = arbDebugMessageInsert;

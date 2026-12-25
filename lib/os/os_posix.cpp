@@ -134,8 +134,8 @@ getProcessCommandLine(void)
 {
     String path;
 
-    size_t size = PATH_MAX;
-    char buf[size];
+    char buf[PATH_MAX];
+    size_t size = sizeof buf;
 
     int fd = open("/proc/self/cmdline", O_RDONLY);
     if (fd >= 0) {

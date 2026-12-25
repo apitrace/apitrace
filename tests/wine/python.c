@@ -60,7 +60,7 @@ main(void)
     }
 
     const char *script = getenv("WINE_PYTHON_SCRIPT");
-    char defaultScript[MAX_PATH];
+    char defaultScript[MAX_PATH + 16];
     if (!script) {
         snprintf(defaultScript, sizeof defaultScript, "%s\\python.sh", dir);
         script = defaultScript;

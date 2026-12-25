@@ -237,8 +237,7 @@ getSettings(char *szDllName, DWORD nSize, int *pVerbosity)
 
     *pVerbosity = pSharedMem->cVerbosity;
 
-    strncpy(szDllName, pSharedMem->szDllName, nSize - 1);
-    szDllName[nSize - 1] = '\0';
+    lstrcpynA(szDllName, pSharedMem->szDllName, nSize);
     return TRUE;
 }
 

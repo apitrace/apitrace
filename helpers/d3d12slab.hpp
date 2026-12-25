@@ -67,7 +67,7 @@ class _D3D12_ADDRESS_SLAB_TRACER
 public:
     _D3D12_ADDRESS_SLAB_TRACER()
         : m_resolver()
-        , m_count({ 0 })
+        , m_count(0)
     {}
 
     T RegisterSlab(const T& value)
@@ -176,7 +176,7 @@ class _D3D12_DESCRIPTOR_TRACER
 public:
     _D3D12_DESCRIPTOR_TRACER()
         : m_resolver()
-        , m_count({ 0 })
+        , m_count(0)
     {}
 
     inline UINT64 RegisterSlab(D3D12_CPU_DESCRIPTOR_HANDLE CPUHandle, D3D12_GPU_DESCRIPTOR_HANDLE GPUHandle, UINT IncrementSize)

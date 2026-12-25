@@ -1198,7 +1198,6 @@ endTimerPeriod(void)
 #endif
 
 
-extern "C"
 int main(int argc, char **argv)
 {
     using namespace retrace;

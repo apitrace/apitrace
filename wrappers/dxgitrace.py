@@ -381,7 +381,7 @@ class D3DCommonTracer(DllTracer):
         print(r'}')
         print()
         print(r'#if defined(__GNUC__) && (defined(__i386__) || defined(__x86_64__) || defined(__aarch64__))')
-        print(r'extern "C" HMODULE DXGID3D10CreateDeviceModule __attribute__((used)) = NULL;')
+        print(r'extern "C" { HMODULE DXGID3D10CreateDeviceModule __attribute__((used)) = NULL; }')
         print(r'')
         print(r'// Returns the real function if running under WINE, or NULL otherwise.')
         print(r'extern "C" PRIVATE')
