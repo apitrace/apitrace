@@ -352,8 +352,9 @@ void MetricBackend_opengl::beginPass() {
 }
 
 void MetricBackend_opengl::processQueries() {
-    int64_t gpuStart, gpuEnd, timestamp, pixels;
+    int64_t gpuEnd, timestamp, pixels;
     for (int i = 0; i < QUERY_BOUNDARY_LIST_END; i++) {
+        int64_t gpuStart = 0;
         QueryBoundary boundary = static_cast<QueryBoundary>(i);
         while (!queries[i].empty()) {
             auto &query = queries[i].front();
