@@ -34,12 +34,21 @@
 #include "os.hpp"
 
 
+#ifndef __has_feature
+#  define __has_feature(x) 0
+#endif
+
+
 /*
  * Invoke the true dlopen() function.
  */
 static inline void *
 _dlopen(const char *filename, int flag)
 {
+#if defined(RTLD_DEEPBIND) && (__has_feature(address_sanitizer) || defined(__SANITIZE_ADDRESS__))
+    // ASan aborts on it, https://github.com/google/sanitizers/issues/611
+    flag &= ~RTLD_DEEPBIND;
+#endif
     typedef void * (*PFN_DLOPEN)(const char *, int);
     static PFN_DLOPEN dlopen_ptr = NULL;
 
