@@ -53,14 +53,17 @@ public:
     getModule()
     {
         if (!m_hModule) {
-            char szSystemDir[MAX_PATH] = {0};
+            std::string sDllPath;
             const char* pathOverride = getenv("APITRACE_FORCE_MODULE_PATH");
             if (pathOverride && *pathOverride) {
-                strncpy(szSystemDir, pathOverride, MAX_PATH);
-            } else if (!GetSystemDirectoryA(szSystemDir, MAX_PATH)) {
-                return nullptr;
+                sDllPath = pathOverride;
+            } else {
+                char szSystemDir[MAX_PATH];
+                if (!GetSystemDirectoryA(szSystemDir, MAX_PATH)) {
+                    return nullptr;
+                }
+                sDllPath = szSystemDir;
             }
-            std::string sDllPath = szSystemDir;
             sDllPath += "\\";
             sDllPath += m_szName;
             sDllPath += ".dll";
