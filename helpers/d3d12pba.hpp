@@ -142,7 +142,8 @@ _flush_mapping_watch_memcpys(_D3D12_MAP_DESC& mapping)
         uintptr_t end_copy_range   = std::min(base_address + PageSize * contiguous_pages, resource_start + mapping.Size);
 
         if (end_copy_range <= start_copy_range) {
-            os::log("end_copy_range <= start_copy_range: %llu <= %llu\n", end_copy_range, start_copy_range);
+            os::log("end_copy_range <= start_copy_range: %llu <= %llu\n",
+                    static_cast<unsigned long long>(end_copy_range), static_cast<unsigned long long>(start_copy_range));
             continue;
         }
 
@@ -154,7 +155,8 @@ _flush_mapping_watch_memcpys(_D3D12_MAP_DESC& mapping)
         uintptr_t end_copy_range   = std::min(base_address + PageSize * contiguous_pages, resource_start + mapping.Size);
 
         if (end_copy_range <= start_copy_range) {
-            os::log("end_copy_range <= start_copy_range: %llu <= %llu\n", end_copy_range, start_copy_range);
+            os::log("end_copy_range <= start_copy_range: %llu <= %llu\n",
+                    static_cast<unsigned long long>(end_copy_range), static_cast<unsigned long long>(start_copy_range));
             continue;
         }
 
