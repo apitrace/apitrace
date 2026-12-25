@@ -57,7 +57,7 @@ class Matcher:
         return True
 
     def __str__(self):
-        raise NotImplementerError
+        raise NotImplementedError
 
     def __repr__(self):
         return str(self)

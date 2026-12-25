@@ -106,7 +106,7 @@ def get_bin_path():
     else:
         apitrace_abspath = which(options.apitrace)
         if apitrace_abspath is None:
-            sys.stderr.write('error: could not determine the absolute path of\n' % options.apitrace)
+            sys.stderr.write('error: could not determine the absolute path of %s\n' % options.apitrace)
             sys.exit(1)
     return os.path.dirname(apitrace_abspath)
 
