@@ -15,6 +15,24 @@ permissions:
   contents: read
 
 jobs:
+  # Only checks that find bugs, no style ones
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 1
+        persist-credentials: false
+    - name: ruff
+      run: pipx run ruff==0.17.8 check --output-format github
+    - name: actionlint
+      if: ${{ !cancelled() }}
+      run: |
+        curl -fsSL -o actionlint.tar.gz https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+        echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  actionlint.tar.gz" | sha256sum -c
+        tar -xzf actionlint.tar.gz actionlint
+        ./actionlint -color -shellcheck=
+
   ubuntu64:
     strategy:
       fail-fast: false

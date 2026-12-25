@@ -1,0 +1,17 @@
+# Only the rules that find bugs, no style ones
+
+extend-exclude = [
+    "frametrim/tests",
+    "tests/thirdparty",
+    "thirdparty",
+]
+
+[lint]
+select = [
+    "E9",   # syntax errors
+    "F5",   # format strings
+    "F6",   # mistaken comparisons, asserts, etc.
+    "F7",   # misplaced statements
+    "F811", # redefinitions
+    "F82",  # undefined names
+]

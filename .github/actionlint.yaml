@@ -1,0 +1,4 @@
+self-hosted-runner:
+  # Hosted runners that actionlint doesn't know yet
+  labels:
+  - ubuntu-26.04

@@ -72,6 +72,9 @@ in the build directory.  `docs/HACKING.markdown` describes the architecture.
   state.  Rerun CMake after adding one.  See `tests/apps/README.markdown`.
 * `*.trace` files are ignored by git, so new ones need `git add -f`.
 
+CI also runs `ruff check` on the Python code and `actionlint -shellcheck=` on the
+workflows.  Both only look for bugs, not style.
+
 ## Updating dependencies
 
 `ci/check-updates.py` reports the pinned dependencies that have updates, and the
