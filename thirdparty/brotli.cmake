@@ -23,7 +23,9 @@ add_convenience_library (brotli_dec STATIC EXCLUDE_FROM_ALL
     brotli/c/dec/bit_reader.c
     brotli/c/dec/decode.c
     brotli/c/dec/huffman.c
+    brotli/c/dec/prefix.c
     brotli/c/dec/state.c
+    brotli/c/dec/static_init.c
 )
 
 add_convenience_library (brotli_enc STATIC EXCLUDE_FROM_ALL
@@ -47,6 +49,8 @@ add_convenience_library (brotli_enc STATIC EXCLUDE_FROM_ALL
     brotli/c/enc/memory.c
     brotli/c/enc/metablock.c
     brotli/c/enc/static_dict.c
+    brotli/c/enc/static_dict_lut.c
+    brotli/c/enc/static_init.c
     brotli/c/enc/utf8_util.c
 )
 
