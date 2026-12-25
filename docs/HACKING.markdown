@@ -176,8 +176,8 @@ Backwards compatibility:
 
 # Regression testing #
 
-There is a regression test suite under development in
-https://github.com/apitrace/apitrace-tests .
+The regression test suite is in the `tests` directory.  See
+[its documentation](../tests/README.markdown).
 
 
 # Further reading #
