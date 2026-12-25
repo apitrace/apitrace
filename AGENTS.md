@@ -37,6 +37,8 @@ Windows:
 * `ci/build-mingw.sh [TARGET...]` cross-compiles from Linux and runs the tests
   with WINE.  It needs the [DirectX headers](https://github.com/apitrace/dxsdk)
   in `dxsdk/`.  See the script's header for targets and options.
+  `SANITIZE=1 ci/build-mingw.sh x86_64-w64-mingw32-clang` tests with ASan and
+  UBSan, including the Direct3D code.
 * `ci\build-msvc.ps1` builds natively with Visual Studio.
 
 Changes to Direct3D code aren't compiled at all by the Linux build, so use one of

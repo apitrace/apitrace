@@ -44,6 +44,32 @@ jobs:
         path: build/linux/apitrace-*.tar.bz2
         if-no-files-found: error
 
+  # Address and Undefined Behavior Sanitizers
+  ubuntu64-sanitize:
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 1
+        submodules: recursive
+    - name: apt-install
+      run: >
+        sudo apt-get update -qq &&
+        sudo apt-get install -qq -y --no-install-recommends
+        gcc g++ pkg-config python3 python3-pil ninja-build cmake
+        libsnappy-dev zlib1g-dev libpng-dev libbrotli-dev libdwarf-dev libgtest-dev
+        qt6-base-dev
+        libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev
+        libgl-dev libglu1-mesa-dev libegl-dev libgles-dev
+        libgl1-mesa-dri libglx-mesa0 libegl-mesa0
+        weston xwayland xwayland-run
+    - name: cmake
+      run: cmake --preset sanitize
+    - name: build
+      run: cmake --build --preset sanitize
+    - name: check
+      run: ci/headless.sh ctest --preset sanitize -j$(nproc) --timeout 300
+
   ubuntu32:
     runs-on: ubuntu-latest
     steps:
@@ -119,6 +145,27 @@ jobs:
         key: mingw-downloads-${{ hashFiles('ci/build-mingw.sh') }}
         restore-keys: mingw-downloads-
     - run: ci/build-mingw.sh ${{ matrix.target }}
+
+  # Address and Undefined Behavior Sanitizers, with llvm-mingw's Clang, tested
+  # with WINE, which covers the Direct3D APIs
+  mingw-clang-sanitize:
+    runs-on: ubuntu-26.04
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 1
+        submodules: recursive
+    - run: sudo apt-get update -qq
+    - run: sudo apt-get install -yqq --install-recommends ninja-build cmake weston xwayland xwayland-run wine64 7zip python3-pil
+    - run: mkdir dxsdk && wget -q -O - https://github.com/apitrace/dxsdk/archive/master.tar.gz | tar -xz --strip-components=1 -C dxsdk
+    - uses: actions/cache@v6
+      with:
+        path: downloads
+        key: mingw-clang-sanitize-downloads-${{ hashFiles('ci/build-mingw.sh', 'ci/dependencies-clang.sh') }}
+        restore-keys: mingw-clang-sanitize-downloads-
+    - run: ci/build-mingw.sh x86_64-w64-mingw32-clang
+      env:
+        SANITIZE: 1
 
   # The aarch64 Clang build, tested with arm64 WINE natively, in an arm64
   # container (see ci/arm64/wine), on GitHub's arm64 runners.

@@ -37,3 +37,8 @@ install (
     DESTINATION ${DOC_INSTALL_DIR}
     RENAME LICENSE-detours.txt
 )
+
+if (NOT MSVC)
+    # Detours writes unaligned x86 instruction operands on purpose
+    target_compile_options (detours PRIVATE -fno-sanitize=alignment)
+endif ()

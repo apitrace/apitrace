@@ -27,6 +27,11 @@
 #   COVERAGE     1 to build with code coverage, and report it, with gcovr, in
 #                $BUILD_DIR/<target>/coverage.html and coverage.xml (Cobertura)
 #                (default: 0)
+#   SANITIZE     1 to build, in $BUILD_DIR/<target>-sanitize, and test with
+#                Address and Undefined Behavior Sanitizers.  Only for
+#                x86_64-w64-mingw32-clang: GCC has no sanitizer runtimes for
+#                Windows, and ASan's for i686 fails to start under WINE
+#                (default: 0)
 
 set -eux
 
@@ -47,6 +52,7 @@ DOWNLOADS=${DOWNLOADS:-$PWD/downloads}
 mkdir -p $DOWNLOADS
 
 COVERAGE=${COVERAGE:-0}
+SANITIZE=${SANITIZE:-0}
 
 export CTEST_PARALLEL_LEVEL=${CTEST_PARALLEL_LEVEL:-$(getconf _NPROCESSORS_ONLN)}
 
@@ -287,11 +293,35 @@ coverage_report () {
 for target
 do
     test -f cmake/toolchain/$target.cmake
+    build_dir=$BUILD_DIR/$target
     case $target in
     *-clang)
         llvm_mingw
         ;;
     esac
+    sanitize_args=()
+    test_env=()
+    if [ "$SANITIZE" = 1 ]
+    then
+        if [ $target != x86_64-w64-mingw32-clang ]
+        then
+            echo "error: SANITIZE=1 is not supported for $target" >&2
+            exit 1
+        fi
+        build_dir=$build_dir-sanitize
+        # GL functions are commonly called through pointers of slightly
+        # different types (e.g., by GLFW and glad), hence no function check
+        sanitize_flags="-fsanitize=undefined -fno-sanitize=function"
+        sanitize_args=(-DENABLE_ASAN=ON "-DCMAKE_C_FLAGS=$sanitize_flags" "-DCMAKE_CXX_FLAGS=$sanitize_flags")
+        # ASan's runtime is a DLL, and disables static linking of the others
+        export WINEPATH="Z:$DOWNLOADS/$llvm_basename/x86_64-w64-mingw32/bin"
+        # WINE's C runtime compares strings with memcmp, past their end
+        export ASAN_OPTIONS=${ASAN_OPTIONS:-strict_memcmp=0}
+        export UBSAN_OPTIONS=${UBSAN_OPTIONS:-halt_on_error=1:print_stacktrace=1}
+        # Otherwise every process would use over 4 GiB of memory
+        test_env=(LD_PRELOAD=$build_dir/wine-vprot.so)
+        export CTEST_PARALLEL_LEVEL=1
+    fi
     target_wine $target
     wine_init
     cache_args=()
@@ -303,14 +333,15 @@ do
         # clang targets link against llvm-mingw's.
         cache_args=(-DDirectX_ROOT_DIR=$PWD/dxsdk)
     fi
-    if [ ! $BUILD_DIR/$target/CMakeCache.txt -nt "$0" ]
+    if [ ! $build_dir/CMakeCache.txt -nt "$0" ]
     then
         cmake \
             -S . \
-            -B $BUILD_DIR/$target \
+            -B $build_dir \
             -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE=$PWD/cmake/toolchain/$target.cmake \
             "${cache_args[@]}" \
+            "${sanitize_args[@]}" \
             -DCMAKE_BUILD_TYPE=Debug \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=YES \
             -DENABLE_GUI=NO
@@ -319,11 +350,15 @@ do
     # With the target's WINE, as the host's (if any, as arm64 hosts have none)
     # would turn the arm64 prefix into an x86_64 one, which arm64 WINE then
     # fails to start in.
-    cmake -B $BUILD_DIR/$target -DCMAKE_CROSSCOMPILING_EMULATOR=$WINE -DENABLE_TESTS=1 -DENABLE_COVERAGE=$([ "$COVERAGE" = 1 ] && echo ON || echo OFF) -DTRACE_LIBGL:STRING=${traceLibGL:+$($WINE winepath -w "$traceLibGL")}
-    cmake --build $BUILD_DIR/$target --use-stderr
+    cmake -B $build_dir -DCMAKE_CROSSCOMPILING_EMULATOR=$WINE -DENABLE_TESTS=1 -DENABLE_COVERAGE=$([ "$COVERAGE" = 1 ] && echo ON || echo OFF) -DTRACE_LIBGL:STRING=${traceLibGL:+$($WINE winepath -w "$traceLibGL")}
+    cmake --build $build_dir --use-stderr
     # Make "python" (run by `apitrace diff`, etc) available to WINE, by running
     # the host's Python.
-    install -m 755 $BUILD_DIR/$target/tests/python.exe $BUILD_DIR/$target/tests/python.sh $WINEPREFIX/drive_c/windows/
+    install -m 755 $build_dir/tests/python.exe $build_dir/tests/python.sh $WINEPREFIX/drive_c/windows/
+    if [ "$SANITIZE" = 1 ]
+    then
+        cc -O2 -Wall -fno-builtin -shared -fPIC -o $build_dir/wine-vprot.so ci/wine-vprot.c
+    fi
     # Time out tests after 5 minutes, so that a hung one fails, instead of
     # stalling the whole build.  Tests take a few seconds at most.
     excluded_tests=()
@@ -358,13 +393,13 @@ do
     then
         ctest_args+=(--exclude-regex "^($(IFS='|'; echo "${excluded_tests[*]}"))\$")
     fi
-    coverage_reset $BUILD_DIR/$target
+    coverage_reset $build_dir
     ctest_status=0
-    (cd $BUILD_DIR/$target && ctest --output-on-failure --timeout 300 "${ctest_args[@]}") || ctest_status=$?
-    coverage_report $BUILD_DIR/$target $target
+    (cd $build_dir && env "${test_env[@]}" ctest --output-on-failure --timeout 300 "${ctest_args[@]}") || ctest_status=$?
+    coverage_report $build_dir $target
     test $ctest_status -eq 0
-    if [ "${PACKAGE:-false}" = true -o "${GITHUB_ACTIONS:-false}" = true ]
+    if [ "$SANITIZE" != 1 ] && [ "${PACKAGE:-false}" = true -o "${GITHUB_ACTIONS:-false}" = true ]
     then
-        cmake --build $BUILD_DIR/$target --use-stderr --target package
+        cmake --build $build_dir --use-stderr --target package
     fi
 done
