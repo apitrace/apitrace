@@ -355,6 +355,9 @@ else ()
     # XXX: it's safer to use ssize_t everywhere instead of disabling warning
     add_compile_options (-Wno-sign-compare) # comparison between signed and unsigned integer expressions
     add_compile_options (-Wno-address) # the address of ‘struct::member’ will never be NULL
+    add_compile_options (-Wno-unused-variable -Wno-unused-but-set-variable) # common in generated code, and without assertions
+    add_compile_options (-Wno-unknown-pragmas) # common in DirectX headers
+    add_compile_options (-Wno-error=deprecated-declarations) # depends on the version of the dependencies
 
     # Disable strict aliasing assumptions.  We generate a lot of C++ code, and
     # it's not always easy to guarantee or spot when strict aliasing
@@ -363,6 +366,9 @@ else ()
 
     if (CMAKE_CXX_COMPILER_ID MATCHES Clang)
         add_compile_options (-Wno-pointer-bool-conversion)
+    else ()
+        # Clang doesn't recognize the comments that mark the intended ones
+        add_compile_options (-Wimplicit-fallthrough)
     endif ()
 
     # No RTTI required

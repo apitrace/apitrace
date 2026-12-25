@@ -88,7 +88,7 @@ jobs:
         libgl1-mesa-dri libglx-mesa0 libegl-mesa0
         weston xwayland xwayland-run
     - name: cmake
-      run: cmake --preset sanitize
+      run: cmake --preset sanitize -DCMAKE_COMPILE_WARNING_AS_ERROR=OFF
     - name: build
       run: cmake --build --preset sanitize
     - name: check

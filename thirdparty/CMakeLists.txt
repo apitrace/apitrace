@@ -1,3 +1,6 @@
+# Warnings here aren't ours to fix
+set (CMAKE_COMPILE_WARNING_AS_ERROR OFF)
+
 # Force certain components to be optimized as release
 macro (target_optimize TARGET)
     target_compile_definitions (${TARGET} PRIVATE -DNDEBUG)

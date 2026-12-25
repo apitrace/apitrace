@@ -27,6 +27,10 @@ Alternatively, use the presets in `CMakePresets.json`, which build in
     cmake --build --preset dev
     ci/headless.sh ctest --preset dev -j$(nproc)
 
+Those presets and `ci/build-mingw.sh` fail on compiler warnings, except on CI.
+To disable it, use `cmake --preset dev -DCMAKE_COMPILE_WARNING_AS_ERROR=OFF` or
+`WERROR=0 ci/build-mingw.sh`.  It needs CMake 3.24.
+
 * `check` only builds the unit tests before running ctest, so build everything
   first.
 * Without `-DENABLE_TESTS=1` only the unit tests are built and run.

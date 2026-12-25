@@ -188,6 +188,9 @@ add_subdirectory (thirdparty/glfw ${PROJECT_BINARY_DIR}/build/glfw EXCLUDE_FROM_
 set (GLFW_INCLUDE_DIR ${PROJECT_SOURCE_DIR}/thirdparty/glfw/include)
 set (GLFW_LIBRARY glfw ${GLFW_LIBRARIES})
 
+# Warnings there aren't ours to fix
+set_target_properties (glad glfw PROPERTIES COMPILE_WARNING_AS_ERROR OFF)
+
 add_subdirectory (apps)
 add_subdirectory (traces)
 

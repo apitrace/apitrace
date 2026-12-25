@@ -12,7 +12,7 @@ add_convenience_library (detours STATIC EXCLUDE_FROM_ALL
     detours/src/modules.cpp
 )
 
-target_include_directories (detours PUBLIC
+target_include_directories (detours SYSTEM PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/detours/src
 )
 

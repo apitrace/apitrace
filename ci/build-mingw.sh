@@ -32,6 +32,7 @@
 #                x86_64-w64-mingw32-clang: GCC has no sanitizer runtimes for
 #                Windows, and ASan's for i686 fails to start under WINE
 #                (default: 0)
+#   WERROR       1 to fail on compiler warnings (default: 1, or 0 on CI)
 
 set -eux
 
@@ -43,6 +44,13 @@ then
 fi
 
 test $# -gt 0 || set -- mingw32 mingw64
+
+if [ "${CI:-false}" = true ]
+then
+    WERROR=${WERROR:-0}
+else
+    WERROR=${WERROR:-1}
+fi
 
 test ! -d /usr/lib/ccache || export PATH="/usr/lib/ccache:$PATH"
 
@@ -343,6 +351,7 @@ do
             "${cache_args[@]}" \
             "${sanitize_args[@]}" \
             -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_COMPILE_WARNING_AS_ERROR=$WERROR \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=YES \
             -DENABLE_GUI=NO
     fi
