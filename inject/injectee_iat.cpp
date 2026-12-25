@@ -39,6 +39,7 @@
 
 
 #include <assert.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdarg.h>
 #include <string.h>
@@ -720,7 +721,8 @@ isImportAddressTableUnlocked(HMODULE hModule, const char *szModule)
         return false;
     }
 
-    PIMAGE_NT_HEADERS pNtHeaders = CONTAINING_RECORD(pOptionalHeader, IMAGE_NT_HEADERS, OptionalHeader);
+    PIMAGE_NT_HEADERS pNtHeaders = (PIMAGE_NT_HEADERS)
+        ((BYTE *)pOptionalHeader - offsetof(IMAGE_NT_HEADERS, OptionalHeader));
     PIMAGE_SECTION_HEADER pSection = IMAGE_FIRST_SECTION(pNtHeaders);
     PIMAGE_SECTION_HEADER pSectionEnd = pSection + pNtHeaders->FileHeader.NumberOfSections;
     for (; pSection != pSectionEnd; ++pSection) {
@@ -1314,9 +1316,12 @@ registerModuleHooks(const char *szMatchModule, HMODULE hReplaceModule)
     PIMAGE_EXPORT_DIRECTORY pExportDescriptor = getExportDescriptor(hReplaceModule);
     assert(pExportDescriptor);
 
-    DWORD *pAddressOfNames = (DWORD *)((BYTE *)hReplaceModule + pExportDescriptor->AddressOfNames);
+    // LLD doesn't necessarily align this table
+    const BYTE *pAddressOfNames = (BYTE *)hReplaceModule + pExportDescriptor->AddressOfNames;
     for (DWORD i = 0; i < pExportDescriptor->NumberOfNames; ++i) {
-        const char *szFunctionName = (const char *)((BYTE *)hReplaceModule + pAddressOfNames[i]);
+        DWORD rvaName;
+        memcpy(&rvaName, pAddressOfNames + i * sizeof rvaName, sizeof rvaName);
+        const char *szFunctionName = (const char *)((BYTE *)hReplaceModule + rvaName);
         LPVOID lpNewAddress = (LPVOID)GetProcAddress(hReplaceModule, szFunctionName);
         assert(lpNewAddress);
 
