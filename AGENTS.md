@@ -1,0 +1,75 @@
+# apitrace
+
+Tools to trace, replay, inspect and edit OpenGL, Direct3D and DirectDraw calls.
+C++17, with Python 3 scripts that generate much of the C++ at build time, and an
+optional Qt GUI (`qapitrace`).
+
+## Build and test
+
+Submodules are required: `git submodule update --init --recursive`.
+
+Linux, the same way CI does it (build in `build/linux`, then run all tests
+inside a headless Weston/Xwayland session):
+
+    ci/build-linux.sh
+
+The packages it needs are listed in the `ubuntu64` job of
+`.github/workflows/build.yml`.  Once configured:
+
+    cmake --build build/linux
+    ci/headless.sh cmake --build build/linux --target check
+    ci/headless.sh ctest --test-dir build/linux --output-on-failure -R <regex>
+
+* `check` only builds the unit tests before running ctest, so build everything
+  first.
+* Without `-DENABLE_TESTS=1` only the unit tests are built and run.
+* Tests that open windows need a display, hence `ci/headless.sh`.
+
+Windows:
+
+* `ci/build-mingw.sh [TARGET...]` cross-compiles from Linux and runs the tests
+  with WINE.  It needs the [DirectX headers](https://github.com/apitrace/dxsdk)
+  in `dxsdk/`.  See the script's header for targets and options.
+* `ci\build-msvc.ps1` builds natively with Visual Studio.
+
+Changes to Direct3D code aren't compiled at all by the Linux build, so use one of
+these.  See also `docs/INSTALL.markdown` and `ci/README.md`.
+
+## Layout
+
+* `specs/`: Python description of the APIs (types, functions, interfaces).
+* `dispatch/`: generates the code that loads and calls the real API.
+* `wrappers/`: generates the tracers (`glxtrace.so`, `d3d11.dll`, ...).
+* `retrace/`: generates the replayers, plus the state dumping code.
+* `helpers/`: sizes of arrays and blobs, used by tracers and replayers.
+* `lib/`: common code: `trace` (trace file reading, writing and model), `os`,
+  `image`, `guids`, `highlight`, `ubjson`.
+* `cli/`: the `apitrace` command; `scripts/`: Python scripts it runs.
+* `inject/`: DLL injection on Windows.
+* `frametrim/`: `gltrim`, which trims OpenGL traces to a few frames.
+* `gui/`: `qapitrace`.
+* `tests/`: application and command line tests, see `tests/README.markdown`.
+* `thirdparty/`: submodules and bundled sources.
+
+To change generated code, change the spec or the generator, never the output
+in the build directory.  `docs/HACKING.markdown` describes the architecture.
+
+## Tests
+
+* Unit tests are `*_test.cpp` files next to the code, added with `add_gtest`.
+* Application tests are in `tests/apps/<api>/`.  Each `<name>.ref.txt` there is a
+  test: its `//!` header names the program and arguments, the rest is the
+  expected trace.  `<name>.ref.<call>.png` and `.json` are the expected images and
+  state.  Rerun CMake after adding one.  See `tests/apps/README.markdown`.
+* `*.trace` files are ignored by git, so new ones need `git add -f`.
+
+## Conventions
+
+* Follow the coding style and commit policy in `docs/HACKING.markdown`, and
+  otherwise the surrounding code.
+* All tools must keep handling old traces.
+* Tracing must be robust: no non-standard assumptions about the application, and
+  care with invalid parameters and multiple threads.
+* One concern per commit.  Subjects are `component: Sentence.`, for example
+  `retrace: Warn about ...`; the body explains why.
+* Don't edit `thirdparty/`, other than to update it from upstream.
