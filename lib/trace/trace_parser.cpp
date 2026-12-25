@@ -754,7 +754,7 @@ void SimpleParser::scan_uint() {
 
 
 Value *SimpleParser::parse_float() {
-    float value;
+    float value = 0;
     file->read(&value, sizeof value);
     return new Float(value);
 }
@@ -766,7 +766,7 @@ void SimpleParser::scan_float() {
 
 
 Value *SimpleParser::parse_double() {
-    double value;
+    double value = 0;
     file->read(&value, sizeof value);
     return new Double(value);
 }
