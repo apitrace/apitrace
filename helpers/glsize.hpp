@@ -393,7 +393,7 @@ _glArrayPointer_size(GLint size, GLenum type, GLsizei stride, GLsizei count)
         stride = (GLsizei)elementSize;
     }
 
-    return stride*(count - 1) + elementSize;
+    return (size_t)stride*(count - 1) + elementSize;
 }
 
 #define _glVertexPointer_size(size, type, stride, count) _glArrayPointer_size(size, type, stride, count)

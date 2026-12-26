@@ -238,7 +238,7 @@ _getLockSize(D3DFORMAT Format, bool Partial, UINT Width, UINT Height, INT RowPit
             return 0;
         }
 
-        size += (Depth - 1) * SlicePitch;
+        size += (size_t)(Depth - 1) * SlicePitch;
     }
 
     return size;

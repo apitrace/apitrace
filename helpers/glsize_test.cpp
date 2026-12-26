@@ -28,6 +28,13 @@ TEST(glsize, utf16_surrogate_pairs)
     EXPECT_EQ(sizeof text, bytesOfSequence(3, GL_UTF16_NV, text));
 }
 
+TEST(glsize, large_array_pointer)
+{
+    if (sizeof(size_t) > 4) {
+        EXPECT_EQ(3000000016ull, _glArrayPointer_size(4, GL_FLOAT, 1000, 3000001));
+    }
+}
+
 int
 main(int argc, char **argv)
 {

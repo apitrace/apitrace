@@ -243,7 +243,7 @@ _calcDataSize(DXGI_FORMAT Format, UINT Width, UINT Height, UINT RowPitch, UINT D
 
     size_t size = _calcDataSize(Format, Width, Height, RowPitch);
     if (size && Depth > 1) {
-        size += (Depth - 1) * DepthPitch;
+        size += (size_t)(Depth - 1) * DepthPitch;
     }
 
     return size;
