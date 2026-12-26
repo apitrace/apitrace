@@ -31,6 +31,9 @@ Those presets and `ci/build-mingw.sh` fail on compiler warnings, except on CI.
 To disable it, use `cmake --preset dev -DCMAKE_COMPILE_WARNING_AS_ERROR=OFF` or
 `WERROR=0 ci/build-mingw.sh`.  It needs CMake 3.24.
 
+After testing with `coverage`, `ci/coverage-report.sh build/coverage` reports it, as
+`COVERAGE=1 ci/build-mingw.sh` does.  CI shows both on the run's Summary page.
+
 * `check` only builds the unit tests before running ctest, so build everything
   first.
 * Without `-DENABLE_TESTS=1` only the unit tests are built and run.

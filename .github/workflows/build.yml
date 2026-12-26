@@ -94,6 +94,46 @@ jobs:
     - name: check
       run: ci/headless.sh ctest --preset sanitize -j$(nproc) --timeout 300
 
+  # Only informative.  The run's Summary page shows the coverage of each
+  # component, and the artifact has the details.  The mingw32 job does the same.
+  ubuntu64-coverage:
+    # 24.04's gcovr fails on source files with over 9999 lines
+    runs-on: ubuntu-26.04
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 1
+        persist-credentials: false
+        submodules: recursive
+    - name: apt-install
+      run: >
+        sudo apt-get update -qq &&
+        sudo apt-get install -qq -y --no-install-recommends
+        gcc g++ pkg-config python3 python3-pil ninja-build cmake
+        libsnappy-dev zlib1g-dev libpng-dev libbrotli-dev libdwarf-dev libgtest-dev
+        qt6-base-dev
+        libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev
+        libgl-dev libglu1-mesa-dev libegl-dev libgles-dev
+        libgl1-mesa-dri libglx-mesa0 libegl-mesa0
+        weston xwayland xwayland-run gcovr
+    - name: cmake
+      run: cmake --preset coverage -DCMAKE_COMPILE_WARNING_AS_ERROR=OFF
+    - name: build
+      run: cmake --build --preset coverage
+    - name: check
+      run: ci/headless.sh ctest --preset coverage -j$(nproc) --timeout 300
+    - name: report
+      if: ${{ !cancelled() }}
+      run: ci/coverage-report.sh build/coverage
+    - uses: actions/upload-artifact@v7
+      with:
+        name: coverage-ubuntu64
+        path: |
+          build/coverage/coverage*.html
+          build/coverage/coverage.css
+        if-no-files-found: error
+        retention-days: 14
+
   ubuntu32:
     runs-on: ubuntu-latest
     steps:
@@ -151,7 +191,9 @@ jobs:
       matrix:
         include:
         - target: mingw32
-          compiler: g++-mingw-w64-i686
+          compiler: g++-mingw-w64-i686 gcovr
+          # Rather than mingw64, to cover Direct3D 7 and 8
+          coverage: 1
         - target: mingw64
           compiler: g++-mingw-w64-x86-64
     steps:
@@ -173,6 +215,17 @@ jobs:
         key: mingw-downloads-${{ hashFiles('ci/build-mingw.sh') }}
         restore-keys: mingw-downloads-
     - run: ci/build-mingw.sh ${{ matrix.target }}
+      env:
+        COVERAGE: ${{ matrix.coverage || 0 }}
+    - if: matrix.coverage
+      uses: actions/upload-artifact@v7
+      with:
+        name: coverage-${{ matrix.target }}
+        path: |
+          build/${{ matrix.target }}/coverage*.html
+          build/${{ matrix.target }}/coverage.css
+        if-no-files-found: error
+        retention-days: 14
 
   # Address and Undefined Behavior Sanitizers, with llvm-mingw's Clang, tested
   # with WINE, which covers the Direct3D APIs
