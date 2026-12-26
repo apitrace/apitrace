@@ -40,6 +40,7 @@ class LeakDetector(unpickle.Unpickler):
         unpickle.Unpickler.__init__(self, stream)
 
         self.numContexts = 0
+        self.foundLeaks = False
 
         # a map of maps
         self.objectDicts = {}
@@ -125,6 +126,7 @@ class LeakDetector(unpickle.Unpickler):
 
     def dumpNamespaceLeaks(self, currentCallNo, objectDict, kind):
         for name, creationCallNo in (sorted(iter(objectDict.items()),key=lambda t: t[1])):
+            self.foundLeaks = True
             sys.stderr.write('%u: error: %s %u was not destroyed until %s\n' % (creationCallNo, kind, name, currentCallNo))
         objectDict.clear()
 
@@ -153,6 +155,8 @@ def main():
 
     detector = LeakDetector(options.apitrace, inTrace)
     detector.parse()
+    if detector.foundLeaks:
+        sys.exit(1)
 
 
 if __name__ == '__main__':
