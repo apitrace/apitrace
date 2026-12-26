@@ -1,0 +1,7 @@
+apitrace leaks ../traces/tri.trace
+
+# The last context is destroyed with live objects.
+EXPECT_FAILURE: apitrace leaks ../traces/glxsimple.trace
+
+# The trace ends with a live texture.
+EXPECT_FAILURE: apitrace leaks ../traces/crash.trace
