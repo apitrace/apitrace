@@ -49,7 +49,7 @@ if (CMAKE_SYSTEM_NAME MATCHES Linux)
 endif ()
 
 if (WIN32)
-    set (targets ${targets} wglfont)
+    set (targets ${targets} wglfont wglhdc)
 endif ()
 
 foreach (target ${targets})
