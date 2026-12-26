@@ -1045,12 +1045,12 @@ __glPathGetCodePointUTF16(const void *&utf_string,
     GLushort W1 = p[0];
     // "1) If W1 < 0xD800 or W1 > 0xDFFF, the character value U is the value
     // of W1. Terminate."
-    if ((W1 < 0xDB00) || (W1 > 0xDFFF)) {
+    if ((W1 < 0xD800) || (W1 > 0xDFFF)) {
         code_point = W1;
         p += 1;
     } else {
         // "2) Determine if W1 is between 0xD800 and 0xDBFF."
-        bool between1 = (W1 >= 0xDB00) && (W1 <= 0xDBFF);
+        bool between1 = (W1 >= 0xD800) && (W1 <= 0xDBFF);
         if (!between1) {
             // "If not, the sequence
             // is in error and no valid character can be obtained using W1.

@@ -21,6 +21,13 @@ TEST(glsize, half_float_oes_upload_footprint)
               _gl_image_size(GL_RGBA, GL_HALF_FLOAT_OES, 7, 5, 3, false));
 }
 
+TEST(glsize, utf16_surrogate_pairs)
+{
+    // U+1F600, U+20000, 'A'
+    const GLushort text[] = {0xD83D, 0xDE00, 0xD840, 0xDC00, 'A'};
+    EXPECT_EQ(sizeof text, bytesOfSequence(3, GL_UTF16_NV, text));
+}
+
 int
 main(int argc, char **argv)
 {
