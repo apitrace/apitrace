@@ -638,8 +638,12 @@ if (ENABLE_COVERAGE)
     else ()
         # gcov: each instrumented binary writes .gcda files next to its object
         # files when it exits (or, for a DLL, when it's unloaded), which gcovr
-        # then reads.
-        add_compile_options (--coverage)
+        # then reads.  Threads must update the counters atomically, otherwise
+        # they can end up negative, which gcovr rejects.
+        #
+        # Not --coverage, as GCC ignores -fno-profile-arcs then, which
+        # inject/preloader.cpp needs.
+        add_compile_options (-fprofile-arcs -ftest-coverage -fprofile-update=prefer-atomic)
         add_link_options (--coverage)
     endif ()
     # For the DLLs whose custom entry point skips the runtime's atexit
