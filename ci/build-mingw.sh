@@ -153,7 +153,9 @@ install_d3dcompiler () {
 
 # Create the prefix (once), and start its wineserver, with WINE's services
 # started, with standard handles redirected, so that CTest doesn't wait for
-# them, which it would if winedevice.exe inherited its output pipes.
+# them, which it would if winedevice.exe inherited its output pipes.  Likewise
+# for the desktop (explorer.exe), which exits unless a program, here Notepad,
+# keeps using it.
 #
 # Ubuntu 26.04 installs wineserver only in /usr/lib/x86_64-linux-gnu/wine/.
 wine_init () {
@@ -185,7 +187,7 @@ wine_init () {
         install_d3dcompiler x86:system32
     fi
 
-    { $WINESERVER -p && $WINE cmd.exe /c exit; } </dev/null >/dev/null 2>&1 || true
+    { $WINESERVER -p && $WINE cmd.exe /c exit && $WINE start.exe /min notepad.exe; } </dev/null >/dev/null 2>&1 || true
 }
 
 # Use Mesa's llvmpipe software OpenGL implementation (the same one used on
