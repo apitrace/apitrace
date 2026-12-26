@@ -22,25 +22,30 @@ add_library (qubjson STATIC
 target_include_directories (qubjson PUBLIC ${PROJECT_SOURCE_DIR}/lib/ubjson)
 target_link_libraries (qubjson PUBLIC Qt::Widgets)
 
+# Make the Qt DLLs findable when running the test directly via ctest, without
+# requiring the user to tweak Path beforehand.
+function (set_qt_test_path name)
+    if (NOT WIN32)
+        return ()
+    endif ()
+    if (TARGET Qt6::qmake)
+        get_target_property (_qmake Qt6::qmake IMPORTED_LOCATION)
+    else ()
+        get_target_property (_qmake Qt5::qmake IMPORTED_LOCATION)
+    endif ()
+    if (_qmake)
+        get_filename_component (_qt_bin_dir "${_qmake}" DIRECTORY)
+        set_property (TEST ${name} APPEND PROPERTY
+            ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${_qt_bin_dir}"
+        )
+    endif ()
+endfunction ()
+
 if (BUILD_TESTING)
     add_gtest (qubjson_test qubjson_test.cpp)
     target_link_libraries (qubjson_test PRIVATE qubjson)
 
-    if (WIN32)
-        # Make the Qt DLLs findable when running the test directly via ctest,
-        # without requiring the user to tweak Path beforehand.
-        if (TARGET Qt6::qmake)
-            get_target_property (_qmake Qt6::qmake IMPORTED_LOCATION)
-        else ()
-            get_target_property (_qmake Qt5::qmake IMPORTED_LOCATION)
-        endif ()
-        if (_qmake)
-            get_filename_component (_qt_bin_dir "${_qmake}" DIRECTORY)
-            set_tests_properties (qubjson_test PROPERTIES
-                ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${_qt_bin_dir}"
-            )
-        endif ()
-    endif ()
+    set_qt_test_path (qubjson_test)
 endif ()
 
 set(qapitrace_SRCS
@@ -56,7 +61,6 @@ set(qapitrace_SRCS
    imageviewer.cpp
    jumpwidget.cpp
    mainwindow.cpp
-   main.cpp
    pixelwidget.cpp
    profiledialog.cpp
    profiletablemodel.cpp
@@ -106,26 +110,46 @@ QT_WRAP_UI (qapitrace_UIS_H ${qapitrace_UIS})
 
 #add_app_icon(qapitrace_SRCS ../icons/hi*-qapitrace.png)
 
-add_executable (qapitrace ${qapitrace_SRCS} ${qapitrace_UIS_H})
+# Everything but main(), to share with the tests
+add_library (qapitrace_objects OBJECT ${qapitrace_SRCS} ${qapitrace_UIS_H})
 
 # Both the uic generated headers and the sources (what CMAKE_INCLUDE_CURRENT_DIR
 # used to provide), and version.h.  The binary directory goes first so generated
 # headers win over any stale copy in the source directory.
-target_include_directories (qapitrace PRIVATE
+target_include_directories (qapitrace_objects PUBLIC
     ${CMAKE_CURRENT_BINARY_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${PROJECT_BINARY_DIR}
 )
 
-add_dependencies (qapitrace version)
+add_dependencies (qapitrace_objects version)
 
-target_link_libraries (qapitrace PRIVATE
+target_link_libraries (qapitrace_objects PUBLIC
     Qt::Widgets
     qubjson
     image
     common
     Threads::Threads
 )
+
+add_executable (qapitrace main.cpp)
+target_link_libraries (qapitrace PRIVATE qapitrace_objects)
+
+if (BUILD_TESTING)
+    add_executable (mainwindow_test mainwindow_test.cpp)
+    target_link_libraries (mainwindow_test PRIVATE qapitrace_objects GTest::GTest)
+    # It replays the trace
+    add_dependencies (mainwindow_test glretrace)
+    add_dependencies (check mainwindow_test)
+    add_test (NAME mainwindow_test COMMAND mainwindow_test ${PROJECT_SOURCE_DIR}/tests/traces/glxsimple.trace)
+    set_property (TEST mainwindow_test PROPERTY
+        ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:glretrace>"
+    )
+    if (TRACE_LIBGL)
+        set_property (TEST mainwindow_test PROPERTY ENVIRONMENT "TRACE_LIBGL=${TRACE_LIBGL}")
+    endif ()
+    set_qt_test_path (mainwindow_test)
+endif ()
 
 if (WIN32 AND NOT (CMAKE_BUILD_TYPE STREQUAL "Debug"))
     # Use Windows subsystem (i.e., no console).

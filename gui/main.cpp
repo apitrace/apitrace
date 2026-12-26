@@ -2,25 +2,12 @@
 
 #include "mainwindow.h"
 
-#include "apitrace.h"
-#include "apitracecall.h"
-
 #include "os_string.hpp"
 #include "os_process.hpp"
 
 #include "version.h"
 
 #include <QApplication>
-#include <QMetaType>
-#include <QVariant>
-#include <QImage>
-
-Q_DECLARE_METATYPE(QList<ApiTraceFrame*>);
-Q_DECLARE_METATYPE(QVector<ApiTraceCall*>);
-Q_DECLARE_METATYPE(Qt::CaseSensitivity);
-Q_DECLARE_METATYPE(ApiTrace::SearchResult);
-Q_DECLARE_METATYPE(ApiTrace::SearchRequest);
-Q_DECLARE_METATYPE(ImageHash);
 
 static void usage(void)
 {
@@ -42,14 +29,6 @@ int main(int argc, char **argv)
 
     QCoreApplication::setOrganizationName("ApiTrace");
     QCoreApplication::setApplicationName("QApiTrace");
-
-    qRegisterMetaType<QList<ApiTraceFrame*> >();
-    qRegisterMetaType<QVector<ApiTraceCall*> >();
-    qRegisterMetaType<ApiTraceState>();
-    qRegisterMetaType<Qt::CaseSensitivity>();
-    qRegisterMetaType<ApiTrace::SearchResult>();
-    qRegisterMetaType<ApiTrace::SearchRequest>();
-    qRegisterMetaType<ImageHash>();
 
 #ifndef Q_OS_WIN
     os::String currentProcess = os::getProcessName();

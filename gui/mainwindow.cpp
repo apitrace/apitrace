@@ -32,12 +32,20 @@
 #include <QFileDialog>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QMetaType>
 #include <QProgressBar>
 #include <QToolBar>
 #include <QUrl>
 #include <QVBoxLayout>
 #include <QTextBrowser>
 #include <QSettings>
+
+Q_DECLARE_METATYPE(QList<ApiTraceFrame*>);
+Q_DECLARE_METATYPE(QVector<ApiTraceCall*>);
+Q_DECLARE_METATYPE(Qt::CaseSensitivity);
+Q_DECLARE_METATYPE(ApiTrace::SearchResult);
+Q_DECLARE_METATYPE(ApiTrace::SearchRequest);
+Q_DECLARE_METATYPE(ImageHash);
 
 
 MainWindow::MainWindow()
@@ -48,6 +56,14 @@ MainWindow::MainWindow()
       m_stateEvent(0),
       m_nonDefaultsLookupEvent(0)
 {
+    qRegisterMetaType<QList<ApiTraceFrame*> >();
+    qRegisterMetaType<QVector<ApiTraceCall*> >();
+    qRegisterMetaType<ApiTraceState>();
+    qRegisterMetaType<Qt::CaseSensitivity>();
+    qRegisterMetaType<ApiTrace::SearchResult>();
+    qRegisterMetaType<ApiTrace::SearchRequest>();
+    qRegisterMetaType<ImageHash>();
+
     m_ui.setupUi(this);
     initWindowState();
     updateActionsState(false);
