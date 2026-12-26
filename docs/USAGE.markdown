@@ -26,6 +26,8 @@ Replay an OpenGL trace with
 
     apitrace replay application.trace
 
+Only replay traces from sources you trust, see [Security](SECURITY.md).
+
 Pass the `--sb` option to use a single buffered visual.  Pass `--help` to
 `apitrace replay` for more options.
 

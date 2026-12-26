@@ -786,6 +786,7 @@ install (
         README.markdown
         docs/BUGS.markdown
         docs/NEWS.markdown
+        docs/SECURITY.md
         docs/USAGE.markdown
     DESTINATION ${DOC_INSTALL_DIR}
 )

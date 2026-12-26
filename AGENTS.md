@@ -101,6 +101,10 @@ one commit for each, on a branch, and let CI test it:
 * Follow the coding style and commit policy in `docs/HACKING.markdown`, and
   otherwise the surrounding code.
 * All tools must keep handling old traces.
+* Traces are trusted input, see `docs/SECURITY.md`.  A malicious trace can always
+  exploit the graphics APIs when replayed, so don't treat what one could do as a
+  vulnerability, nor add checks just to guard against it.  Crashes with traces
+  from real applications, or truncated ones, are bugs to fix.
 * Tracing must be robust: no non-standard assumptions about the application, and
   care with invalid parameters and multiple threads.
 * One concern per commit.  Subjects are `component: Sentence.`, for example
