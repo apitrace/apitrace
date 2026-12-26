@@ -305,7 +305,6 @@ do
         export UBSAN_OPTIONS=${UBSAN_OPTIONS:-halt_on_error=1:print_stacktrace=1}
         # Otherwise every process would use over 4 GiB of memory
         test_env=(LD_PRELOAD=$build_dir/wine-vprot.so)
-        export CTEST_PARALLEL_LEVEL=1
     fi
     target_wine $target
     wine_init
