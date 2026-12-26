@@ -1,0 +1,67 @@
+name: codeql
+
+# Only run manually, as it takes hours and most findings aren't bugs.  The
+# results are in the repository's Security tab.  It analyzes the MinGW build, as
+# that covers most APIs, while the Linux one exceeds the 6 hours limit.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mingw64:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 1
+        persist-credentials: false
+        submodules: recursive
+    - run: sudo apt-get update -qq
+    - run: sudo apt-get install -yqq --no-install-recommends g++-mingw-w64-x86-64 ninja-build cmake python3
+    - run: mkdir dxsdk && wget -q -O - https://github.com/apitrace/dxsdk/archive/master.tar.gz | tar -xz --strip-components=1 -C dxsdk
+    - name: cmake
+      run: cmake -S . -B build -G Ninja -C dxsdk/Cache-mingw64.cmake -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchain/mingw64.cmake" -DCMAKE_BUILD_TYPE=Debug -DENABLE_GUI=NO
+    - uses: github/codeql-action/init@v4
+      with:
+        languages: c-cpp
+        build-mode: manual
+        # All queries but those which mostly report style, or false positives
+        config: |
+          queries:
+          - uses: security-and-quality
+          query-filters:
+          - exclude:
+              id:
+              - cpp/commented-out-code
+              - cpp/complex-block
+              - cpp/complex-condition
+              - cpp/declaration-hides-variable
+              - cpp/empty-block
+              - cpp/empty-if
+              - cpp/fixme-comment
+              - cpp/inconsistent-null-check
+              - cpp/local-variable-hides-global-variable
+              - cpp/long-switch
+              - cpp/memset-may-be-deleted
+              - cpp/poorly-documented-function
+              - cpp/trivial-switch
+              - cpp/unused-local-variable
+    - name: build
+      run: cmake --build build
+    - uses: github/codeql-action/analyze@v4
+      with:
+        upload: never
+        output: sarif
+    - name: Drop third-party code's results
+      run: |
+        jq '.runs[].results |= map(select(.locations[0].physicalLocation.artifactLocation.uri | test("^(/|file:|dxsdk/|(build/|tests/)?thirdparty/)") | not))' sarif/cpp.sarif > codeql.sarif
+        jq -r '.runs[].results[].ruleId' codeql.sarif | sort | uniq -c | sort -rn
+    - uses: github/codeql-action/upload-sarif@v4
+      with:
+        sarif_file: codeql.sarif
