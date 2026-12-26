@@ -362,18 +362,18 @@ jobs:
     steps:
     - uses: actions/checkout@v7
       with:
-        fetch-depth: 1
+        fetch-depth: 0
         persist-credentials: false
-        submodules: recursive
     - uses: actions/download-artifact@v8
       id: download
       with:
         path: artifacts
     - run: ls -lR ${{ steps.download.outputs.download-path }}
+    - run: ci/release-notes.sh "$GITHUB_REF_NAME" > notes.md
     - name: Create Release
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: >
-        gh release create --draft --title "${{ github.ref_name }}" --generate-notes "${{ github.ref_name }}"
+        gh release create --draft --title "${{ github.ref_name }}" --notes-file notes.md --generate-notes "${{ github.ref_name }}"
         ${{ steps.download.outputs.download-path }}/*/apitrace-*.tar.bz2
         ${{ steps.download.outputs.download-path }}/*/apitrace-*.7z
