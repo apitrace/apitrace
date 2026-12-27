@@ -207,16 +207,18 @@ void ZstdFile::reloadCache(void)
 
     for (;;) {
         // Fill the input buffer if it's not full.
+        bool endOfFile = false;
         if (m_in.size < m_inputSize) {
             size_t bytesRead = fread(m_inputBuffer + m_in.size, 1, m_inputSize - m_in.size, m_fp);
             if (bytesRead == 0) {
-                m_eof = true;
+                endOfFile = true;
             } else {
                 m_in.size += bytesRead;
                 m_compressedBytesRead += bytesRead;
             }
         }
 
+        size_t lastPos = m_in.pos;
         ZSTD_outBuffer output = { m_cache, ZSTD_READ_BUFFER_SIZE, 0 };
         size_t result = ZSTD_decompressStream(m_dstream, &output, &m_in);
 
@@ -225,6 +227,13 @@ void ZstdFile::reloadCache(void)
                         << ZSTD_getErrorName(result) << "\n";
             m_eof = true;
             return;
+        }
+
+        // The input buffer can still hold many times our cache size of
+        // decompressed data when the end of the file is reached, so it only
+        // ends when there is no progress.
+        if (endOfFile && output.pos == 0 && m_in.pos == lastPos) {
+            m_eof = true;
         }
 
         if (output.pos == 0 && !m_eof) {
