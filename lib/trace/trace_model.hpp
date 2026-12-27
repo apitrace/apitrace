@@ -374,6 +374,7 @@ public:
         humanValue(human),
         machineValue(machine)
     {}
+    ~Repr();
 
     /** Human-readible value */
     Value *humanValue;

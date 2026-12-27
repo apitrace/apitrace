@@ -1135,6 +1135,7 @@ void Parser::handleLeave(Call *leave) {
         leave->ret = nullptr;
     }
     if (leave->backtrace) {
+        delete call->backtrace;
         call->backtrace = leave->backtrace;
         leave->backtrace = nullptr;
     }

@@ -42,6 +42,9 @@ Call::~Call() {
     }
 
     delete ret;
+
+    // The frames belong to the parser
+    delete backtrace;
 }
 
 Value &
@@ -76,6 +79,12 @@ Array::~Array() {
     for (auto & value : values) {
         delete value;
     }
+}
+
+
+Repr::~Repr() {
+    delete humanValue;
+    delete machineValue;
 }
 
 
