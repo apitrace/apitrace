@@ -31,7 +31,6 @@ import io
 import os.path
 import platform
 import re
-import struct
 import subprocess
 import sys
 import time
@@ -41,33 +40,6 @@ import base64
 
 import tracematch
 from base_driver import *
-
-
-def pe_machine(path):
-    '''The COFF machine type of a PE file (e.g., 0xaa64 for arm64), or None.'''
-    try:
-        with open(path, 'rb') as f:
-            f.seek(0x3c)
-            offset, = struct.unpack('<I', f.read(4))
-            f.seek(offset)
-            if f.read(4) != b'PE\0\0':
-                return None
-            machine, = struct.unpack('<H', f.read(2))
-            return machine
-    except (OSError, struct.error):
-        return None
-
-
-def is_emulated_wine(exe):
-    '''Whether exe is an arm64 program run by WINE under qemu, i.e., through
-    $APITRACE_EMULATOR on a host that isn't arm64.  Injection into another
-    process can't work there, as qemu doesn't implement the ptrace/cross-process
-    memory it relies on.'''
-    if not os.environ.get('APITRACE_EMULATOR'):
-        return False
-    if platform.machine().lower() in ('aarch64', 'arm64'):
-        return False
-    return pe_machine(exe) == 0xaa64
 
 
 class SrcTraceParser(tracematch.SrcTraceParser):
@@ -169,8 +141,6 @@ class AppDriver(Driver):
         if emulated and os.path.basename(self.cmd[0]).lower().startswith(('subprocess', 'child')):
             # Tracing child processes still relies on injecting into them
             skip('tracing child processes needs cross-process injection')
-        # Set APITRACE_PRELOAD=1 to test the preloader where injection works too
-        preload = emulated or bool(int(os.environ.get('APITRACE_PRELOAD', '0')))
         if sys.platform != 'win32':
             env.setdefault('WINEDLLOVERRIDES', wineDllOverrides)
         if sys.platform != 'win32':
@@ -187,7 +157,7 @@ class AppDriver(Driver):
             '-v',
             '-a', self.api_trace_map[self.api],
         ]
-        if preload:
+        if use_preload(self.cmd[0], self.cwd):
             cmd += ['--preload']
         if int(os.environ.get('USE_MHOOK', '0')):
             cmd += ['-m']

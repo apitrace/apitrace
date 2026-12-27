@@ -30,6 +30,7 @@
 import optparse
 import os.path
 import platform
+import struct
 import subprocess
 import sys
 
@@ -141,6 +142,39 @@ def get_scripts_path():
 
     sys.stderr.write('error: could not find scripts directory\n')
     sys.exit(1)
+
+
+def pe_machine(path):
+    '''The COFF machine type of a PE file (e.g., 0xaa64 for arm64), or None.'''
+    try:
+        with open(path, 'rb') as f:
+            f.seek(0x3c)
+            offset, = struct.unpack('<I', f.read(4))
+            f.seek(offset)
+            if f.read(4) != b'PE\0\0':
+                return None
+            machine, = struct.unpack('<H', f.read(2))
+            return machine
+    except (OSError, struct.error):
+        return None
+
+
+def is_emulated_wine(exe):
+    '''Whether exe is an arm64 program run by WINE under qemu, i.e., through
+    $APITRACE_EMULATOR on a host that isn't arm64.  Injection into another
+    process can't work there, as qemu doesn't implement the ptrace/cross-process
+    memory it relies on.'''
+    if not os.environ.get('APITRACE_EMULATOR'):
+        return False
+    if platform.machine().lower() in ('aarch64', 'arm64'):
+        return False
+    return pe_machine(exe) == 0xaa64
+
+
+def use_preload(exe, cwd=None):
+    '''Whether to trace exe with `apitrace trace --preload`.  Set
+    APITRACE_PRELOAD=1 to test the preloader where injection works too.'''
+    return is_emulated_wine(os.path.join(cwd or '', exe)) or bool(int(os.environ.get('APITRACE_PRELOAD', '0')))
 
 
 class Driver:

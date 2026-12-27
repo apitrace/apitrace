@@ -150,8 +150,10 @@ class OverlapDriver(Driver):
         else:
             env.pop('APITRACE_NO_CREATE_DESTROY_LOCK', None)
 
-        ret, output = self.run_([self.options.apitrace, 'trace', '-a', self.options.api,
-                                 '-o', trace, '--'] + self.args, timeout=600, env=env)
+        cmd = [self.options.apitrace, 'trace', '-a', self.options.api, '-o', trace]
+        if use_preload(self.args[0], self.options.cwd):
+            cmd += ['--preload']
+        ret, output = self.run_(cmd + ['--'] + self.args, timeout=600, env=env)
         sys.stdout.write(output)
         if ret == 125:
             skip('application returned code %i' % ret)
