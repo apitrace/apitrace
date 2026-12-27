@@ -232,7 +232,9 @@ mesa_llvmpipe() {
     echo $mesaDir/opengl32.dll
 }
 
-# Download (once) and put llvm-mingw's Clang on the PATH, for the clang targets
+# Download (once) llvm-mingw's Clang, for the clang targets, and link it to where
+# their toolchain files look for it.  It's not put on the PATH, as ccache would
+# then run its g++ for the GCC targets.
 llvm_mingw () {
     . ci/dependencies-clang.sh
     local archive=$DOWNLOADS/$llvm_archive
@@ -247,7 +249,8 @@ llvm_mingw () {
         mv $archive.tmp $archive
     fi
     test -d $DOWNLOADS/$llvm_basename || tar -xJf $archive -C $DOWNLOADS
-    export PATH="$DOWNLOADS/$llvm_basename/bin:$PATH"
+    mkdir -p downloads
+    ln -sfn $DOWNLOADS/$llvm_basename downloads/llvm-mingw
 }
 
 # Delete the coverage data of earlier runs
@@ -267,7 +270,7 @@ coverage_report () {
     fi
     case $2 in
     *-clang)
-        gcov="llvm-cov gcov"
+        gcov="$DOWNLOADS/$llvm_basename/bin/llvm-cov gcov"
         ;;
     mingw32)
         gcov=i686-w64-mingw32-gcov
@@ -321,9 +324,10 @@ do
         # clang targets link against llvm-mingw's.
         cache_args=(-DDirectX_ROOT_DIR=$PWD/dxsdk)
     fi
-    if [ ! $build_dir/CMakeCache.txt -nt "$0" ]
+    # From scratch, as CMake doesn't change the compiler of existing build trees
+    if [ ! $build_dir/CMakeCache.txt -nt "$0" ] || [ ! $build_dir/CMakeCache.txt -nt ci/dependencies-clang.sh ]
     then
-        cmake \
+        cmake --fresh \
             -S . \
             -B $build_dir \
             -G Ninja \
