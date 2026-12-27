@@ -34,6 +34,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <algorithm>
 #include <functional>
 #include <iomanip>
 #include <memory>
@@ -43,6 +44,7 @@
 #include <vector>
 
 #include <brotli/encode.h>
+#include <zstd.h>
 
 #include "gtest/gtest.h"
 
@@ -891,6 +893,26 @@ protected:
         EXPECT_GE(previous, numCalls * 3 / 4);
     }
 
+    // Like qapitrace, scan the whole trace and then parse parts of it
+    void testBookmarks(Parser &parser, unsigned minCalls) {
+        std::vector<ParseBookmark> bookmarks(1);
+        parser.getBookmark(bookmarks.back());
+        while (std::unique_ptr<Call> call{parser.scan_call()}) {
+            bookmarks.emplace_back();
+            parser.getBookmark(bookmarks.back());
+        }
+        // The last call may be incomplete
+        unsigned count = std::min<unsigned>(bookmarks.size() - 1, minCalls);
+        ASSERT_EQ(count, minCalls);
+        for (unsigned i : {count - 1, 0U, count / 2, count / 2 + 1, count / 2}) {
+            SCOPED_TRACE(i);
+            parser.setBookmark(bookmarks[i]);
+            std::unique_ptr<Call> call(parser.parse_call());
+            ASSERT_NE(call, nullptr);
+            EXPECT_EQ(describe(call.get()), expected[i]);
+        }
+    }
+
     Strings expected;
 };
 
@@ -928,23 +950,28 @@ TEST_P(FormatTest, bookmarks)
     ASSERT_TRUE(parser.open(path.c_str()));
     EXPECT_STREQ(parser.containerType(), GetParam().type);
     ASSERT_EQ(parser.supportsOffsets(), GetParam().supportsOffsets);
-    if (!parser.supportsOffsets()) {
-        return;
+    if (parser.supportsOffsets()) {
+        testBookmarks(parser, numCalls);
     }
+}
 
-    // Like qapitrace, scan the whole trace and then parse parts of it
-    std::vector<ParseBookmark> bookmarks(1);
-    parser.getBookmark(bookmarks.back());
-    while (std::unique_ptr<Call> call{parser.scan_call()}) {
-        bookmarks.emplace_back();
-        parser.getBookmark(bookmarks.back());
+
+// Without the seek table, which is missing when the application crashes
+TEST_P(FormatTest, truncated_bookmarks)
+{
+    if (!GetParam().supportsOffsets) {
+        GTEST_SKIP() << "not supported";
     }
-    ASSERT_EQ(bookmarks.size(), numCalls + 1);
-    for (unsigned i : {numCalls - 1, 0U, numCalls / 2}) {
-        parser.setBookmark(bookmarks[i]);
-        std::unique_ptr<Call> call(parser.parse_call());
-        ASSERT_NE(call, nullptr);
-        EXPECT_EQ(describe(call.get()), expected[i]);
+    for (bool random : {false, true}) {
+        SCOPED_TRACE(random);
+        expected.clear();
+        write(random);
+        const std::string contents = readFile(path);
+        writeFile(path, contents.substr(0, contents.size() - 1));
+        Parser parser;
+        ASSERT_TRUE(parser.open(path.c_str()));
+        ASSERT_TRUE(parser.supportsOffsets());
+        testBookmarks(parser, numCalls * 3 / 4);
     }
 }
 
@@ -965,6 +992,29 @@ TEST_P(FormatTest, flush)
 
     writeFile(path, contents);
     EXPECT_EQ(parseFile(path), sampleCalls);
+}
+
+
+// The zstd tool writes a single frame, where seeking would be too slow
+TEST_F(TraceTest, zstd_single_frame)
+{
+    std::string stream;
+    Writer writer;
+    ASSERT_TRUE(writer.open(new StringOutStream(stream), TRACE_VERSION, Properties()));
+    const std::string blob(3 << 20, 'x');
+    writeCall(writer, valueSig, [&] { writer.writeBlob(blob.data(), blob.size()); });
+    writer.close();
+
+    std::string compressed(ZSTD_compressBound(stream.size()), '\0');
+    size_t size = ZSTD_compress(&compressed[0], compressed.size(), stream.data(), stream.size(), 1);
+    ASSERT_FALSE(ZSTD_isError(size));
+    writeFile(path, compressed.substr(0, size));
+
+    Parser parser;
+    ASSERT_TRUE(parser.open(path.c_str()));
+    EXPECT_STREQ(parser.containerType(), "Zstandard");
+    EXPECT_FALSE(parser.supportsOffsets());
+    EXPECT_EQ(parseCalls(parser).size(), 1U);
 }
 
 

@@ -26,6 +26,11 @@
  *
  * If the application crashed and we didn't get to write our seek table, then
  * the trace will still be parseable by the base Zstd streaming library.
+ *
+ * Offsets are the position of a frame in the file, and the position in the
+ * decompressed frame.  They're only supported when the frames are small, as with
+ * the traces that apitrace writes, since seeking decompresses the frame from its
+ * start.
  */
 
 
@@ -43,9 +48,35 @@
 // Size of the decompressed data that we keep cached -- rawRead() is typically
 // called on small lengths, so we need to be able to return quickly by
 // decompressing in bulk up front.
-#define ZSTD_READ_BUFFER_SIZE (2 * 1024 * 1024)
+//
+// This is the size of trace_ostream_zstd.cpp's frames, plus one byte to tell
+// larger frames apart.
+#define ZSTD_MAX_FRAME_SIZE (2 * 1024 * 1024)
+#define ZSTD_READ_BUFFER_SIZE (ZSTD_MAX_FRAME_SIZE + 1)
 
 using namespace trace;
+
+
+// long is 32 bits on Windows
+static int
+seekFile(FILE *fp, int64_t offset, int origin)
+{
+#ifdef _WIN32
+    return _fseeki64(fp, offset, origin);
+#else
+    return fseeko(fp, offset, origin);
+#endif
+}
+
+static int64_t
+tellFile(FILE *fp)
+{
+#ifdef _WIN32
+    return _ftelli64(fp);
+#else
+    return ftello(fp);
+#endif
+}
 
 
 class ZstdFile : public File {
@@ -53,10 +84,15 @@ public:
     ZstdFile(void);
     virtual ~ZstdFile();
 
+    virtual bool supportsOffsets(void) const override;
+    virtual File::Offset currentOffset(void) const override;
+    virtual void setCurrentOffset(const File::Offset &offset) override;
+
 protected:
     virtual bool rawOpen(const char *filename) override;
     virtual size_t rawRead(void *buffer, size_t length) override;
     virtual void rawClose(void) override;
+    virtual bool rawSkip(size_t length) override;
 
     size_t containerSizeInBytes(void) const override;
     size_t containerBytesRead(void) const override;
@@ -85,9 +121,16 @@ private:
     char* m_inputBuffer;
     ZSTD_inBuffer m_in; // Persistent input buffer state
 
+    // The cache only has data of one frame
+    uint64_t m_cacheFrame;         // Position in the file of the cache's frame
+    uint64_t m_cacheFrameOffset;   // Position in that decompressed frame of the cache
+    uint64_t m_nextFrame;          // Same, for the data to decompress next
+    uint64_t m_nextFrameOffset;
+    bool m_supportsOffsets;
+
     uint64_t m_dataBytesRead;      // Total decompressed bytes read
     uint64_t m_compressedBytesRead; // Total compressed bytes read
-    std::streampos m_fileSize;      // Total file size
+    uint64_t m_fileSize;            // Total file size
     bool m_eof;                     // Whether we've hit EOF
 };
 
@@ -99,9 +142,14 @@ ZstdFile::ZstdFile(void)
       m_cacheSize(0),
       m_cachePos(0),
       // Allocate enough to store even the worst-case compressed frame for our 2MB seekable decompressed frame size.
-      m_inputSize(ZSTD_compressBound(2 * 1024 * 1024)),
+      m_inputSize(ZSTD_compressBound(ZSTD_MAX_FRAME_SIZE)),
       m_inputBuffer(new char[m_inputSize]),
       m_in({nullptr, 0, 0}),
+      m_cacheFrame(0),
+      m_cacheFrameOffset(0),
+      m_nextFrame(0),
+      m_nextFrameOffset(0),
+      m_supportsOffsets(false),
       m_dataBytesRead(0),
       m_compressedBytesRead(0),
       m_fileSize(0),
@@ -124,9 +172,9 @@ bool ZstdFile::rawOpen(const char *filename)
     }
 
     // Get file size
-    fseek(m_fp, 0, SEEK_END);
-    m_fileSize = ftell(m_fp);
-    fseek(m_fp, 0, SEEK_SET);
+    seekFile(m_fp, 0, SEEK_END);
+    m_fileSize = tellFile(m_fp);
+    seekFile(m_fp, 0, SEEK_SET);
 
     m_dstream = ZSTD_createDStream();
     if (!m_dstream) {
@@ -153,7 +201,14 @@ bool ZstdFile::rawOpen(const char *filename)
     m_in.src = m_inputBuffer;
     m_in.pos = 0;
     m_in.size = 0;
+    m_cacheFrame = 0;
+    m_cacheFrameOffset = 0;
+    m_nextFrame = 0;
+    m_nextFrameOffset = 0;
     m_eof = false;
+
+    reloadCache();
+    m_supportsOffsets = m_cacheSize <= ZSTD_MAX_FRAME_SIZE;
 
     return true;
 }
@@ -197,6 +252,61 @@ void ZstdFile::rawClose(void)
     }
 }
 
+bool ZstdFile::rawSkip(size_t length)
+{
+    size_t skipped = 0;
+    while (skipped < length) {
+        if (cacheRemaining() == 0) {
+            reloadCache();
+            if (m_cacheSize == 0) {
+                break;
+            }
+        }
+        size_t fromCache = std::min(cacheRemaining(), length - skipped);
+        m_cachePos += fromCache;
+        skipped += fromCache;
+    }
+
+    m_dataBytesRead += skipped;
+    return skipped == length;
+}
+
+bool ZstdFile::supportsOffsets(void) const
+{
+    return m_supportsOffsets;
+}
+
+File::Offset ZstdFile::currentOffset(void) const
+{
+    return File::Offset(m_cacheFrame, m_cacheFrameOffset + m_cachePos);
+}
+
+void ZstdFile::setCurrentOffset(const File::Offset &offset)
+{
+    if (offset.chunk != m_cacheFrame || offset.offsetInChunk < m_cacheFrameOffset) {
+        ZSTD_initDStream(m_dstream);
+        seekFile(m_fp, offset.chunk, SEEK_SET);
+        m_compressedBytesRead = offset.chunk;
+        m_in.pos = 0;
+        m_in.size = 0;
+        m_cacheFrame = offset.chunk;
+        m_cacheFrameOffset = 0;
+        m_nextFrame = offset.chunk;
+        m_nextFrameOffset = 0;
+        m_cacheSize = 0;
+        m_cachePos = 0;
+        m_eof = false;
+    }
+
+    while (offset.offsetInChunk > m_cacheFrameOffset + m_cacheSize) {
+        reloadCache();
+        if (m_cacheSize == 0) {
+            return;
+        }
+    }
+    m_cachePos = offset.offsetInChunk - m_cacheFrameOffset;
+}
+
 void ZstdFile::reloadCache(void)
 {
     if (m_eof) {
@@ -226,6 +336,8 @@ void ZstdFile::reloadCache(void)
             std::cerr << "error: zstd decompression failed: "
                         << ZSTD_getErrorName(result) << "\n";
             m_eof = true;
+            m_cacheSize = 0;
+            m_cachePos = 0;
             return;
         }
 
@@ -234,6 +346,15 @@ void ZstdFile::reloadCache(void)
         // ends when there is no progress.
         if (endOfFile && output.pos == 0 && m_in.pos == lastPos) {
             m_eof = true;
+        }
+
+        uint64_t frame = m_nextFrame;
+        uint64_t frameOffset = m_nextFrameOffset;
+        if (result == 0) {
+            m_nextFrame = m_compressedBytesRead - (m_in.size - m_in.pos);
+            m_nextFrameOffset = 0;
+        } else {
+            m_nextFrameOffset += output.pos;
         }
 
         if (output.pos == 0 && !m_eof) {
@@ -251,6 +372,8 @@ void ZstdFile::reloadCache(void)
             // cacheSize == 0.
             m_cachePos = 0;
             m_cacheSize = output.pos;
+            m_cacheFrame = frame;
+            m_cacheFrameOffset = frameOffset;
             return;
         }
     }
