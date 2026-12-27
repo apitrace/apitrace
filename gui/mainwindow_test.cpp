@@ -27,25 +27,29 @@
 
 /*
  * Smoke test for the main window: opens a trace, browses it, and replays it to
- * look up the state.
+ * look up the state and to profile it.
  */
 
 
 #include "mainwindow.h"
+#include "graphing/graphview.h"
 
 #include <functional>
 
 #include <QAction>
 #include <QApplication>
+#include <QDialog>
 #include <QDockWidget>
 #include <QElapsedTimer>
 #include <QMessageBox>
+#include <QMouseEvent>
 #include <QSettings>
 #include <QTemporaryDir>
 #include <QTextBrowser>
 #include <QTimer>
 #include <QTreeView>
 #include <QTreeWidget>
+#include <QWheelEvent>
 
 #include "gtest/gtest.h"
 
@@ -166,6 +170,56 @@ TEST_F(MainWindowTest, state)
     // The size of glretrace's window isn't available on macOS' CI
     EXPECT_GT(child<QTreeWidget>("surfacesTreeWidget")->topLevelItemCount(), 0);
 #endif
+}
+
+
+TEST_F(MainWindowTest, profile)
+{
+#if defined(Q_OS_UNIX) && !defined(Q_OS_DARWIN)
+    if (qEnvironmentVariableIsEmpty("DISPLAY")) {
+        GTEST_SKIP() << "no display to replay on";
+    }
+#endif
+
+    window.loadTrace(traceFile, 918);
+    ASSERT_TRUE(waitForCall(918));
+
+    // Accept the options, which are asked by a modal dialog
+    QTimer::singleShot(0, [] {
+        auto options = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+        ASSERT_NE(options, nullptr);
+        options->accept();
+    });
+    child<QAction>("actionProfile")->trigger();
+
+    QWidget *dialog = nullptr;
+    ASSERT_TRUE(waitFor([&] {
+        dialog = QApplication::activeWindow();
+        return dialog && dialog->objectName() == QLatin1String("ProfileDialog");
+    }));
+
+    // Draw, drag and zoom the graphs
+    EXPECT_FALSE(dialog->grab().isNull());
+    auto graphs = dialog->findChildren<GraphView *>();
+    EXPECT_EQ(graphs.size(), 3);
+    for (auto graph : graphs) {
+        QPointF from(10, 10), to(20, 20);
+        QMouseEvent press(QEvent::MouseButtonPress, from, graph->mapToGlobal(from),
+                          Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(graph, &press);
+        QMouseEvent move(QEvent::MouseMove, to, graph->mapToGlobal(to),
+                         Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(graph, &move);
+        QMouseEvent release(QEvent::MouseButtonRelease, to, graph->mapToGlobal(to),
+                            Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+        QApplication::sendEvent(graph, &release);
+        for (int delta : {120, -120}) {
+            QWheelEvent wheel(to, graph->mapToGlobal(to), QPoint(), QPoint(0, delta),
+                              Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+            QApplication::sendEvent(graph, &wheel);
+        }
+    }
+    EXPECT_FALSE(dialog->grab().isNull());
 }
 
 

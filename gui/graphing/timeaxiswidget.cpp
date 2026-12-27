@@ -41,7 +41,7 @@ void TimeAxisWidget::paintEvent(QPaintEvent *)
             painter.drawLine(width() - 8, y, width(), y);
 
             painter.drawText(0,
-                             qBound(0, y - fontHeight / 2, axisHeight - fontHeight),
+                             clampToRange(0, y - fontHeight / 2, axisHeight - fontHeight),
                              width() - 10,
                              fontHeight,
                              Qt::AlignRight | Qt::AlignVCenter,
@@ -69,7 +69,7 @@ void TimeAxisWidget::paintEvent(QPaintEvent *)
 
             painter.drawLine(x, 0, x, 8);
 
-            painter.drawText(qBound(0, x - fontWidth / 2, axisWidth - fontWidth),
+            painter.drawText(clampToRange(0, x - fontWidth / 2, axisWidth - fontWidth),
                              8,
                              fontWidth,
                              fontHeight,

@@ -86,7 +86,7 @@ void GraphView::wheelEvent(QWheelEvent *e)
     size /= 120 * (100 / zoomPercent);
 
     m_viewWidth += size;
-    m_viewWidth = qBound(m_viewWidthMin, m_viewWidth, m_viewWidthMax);
+    m_viewWidth = clampToRange(m_viewWidthMin, m_viewWidth, m_viewWidthMax);
 
     /* Scroll view to zoom around mouse */
     dt -= m_viewWidth;
@@ -94,7 +94,7 @@ void GraphView::wheelEvent(QWheelEvent *e)
     dt /= width();
 
     m_viewLeft = dt + m_viewLeft;
-    m_viewLeft = qBound(m_graphLeft, m_viewLeft, m_graphRight - m_viewWidth);
+    m_viewLeft = clampToRange(m_graphLeft, m_viewLeft, m_graphRight - m_viewWidth);
     m_viewRight = m_viewLeft + m_viewWidth;
 
     update();
@@ -108,7 +108,7 @@ void GraphView::mouseMoveEvent(QMouseEvent *e)
         dvdx *= m_mousePressPosition.x() - e->pos().x();
 
         m_viewLeft = m_mousePressViewLeft + dvdx;
-        m_viewLeft = qBound(m_graphLeft, m_viewLeft, m_graphRight - m_viewWidth);
+        m_viewLeft = clampToRange(m_graphLeft, m_viewLeft, m_graphRight - m_viewWidth);
         m_viewRight = m_viewLeft + m_viewWidth;
 
         /* Vertical scroll */
@@ -116,7 +116,7 @@ void GraphView::mouseMoveEvent(QMouseEvent *e)
         dvdy *= m_mousePressPosition.y() - e->pos().y();
 
         m_viewBottom = m_mousePressViewBottom + dvdy;
-        m_viewBottom = qBound(m_graphBottom, m_viewBottom, m_graphTop - m_viewHeight);
+        m_viewBottom = clampToRange(m_graphBottom, m_viewBottom, m_graphTop - m_viewHeight);
         m_viewTop = m_viewBottom + m_viewHeight;
 
         update();
@@ -145,16 +145,16 @@ void GraphView::setSelectionState(SelectionState* state)
 
 void GraphView::setHorizontalView(qint64 start, qint64 end)
 {
-    m_viewLeft = qBound(m_graphLeft, start, m_graphRight - (end - start));
-    m_viewRight = qBound(m_graphLeft, end, m_graphRight);
+    m_viewLeft = clampToRange(m_graphLeft, start, m_graphRight - (end - start));
+    m_viewRight = clampToRange(m_graphLeft, end, m_graphRight);
     m_viewWidth = m_viewRight - m_viewLeft;
     update();
 }
 
 void GraphView::setVerticalView(qint64 start, qint64 end)
 {
-    m_viewBottom = qBound(m_graphBottom, start, m_graphTop - (end - start));
-    m_viewTop = qBound(m_graphBottom, end, m_graphTop);
+    m_viewBottom = clampToRange(m_graphBottom, start, m_graphTop - (end - start));
+    m_viewTop = clampToRange(m_graphBottom, end, m_graphTop);
     m_viewHeight = m_viewTop - m_viewBottom;
     update();
 }
