@@ -1,0 +1,30 @@
+# Bug-finding checks only: the Clang Static Analyzer and bugprone-*, minus the
+# opt-in analyzer checks, and those that here mostly flag style.  Run with
+# ci/clang-tidy.py.
+Checks: >-
+  -*,
+  clang-analyzer-*,
+  -clang-analyzer-optin.*,
+  -clang-analyzer-security.insecureAPI.*,
+  bugprone-*,
+  -bugprone-assignment-in-if-condition,
+  -bugprone-assignment-in-selection-statement,
+  -bugprone-branch-clone,
+  -bugprone-casting-through-void,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-exception-escape,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-macro-parentheses,
+  -bugprone-multi-level-implicit-pointer-conversion,
+  -bugprone-narrowing-conversions,
+  -bugprone-reserved-identifier,
+  -bugprone-signed-bitwise,
+  -bugprone-switch-missing-default-case,
+  -bugprone-throwing-static-initialization,
+  -bugprone-unchecked-string-to-number-conversion,
+  -bugprone-unhandled-code-paths,
+  misc-redundant-expression,
+  misc-unconventional-assign-operator
+HeaderFilterRegex: '/(cli|compat|dispatch|frametrim|gui|helpers|inject|lib|retrace|wrappers)/'
+ExcludeHeaderFilterRegex: '/(thirdparty|downloads|dxsdk)/'
+FormatStyle: none

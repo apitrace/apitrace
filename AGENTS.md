@@ -82,6 +82,9 @@ in the build directory.  `docs/HACKING.markdown` describes the architecture.
 CI also runs `ruff check` on the Python code and `actionlint -shellcheck=` on the
 workflows.  Both only look for bugs, not style.
 
+`ci/clang-tidy.py` looks for bugs in the C++ code, and only runs manually.  Use
+`--since REV` to skip findings in old code, as most aren't bugs.
+
 The `codeql` workflow only runs manually (`gh workflow run codeql.yml`), and takes hours.
 
 ## Updating dependencies
