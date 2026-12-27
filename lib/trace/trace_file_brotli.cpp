@@ -63,6 +63,7 @@ private:
     size_t available_in;
     std::streampos m_endPos = 0;
     size_t m_dataBytesRead = 0;
+    bool m_failed = false;
 };
 
 BrotliFile::BrotliFile(void)
@@ -121,8 +122,11 @@ size_t BrotliFile::rawRead(void *buffer, size_t length)
             }
             next_in = input;
         } else {
-            assert(result == BROTLI_DECODER_RESULT_NEEDS_MORE_OUTPUT ||
-                   result == BROTLI_DECODER_RESULT_SUCCESS);
+            if (result == BROTLI_DECODER_RESULT_ERROR && !m_failed) {
+                std::cerr << "error: brotli decompression failed: "
+                          << BrotliDecoderErrorString(BrotliDecoderGetErrorCode(state)) << "\n";
+                m_failed = true;
+            }
             break;
         }
     }
