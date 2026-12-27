@@ -44,6 +44,8 @@ target_link_libraries (common PUBLIC
 if (BUILD_TESTING)
     add_gtest (trace_parser_flags_test trace_parser_flags_test.cpp)
     target_link_libraries (trace_parser_flags_test PRIVATE common)
+    add_gtest (trace_parser_test trace_parser_test.cpp)
+    target_link_libraries (trace_parser_test PRIVATE common PkgConfig::BROTLIENC)
     add_gtest (trace_overlap_test trace_overlap_test.cpp)
     target_link_libraries (trace_overlap_test PRIVATE common)
 endif ()
