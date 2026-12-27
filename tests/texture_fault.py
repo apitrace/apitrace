@@ -45,7 +45,12 @@ class InjectReadError(gdb.Breakpoint):
         if self.count == INJECT_CALL:
             INJECT_ACTION
         return False
-inject = InjectReadError('FUNCTION')
+# Break on the first statement, as with LTO GDB breaks before the prologue
+# stores the arguments
+sal = gdb.decode_line('FUNCTION')[1][0]
+entry = gdb.find_pc_line(gdb.block_for_pc(sal.pc).start).line
+line = min(l for l in sal.symtab.linetable().source_lines() if l > entry)
+inject = InjectReadError('%s:%d' % (sal.symtab.filename, line))
 end
 run --headless -D CALL TRACEFILE > STATEFILE 2> ERRORFILE
 python
