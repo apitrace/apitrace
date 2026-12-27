@@ -46,15 +46,14 @@ File::createForRead(const char *filename)
     }
 
     // Read first 4 bytes (magic number)
-    unsigned char magic[4];
-    for (int i = 0; i < 4; ++i)
-        stream >> magic[i];
+    unsigned char magic[4] = {};
+    stream.read(reinterpret_cast<char *>(magic), sizeof magic);
+    stream.clear();
 
     // Read last 4 bytes to check for seekable zstd magic
     stream.seekg(-4, std::ios::end);
-    unsigned char last_magic[4];
-    for (int i = 0; i < 4; ++i)
-        stream >> last_magic[i];
+    unsigned char last_magic[4] = {};
+    stream.read(reinterpret_cast<char *>(last_magic), sizeof last_magic);
 
     stream.close();
 

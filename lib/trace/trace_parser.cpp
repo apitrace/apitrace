@@ -945,7 +945,7 @@ char * SimpleParser::read_string(void) {
     size_t len = read_uint();
     char * value = new char[len + 1];
     if (len) {
-        file->read(value, len);
+        len = file->read(value, len);
     }
     value[len] = 0;
     if (TRACE_VERBOSE) {
