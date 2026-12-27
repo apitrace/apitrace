@@ -30,6 +30,21 @@ if (APITRACE_EXECUTABLE AND APITRACE_SOURCE_DIR)
         ENVIRONMENT "${TEST_ENVIRONMENT}"
     )
 
+    # Likewise, but with a single destroy call that takes long to leave.
+    add_test (
+        NAME fixup_release_stall
+        COMMAND
+        ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/fixup_chain_driver.py
+            --apitrace ${APITRACE_EXECUTABLE}
+            --apitrace-source ${APITRACE_SOURCE_DIR}
+            --stall
+            30000
+    )
+    set_tests_properties (fixup_release_stall PROPERTIES
+        TIMEOUT 60
+        ENVIRONMENT "${TEST_ENVIRONMENT}"
+    )
+
     # Replay a trace that crashes inside the GL driver, and check that the
     # crash gets reported, with the offending call and a backtrace.
     if (OpenGL_FOUND)

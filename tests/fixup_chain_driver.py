@@ -28,14 +28,15 @@
 always some destroy call in flight, as happens when many threads create and
 destroy objects.
 
-fixup can't delay an unbounded number of events, so it must not wait for a
-moment without any destroy call in flight to write them.  The trace is
-generated here, as it needs to be longer than that bound (maxDelayed in
-cli/cli_fixup.cpp).
+fixup can't delay an unbounded number of events (see maxDelayed in
+cli/cli_fixup.cpp), so it must not wait for a moment without any destroy call in
+flight to write them.  The traces are generated here, as they need to be long.
 
 Usage: fixup_chain_driver.py [OPTIONS] NUM_LINKS
 
-Each link is a destroy call and an overlapping creation, so four events.
+Each link is a destroy call and a creation, so four events.  By default each
+destroy call overlaps the creation in its link.  With --stall a single destroy
+call overlaps all links.
 '''
 
 
@@ -76,7 +77,35 @@ def releaseChain(numLinks):
     return w
 
 
+def releaseStall(numLinks):
+    w = Writer()
+    w.header()
+    device = Pointer(0x100)
+
+    stalled = Pointer(0x1000)
+    s = release(w, stalled, 1)
+    c = create(w, device, 2)
+    w.leave(c, {1: [stalled]}, 0, True)
+    for i in range(numLinks):
+        obj = Pointer(0x2000)
+        c = create(w, device, 2)
+        w.leave(c, {1: [obj]}, 0, True)
+        r = release(w, obj, 2)
+        w.leave(r, {}, 0, True)
+    w.leave(s, {}, 0, True)
+
+    return w
+
+
 class FixupChainDriver(Driver):
+
+    def createOptParser(self):
+        optparser = Driver.createOptParser(self)
+        optparser.add_option(
+            '--stall',
+            action='store_true', dest='stall', default=False,
+            help='overlap all links with a single destroy call')
+        return optparser
 
     def fixup(self, *args):
         cmd = [self.options.apitrace, 'fixup', '-q'] + list(args)
@@ -104,15 +133,22 @@ class FixupChainDriver(Driver):
         try:
             trace = os.path.join(tmpDir, 'chain.trace')
             repaired = os.path.join(tmpDir, 'repaired.trace')
-            releaseChain(numLinks).save(trace)
+            if self.options.stall:
+                releaseStall(numLinks).save(trace)
+                numCalls = 2*numLinks + 2
+                numOverlaps = 1
+            else:
+                releaseChain(numLinks).save(trace)
+                numCalls = 2*numLinks
+                numOverlaps = numLinks
 
             output = self.fixup('-o', repaired, trace)
-            self.expect(output, 'Calls', 2*numLinks)
-            self.expect(output, 'Destroy overlaps fixable', numLinks)
-            self.expect(output, 'Destroy calls repaired', numLinks)
+            self.expect(output, 'Calls', numCalls)
+            self.expect(output, 'Destroy overlaps fixable', numOverlaps)
+            self.expect(output, 'Destroy calls repaired', numOverlaps)
 
             output = self.fixup(repaired)
-            self.expect(output, 'Calls', 2*numLinks)
+            self.expect(output, 'Calls', numCalls)
             self.expect(output, 'Destroy overlaps fixable', 0)
         finally:
             shutil.rmtree(tmpDir, ignore_errors=True)

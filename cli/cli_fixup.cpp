@@ -575,7 +575,7 @@ protected:
 private:
     // Safety valve for pointer calls that are never followed by a draw call,
     // and destroy calls that take too long to leave.
-    static const size_t maxDelayed = 100000;
+    static const size_t maxDelayed = 1000000;
 
     bool quiet;
     trace::Writer *writer;
@@ -592,9 +592,6 @@ private:
     };
     std::deque<Event> delayed;
 
-    // One past the number of the last call whose enter event was flushed.
-    unsigned flushedEnters = 0;
-
     // Number given by the writer to the calls entered but not left yet, by
     // their original number.
     std::map<unsigned, unsigned> written;
@@ -605,6 +602,10 @@ private:
     typedef trace::OverlapDetector::Destroy Destroy;
     typedef trace::OverlapDetector::Conflict Conflict;
     trace::OverlapDetector detector;
+
+    // For the destroy calls in flight, by number, the first call that returned
+    // the same pointer, as their leave events may have to be moved before its.
+    std::map<unsigned, const trace::Call *> moveTargets;
 
     struct InFlight {
         unsigned thread;
@@ -910,8 +911,15 @@ Fixer::auditLeave(trace::Call *call)
     Destroy finished;
     bool destroyed;
     if (!detector.leave(call, f.thread, f.name, finished, destroyed)) {
+        for (const auto &it : detector.destroys) {
+            const std::vector<Conflict> &conflicts = it.second.conflicts;
+            if (!conflicts.empty() && conflicts.back().leaveCall == call) {
+                moveTargets.emplace(it.first, call);
+            }
+        }
         return nullptr;
     }
+    moveTargets.erase(finished.no);
 
     trace::Call *moveBefore = nullptr;
     finishDestroy(finished, destroyed, false, &moveBefore);
@@ -1014,7 +1022,6 @@ Fixer::flushFront(void)
     trace::Call *call = event.call;
     switch (event.type) {
     case ENTER:
-        flushedEnters = call->no + 1;
         if (writer) {
             written[call->no] = writer->writeEnter(call);
         }
@@ -1042,24 +1049,25 @@ Fixer::flush(void)
 }
 
 
-// Flush the events that precede all destroy calls in flight.
+// Flush the events that precede all those that the leave events of the destroy
+// calls in flight may have to be moved before.
 //
-// The leave event of a destroy call is never moved ahead of its enter event,
-// so these are not needed.  With many threads destroying objects there might
-// always be some destroy call in flight, so waiting for there to be none could
-// delay events indefinitely.
+// With many threads destroying objects there might always be some destroy call
+// in flight, so waiting for there to be none could delay events indefinitely.
 void
 Fixer::flushUnneeded(void)
 {
-    // Calls are numbered in enter order, so this is the oldest.
-    unsigned oldest = detector.destroys.begin()->first;
-    if (oldest < flushedEnters) {
-        // Its enter event was flushed due to maxDelayed, so all the events
-        // delayed since come after it.
-        return;
-    }
-    while (!delayed.empty() &&
-           !(delayed.front().type == ENTER && delayed.front().call->no == oldest)) {
+    auto needed = [this](const Event &event) {
+        if (event.type == LEAVE) {
+            for (const auto &it : moveTargets) {
+                if (it.second == event.call) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
+    while (!delayed.empty() && !needed(delayed.front())) {
         flushFront();
     }
 }
@@ -1077,6 +1085,7 @@ Fixer::~Fixer()
 void
 Fixer::forgetLeaveCalls(void)
 {
+    moveTargets.clear();
     for (auto &it : detector.destroys) {
         for (Conflict &c : it.second.conflicts) {
             if (c.leaveCall) {
@@ -1098,6 +1107,7 @@ Fixer::finish(void)
         finishDestroy(it.second, true, true, nullptr);
     }
     detector.clear();
+    moveTargets.clear();
 
     // Drop references to the calls about to be flushed.
     for (auto &it : threads) {
@@ -1194,11 +1204,6 @@ Fixer::handleLeave(trace::Call *call)
 void
 Fixer::flushIfPossible(void)
 {
-    if (!anyPending() && !detector.active()) {
-        flush();
-        return;
-    }
-
     if (!anyPending()) {
         flushUnneeded();
     }
