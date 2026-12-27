@@ -69,7 +69,7 @@ usage(void)
 }
 
 const static char *
-shortOptions = "hbstz";
+shortOptions = "hbgstz";
 
 const static struct option
 longOptions[] = {
