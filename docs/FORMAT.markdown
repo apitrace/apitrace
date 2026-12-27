@@ -134,7 +134,7 @@ and the call number is implied for the enter event.
           | 0x07 string             // character string value (zero terminator implied)
           | 0x08 string             // binary blob
           | 0x09 enum_sig value     // enumeration (version_no >= 3)
-          | 0x09 string value       // enumeration (version_no < 3)
+          | 0x09 old_enum_sig       // enumeration (version_no < 3)
           | 0x0a bitmask_sig value  // integer bitmask
           | 0x0b count value*       // array
           | 0x0c struct_sig value*  // structure
@@ -144,6 +144,9 @@ and the call number is implied for the enter event.
 
     enum_sig = id count (name value)+  // first occurrence
              | id                      // follow-on occurrences
+
+    old_enum_sig = id name value  // first occurrence
+                 | id             // follow-on occurrences
 
     bitmask_sig = id count (name uint)+  // first occurrence
                 | id                     // follow-on occurrences
