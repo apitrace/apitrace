@@ -3,6 +3,17 @@
 #include <QString>
 
 /**
+ * Like qBound(), but min wins when max is less than min, as happens when the
+ * graph is empty or smaller than its view.  Newer Qt 6 versions assert then.
+ */
+template <class T>
+constexpr T clampToRange(T min, T val, T max)
+{
+    return qMax(min, qMin(max, val));
+}
+
+
+/**
  * A simple struct to hold a horizontal or vertical selection
  */
 struct SelectionState {

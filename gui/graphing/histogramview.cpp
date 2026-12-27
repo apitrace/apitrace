@@ -234,8 +234,8 @@ qint64 HistogramView::itemAtPosition(QPoint pos) {
     qint64 longestIndex = 0;
     qint64 longestValue = 0;
 
-    left = qBound<qint64>(0, left, m_data->size() - 1);
-    right = qBound<qint64>(0, right, m_data->size() - 1);
+    left = clampToRange<qint64>(0, left, m_data->size() - 1);
+    right = clampToRange<qint64>(0, right, m_data->size() - 1);
 
     for (qint64 i = left; i <= right; ++i) {
         if (m_data->value(i) > longestValue) {
