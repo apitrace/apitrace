@@ -203,14 +203,22 @@ void ZstdOutStream::flush(void)
     // trace_file_zstd_seekable.cpp, but we will fall back to
     // trace_file_zstd.cpp, which parses it but just doesn't allow seeking.  You
     // can repack to get a seekable file.
-    ZSTD_outBuffer output = { m_outputBuffer, m_outputBufferSize, 0 };
-    ZSTD_seekable_endFrame(m_cstream, nullptr);
-    if (output.pos > 0) {
-        size_t written = fwrite(m_outputBuffer, 1, output.pos, m_fp);
-        if (written != output.pos) {
-            os::log("error: failed to write final compressed data\n");
+    size_t remaining;
+    do {
+        ZSTD_outBuffer output = { m_outputBuffer, m_outputBufferSize, 0 };
+        remaining = ZSTD_seekable_endFrame(m_cstream, &output);
+        if (ZSTD_isError(remaining)) {
+            os::log("error: failed to end zstd frame: %s\n", ZSTD_getErrorName(remaining));
+            break;
         }
-    }
+        if (output.pos > 0) {
+            size_t written = fwrite(m_outputBuffer, 1, output.pos, m_fp);
+            if (written != output.pos) {
+                os::log("error: failed to write compressed data\n");
+                break;
+            }
+        }
+    } while (remaining > 0);
 
     fflush(m_fp);
 }
