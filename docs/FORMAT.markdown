@@ -6,13 +6,24 @@ This document specifies the binary format of trace streams.
 
 Trace streams are not written verbatim to file, but compressed.
 
-By default traces are compressed with [Snappy](https://github.com/google/snappy)
-(see below for details).  Previously they used to be compressed with gzip.  And
-recently it also possible to have them compressed with
+By default traces are compressed with [Zstandard](https://facebook.github.io/zstd/)
+(see below for details).  Previously they used to be compressed with
+[Snappy](https://github.com/google/snappy), and before that with gzip.  It is
+also possible to have them compressed with
 [Brotli](https://github.com/google/brotli), though this is mostly intended for
 space savings on large databases of trace files.
 
 `apitrace repack` utility can be used to recompress the stream without any loss.
+
+### Zstandard ###
+
+This is the
+[seekable format](https://github.com/facebook/zstd/blob/dev/contrib/seekable_format/zstd_seekable_compression_format.md),
+with frames of at most 2MB of uncompressed data, so the `zstd` tool can
+decompress it too.  The seek table at the end is missing when the application
+crashed or was killed.
+
+apitrace 14.0 was the first version to read it.
 
 ### Snappy ###
 

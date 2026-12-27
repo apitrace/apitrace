@@ -62,7 +62,8 @@ Writer::open(const char *filename,
              unsigned semanticVersion,
              const Properties &properties)
 {
-    OutStream *file = createSnappyStream(filename);
+    // A low level, to not slow down the traced application
+    OutStream *file = createZstdStream(filename, 1);
     if (!file) {
         close();
         return false;
