@@ -578,7 +578,7 @@ blitDepthRESZ(IDirect3DDevice9 *pDevice, com_ptr<IDirect3DTexture9> &pDestTex)
 {
     D3DVECTOR vDummyPoint = {0.0f, 0.0f, 0.0f};
     HRESULT hr;
-    DWORD oldZEnable, oldZWriteEnable, oldColorWriteEnable;
+    DWORD oldZEnable, oldZWriteEnable, oldColorWriteEnable, oldPointSize;
     com_ptr<IDirect3DBaseTexture9> pOldTex;
 
     /* Store current state */
@@ -586,6 +586,7 @@ blitDepthRESZ(IDirect3DDevice9 *pDevice, com_ptr<IDirect3DTexture9> &pDestTex)
     pDevice->GetRenderState(D3DRS_ZENABLE, &oldZEnable);
     pDevice->GetRenderState(D3DRS_ZWRITEENABLE, &oldZWriteEnable);
     pDevice->GetRenderState(D3DRS_COLORWRITEENABLE, &oldColorWriteEnable);
+    pDevice->GetRenderState(D3DRS_POINTSIZE, &oldPointSize);
 
     pDevice->SetTexture(0, pDestTex);
 
@@ -596,8 +597,8 @@ blitDepthRESZ(IDirect3DDevice9 *pDevice, com_ptr<IDirect3DTexture9> &pDestTex)
     /* Dummy draw call */
     hr = pDevice->DrawPrimitiveUP(D3DPT_POINTLIST, 1, &vDummyPoint, sizeof(vDummyPoint));
 
-    pDevice->SetRenderState(D3DRS_ZWRITEENABLE, oldZEnable);
-    pDevice->SetRenderState(D3DRS_ZENABLE, oldZWriteEnable);
+    pDevice->SetRenderState(D3DRS_ZENABLE, oldZEnable);
+    pDevice->SetRenderState(D3DRS_ZWRITEENABLE, oldZWriteEnable);
     pDevice->SetRenderState(D3DRS_COLORWRITEENABLE, oldColorWriteEnable);
 
     /* Trigger RESZ hack, upload depth to texture bound at sampler 0 */
@@ -605,6 +606,7 @@ blitDepthRESZ(IDirect3DDevice9 *pDevice, com_ptr<IDirect3DTexture9> &pDestTex)
     pDevice->SetRenderState(D3DRS_POINTSIZE, 0);
 
     /* Restore state */
+    pDevice->SetRenderState(D3DRS_POINTSIZE, oldPointSize);
     pDevice->SetTexture(0, pOldTex);
 
     return hr;
