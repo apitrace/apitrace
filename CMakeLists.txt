@@ -22,7 +22,6 @@ if (NOT MINGW)
     set (CMAKE_INTERPROCEDURAL_OPTIMIZATION True)
 endif ()
 set (ENABLE_GUI "AUTO" CACHE STRING "Enable Qt GUI.")
-option (ENABLE_QT6 "Use Qt6 instead of Qt5 for the GUI." ON)
 
 option (ENABLE_CLI "Enable command Line interface." ON)
 
@@ -194,20 +193,16 @@ if (ENABLE_GUI)
     if (NOT (ENABLE_GUI STREQUAL "AUTO"))
         set (REQUIRE_GUI REQUIRED)
     endif ()
-    if (ENABLE_QT6)
-        if (APPLE)
-            # Qt6's FindWrapOpenGL.cmake unconditionally links against the AGL
-            # framework, which is deprecated and no longer linkable with recent
-            # macOS SDKs (even when a stub AGL.framework is present).  We have
-            # no use for it, so pre-seed its lookup result with a harmless
-            # (duplicate) framework.
-            set (WrapOpenGL_AGL "-framework OpenGL" CACHE STRING "Workaround for unlinkable AGL framework" FORCE)
-        endif ()
-        find_package (Qt6 COMPONENTS Widgets ${REQUIRE_GUI})
-    else ()
-        find_package (Qt5 5.15 COMPONENTS Widgets ${REQUIRE_GUI})
+    if (APPLE)
+        # Qt6's FindWrapOpenGL.cmake unconditionally links against the AGL
+        # framework, which is deprecated and no longer linkable with recent
+        # macOS SDKs (even when a stub AGL.framework is present).  We have
+        # no use for it, so pre-seed its lookup result with a harmless
+        # (duplicate) framework.
+        set (WrapOpenGL_AGL "-framework OpenGL" CACHE STRING "Workaround for unlinkable AGL framework" FORCE)
     endif ()
-    if (MSVC AND (Qt6_FOUND OR Qt5_FOUND))
+    find_package (Qt6 COMPONENTS Widgets ${REQUIRE_GUI})
+    if (MSVC AND Qt6_FOUND)
         # Qt's DLLs use the shared CRT.  Qt templates allocate in the DLL but
         # free() inline in the application, which trips the debug heap
         # assertion (__acrt_first_block == header) when the application uses
@@ -698,7 +693,7 @@ endif ()
 ##############################################################################
 # GUI
 
-if (ENABLE_GUI AND (Qt6_FOUND OR Qt5_FOUND))
+if (ENABLE_GUI AND Qt6_FOUND)
   add_subdirectory (gui)
 endif ()
 

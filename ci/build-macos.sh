@@ -21,7 +21,7 @@ fi
 qtToolchainPath=$PWD/$qtVersion/macos
 if [ ! -d $qtToolchainPath ]
 then
-    # Unlike Qt5, Qt6 archives are relative to the toolchain directory
+    # The archives are relative to the toolchain directory
     mkdir -p $qtToolchainPath
     cmake -E chdir $qtToolchainPath cmake -E tar xf $PWD/$qtArchive --format=7zip
     test -d $qtToolchainPath/lib
@@ -39,6 +39,6 @@ fi
 export CMAKE_BUILD_PARALLEL_LEVEL=$(getconf _NPROCESSORS_ONLN)
 
 
-cmake -S. -Bbuild -G "$cmakeGenerator" -DCMAKE_PREFIX_PATH=$qtToolchainPath -DENABLE_GUI=ON -DENABLE_QT6=ON
+cmake -S. -Bbuild -G "$cmakeGenerator" -DCMAKE_PREFIX_PATH=$qtToolchainPath -DENABLE_GUI=ON
 cmake --build build --use-stderr
 cmake --build build --use-stderr --target check

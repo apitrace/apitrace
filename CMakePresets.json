@@ -28,8 +28,7 @@
             "binaryDir": "${sourceDir}/build/linux",
             "cacheVariables": {
                 "ENABLE_STATIC_SNAPPY": "OFF",
-                "ENABLE_GUI": "ON",
-                "ENABLE_QT6": "ON"
+                "ENABLE_GUI": "ON"
             }
         },
         {

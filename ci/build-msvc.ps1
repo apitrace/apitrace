@@ -99,7 +99,7 @@ if ($arch -eq 'x86') {
                     } while ($retry)
                 }
 
-                # Unlike Qt5, Qt6 archives are relative to the toolchain directory
+                # The archives are relative to the toolchain directory
                 Write-Host "Extracting $archive to $qtToolchainPath ..."
                 Exec { 7z x -y "-o$qtToolchainPath" $archive | Out-Null }
             }
@@ -265,7 +265,7 @@ if (!$buildRoot) {
     }
 }
 Write-Host "Configuring onto $buildRoot ..."
-Exec { cmake "-S." "-B$buildRoot" -G $generator -A $toolset @toolsetArgs "-DCMAKE_PREFIX_PATH=$qtToolchainPath" "-DENABLE_GUI=$gui" -DENABLE_QT6=1  -DENABLE_TESTS=1 @extraCmakeArgs}
+Exec { cmake "-S." "-B$buildRoot" -G $generator -A $toolset @toolsetArgs "-DCMAKE_PREFIX_PATH=$qtToolchainPath" "-DENABLE_GUI=$gui" -DENABLE_TESTS=1 @extraCmakeArgs}
 
 if (!$Env:CTEST_PARALLEL_LEVEL) {
     $Env:CTEST_PARALLEL_LEVEL = [Environment]::ProcessorCount

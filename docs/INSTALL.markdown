@@ -25,7 +25,7 @@ Optional dependencies:
 
 The GUI also depends on:
 
-* Qt version 6 (Qt 5.15 is also supported, by passing `-DENABLE_QT6=FALSE` to CMake)
+* Qt version 6
 
 Qt will be required if `-DENABLE_GUI=TRUE` is passed to CMake, and never used
 if `-DENABLE_GUI=FALSE` is passed instead.  The implicit default is
@@ -162,9 +162,8 @@ to copy all necessary DLLs, like:
 ### 32-bits ###
 
 The steps to build the 32-bits version are similar, but choosing `-A Win32` instead
-of `-A x64`.  There are no official Qt 6 binaries for 32-bit Windows, so either
-pass `-DENABLE_GUI=OFF`, or use Qt 5.15 (e.g. `C:\Qt\5.15.2\msvc2019`) with
-`-DENABLE_QT6=FALSE`.
+of `-A x64`.  There are no official Qt 6 binaries for 32-bit Windows, so pass
+`-DENABLE_GUI=OFF`.
 
 ### Windows XP ###
 

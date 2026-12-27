@@ -28,11 +28,7 @@ function (set_qt_test_path name)
     if (NOT WIN32)
         return ()
     endif ()
-    if (TARGET Qt6::qmake)
-        get_target_property (_qmake Qt6::qmake IMPORTED_LOCATION)
-    else ()
-        get_target_property (_qmake Qt5::qmake IMPORTED_LOCATION)
-    endif ()
+    get_target_property (_qmake Qt6::qmake IMPORTED_LOCATION)
     if (_qmake)
         get_filename_component (_qt_bin_dir "${_qmake}" DIRECTORY)
         set_property (TEST ${name} APPEND PROPERTY
@@ -171,20 +167,15 @@ install_pdb (qapitrace TYPE BIN)
 # Deployt Qt dependencies
 #
 # See:
-# - http://doc.qt.io/qt-5/windows-deployment.html
+# - http://doc.qt.io/qt-6/windows-deployment.html
 #
 # XXX: windeployqt can fail if there's weird stuff in the Path env var, so we
 # invoke it with a sanitized Path, via `cmake -E env`.
 if (WIN32 AND NOT CMAKE_CROSSCOMPILING)
     # http://stackoverflow.com/a/24676432
-    if (TARGET Qt6::qmake)
-        set (QT_QMAKE_TARGET Qt6::qmake)
-    else ()
-        set (QT_QMAKE_TARGET Qt5::qmake)
-    endif ()
-    get_target_property (QT_QMAKE_EXECUTABLE ${QT_QMAKE_TARGET} IMPORTED_LOCATION)
+    get_target_property (QT_QMAKE_EXECUTABLE Qt6::qmake IMPORTED_LOCATION)
     if (NOT QT_QMAKE_EXECUTABLE)
-        get_target_property (QT_QMAKE_EXECUTABLE ${QT_QMAKE_TARGET} IMPORTED_LOCATION_RELEASE)
+        get_target_property (QT_QMAKE_EXECUTABLE Qt6::qmake IMPORTED_LOCATION_RELEASE)
     endif ()
     get_filename_component (QT_BIN_DIR "${QT_QMAKE_EXECUTABLE}" DIRECTORY)
     find_program (QT_WINDEPLOYQT_EXECUTABLE windeployqt HINTS "${QT_BIN_DIR}")
