@@ -202,7 +202,8 @@ private:
         pos -= m_timeStart;
         pos /= m_timeWidth;
         pos *= m_stepCount;
-        return pos;
+        /* Calls can extend far beyond the view, so prevent integer overflows */
+        return qBound(-1.0 * m_stepCount, pos, 2.0 * m_stepCount);
     }
 
     qint64 stepToTime(int pos) const
