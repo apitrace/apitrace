@@ -287,7 +287,7 @@ void Writer::writeBool(bool value) {
 void Writer::writeSInt(signed long long value) {
     if (value < 0) {
         _writeByte(trace::TYPE_SINT);
-        _writeUInt(-value);
+        _writeUInt(0 - static_cast<unsigned long long>(value));
     } else {
         _writeByte(trace::TYPE_UINT);
         _writeUInt(value);

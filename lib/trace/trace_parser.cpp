@@ -733,8 +733,15 @@ void SimpleParser::scan_value(void) {
 }
 
 
+// Negates without overflowing, as the magnitude of LLONG_MIN isn't representable
+static inline signed long long
+negate(unsigned long long magnitude) {
+    return static_cast<signed long long>(0 - magnitude);
+}
+
+
 Value *SimpleParser::parse_sint() {
-    return new SInt(-(signed long long)read_uint());
+    return new SInt(negate(read_uint()));
 }
 
 
@@ -960,7 +967,7 @@ SimpleParser::read_sint(void) {
     c = read_byte();
     switch (c) {
     case trace::TYPE_SINT:
-        return -(signed long long)read_uint();
+        return negate(read_uint());
     case trace::TYPE_UINT:
         return read_uint();
     default:
