@@ -95,7 +95,7 @@ LastFrameLoopParser::parse_call(void)
     }
 
     /* else */
-    if (loopCount) {
+    if (loopCount && !lastFrameCalls.empty()) {
         call = *lastFrameIterator;
         ++lastFrameIterator;
         if (lastFrameIterator == lastFrameCalls.end()) {
