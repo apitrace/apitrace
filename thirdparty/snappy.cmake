@@ -35,6 +35,8 @@ if (NOT MSVC)
     target_compile_options (snappy PRIVATE
         -Wno-unused-function
         -fstrict-aliasing
+        # It copies zero bytes from null pointers when given truncated data
+        -fno-sanitize=nonnull-attribute
     )
 endif ()
 
