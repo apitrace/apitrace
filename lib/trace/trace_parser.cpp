@@ -157,6 +157,10 @@ void SimpleParser::close(void) {
     }
     bitmasks.clear();
 
+    deleteAll(frames);
+
+    glGetErrorSig = nullptr;
+
     next_call_no = 0;
 }
 
