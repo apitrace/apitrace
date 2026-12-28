@@ -30,7 +30,6 @@ gcovr \
     --exclude "$PWD/thirdparty/" \
     --exclude "$PWD/tests/" \
     --exclude "$PWD/downloads/" \
-    --exclude "$PWD/dxsdk/" \
     --exclude "$PWD/frametrim/" \
     --exclude "$build_dir/tests/" \
     --exclude "$build_dir/thirdparty/" \

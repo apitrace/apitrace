@@ -42,8 +42,8 @@ After testing with `coverage`, `ci/coverage-report.sh build/coverage` reports it
 Windows:
 
 * `ci/build-mingw.sh [TARGET...]` cross-compiles from Linux and runs the tests
-  with WINE.  It needs the [DirectX headers](https://github.com/apitrace/dxsdk)
-  in `dxsdk/`.  See the script's header for targets and options.
+  with WINE.  It needs mingw-w64 13 or later.  See the script's header for
+  targets and options.
   `SANITIZE=1 ci/build-mingw.sh x86_64-w64-mingw32-clang` tests with ASan and
   UBSan, including the Direct3D code.
 * `ci\build-msvc.ps1` builds natively with Visual Studio.

@@ -26,5 +26,5 @@ Checks: >-
   misc-redundant-expression,
   misc-unconventional-assign-operator
 HeaderFilterRegex: '/(cli|compat|dispatch|frametrim|gui|helpers|inject|lib|retrace|wrappers)/'
-ExcludeHeaderFilterRegex: '/(thirdparty|downloads|dxsdk)/'
+ExcludeHeaderFilterRegex: '/(thirdparty|downloads)/'
 FormatStyle: none

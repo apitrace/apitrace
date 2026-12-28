@@ -174,9 +174,8 @@ bet is to user an [older version of the code](https://github.com/apitrace/apitra
 
 Additional requirements:
 
-* [MinGW-w64](https://www.mingw-w64.org/) (tested with mingw-w64's gcc version 4.9)
-
-* [DirectX headers](https://github.com/apitrace/dxsdk)
+* [MinGW-w64](https://www.mingw-w64.org/) version 13 or later, or
+  [llvm-mingw](https://github.com/mstorsjo/llvm-mingw)
 
 It's also possible to cross-compile Windows binaries from Linux with
 [MinGW cross compilers](https://gitlab.kitware.com/cmake/community/-/wikis/doc/cmake/cross_compiling/Mingw).
