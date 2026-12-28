@@ -2,10 +2,13 @@ This directory contains files to support continuous integration builds.
 
 ## Building Windows binaries with Clang
 
-`ci/build-mingw.sh i686-w64-mingw32-clang x86_64-w64-mingw32-clang` builds apitrace with
+`ci/build-mingw.sh` builds 32- and 64-bit apitrace with
 [llvm-mingw](https://github.com/mstorsjo/llvm-mingw)'s Clang (downloaded on first use, see
-`ci/dependencies-clang.sh`), and runs its tests with the host's x86 WINE, like the GCC
-targets (`mingw32` and `mingw64`) do.
+`ci/dependencies-clang.sh`), and runs its tests with the host's x86 WINE.  Pass
+`i686-w64-mingw32-clang` or `x86_64-w64-mingw32-clang` to build only one of them.
+
+The `mingw32` and `mingw64` targets do the same with the distribution's GCC, but need mingw-w64 13
+or later, which Ubuntu 24.04 doesn't have.
 
 The `cmake/toolchain/*-clang.cmake` files use the llvm-mingw in `downloads/llvm-mingw`, a link
 that the script makes, or the one in `PATH` if there is none.

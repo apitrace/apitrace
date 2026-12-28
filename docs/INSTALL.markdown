@@ -175,8 +175,11 @@ bet is to user an [older version of the code](https://github.com/apitrace/apitra
 Additional requirements:
 
 * [MinGW-w64](https://www.mingw-w64.org/) version 13 or later, or
-  [llvm-mingw](https://github.com/mstorsjo/llvm-mingw)
+  [llvm-mingw](https://github.com/mstorsjo/llvm-mingw).  Ubuntu 24.04's MinGW-w64
+  is too old
 
 It's also possible to cross-compile Windows binaries from Linux with
 [MinGW cross compilers](https://gitlab.kitware.com/cmake/community/-/wikis/doc/cmake/cross_compiling/Mingw).
+`ci/build-mingw.sh` does so with llvm-mingw, which it downloads, and runs the
+tests with WINE.
 

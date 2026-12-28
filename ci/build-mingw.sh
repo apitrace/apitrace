@@ -5,11 +5,13 @@
 # Tests run through WINE, inside a headless X session (ci/headless.sh),
 # including inside WSL.
 #
-# Targets:
-#   mingw32, mingw64            GCC, tested with the host's x86 WINE
+# Targets (default: i686-w64-mingw32-clang x86_64-w64-mingw32-clang):
 #   i686-w64-mingw32-clang,
-#   x86_64-w64-mingw32-clang    llvm-mingw's Clang, tested with the host's x86
-#                               WINE
+#   x86_64-w64-mingw32-clang    llvm-mingw's Clang, downloaded on first use,
+#                               tested with the host's x86 WINE
+#   mingw32, mingw64            the distribution's GCC, tested with the host's
+#                               x86 WINE.  Needs mingw-w64 13 or later, which
+#                               Ubuntu 24.04 doesn't have
 #   aarch64-w64-mingw32-clang   llvm-mingw's Clang, tested with arm64 WINE, run
 #                               in an arm64 container (see ci/arm64/wine), so
 #                               natively on arm64 hosts, and emulated (qemu-user)
@@ -45,7 +47,7 @@ then
     exec ci/headless.sh "$0" "$@"
 fi
 
-test $# -gt 0 || set -- mingw32 mingw64
+test $# -gt 0 || set -- i686-w64-mingw32-clang x86_64-w64-mingw32-clang
 
 if [ "${CI:-false}" = true ]
 then

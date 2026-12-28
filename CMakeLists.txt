@@ -230,7 +230,16 @@ if (WIN32)
             HAVE_MINGW_W64_13
         )
         if (NOT HAVE_MINGW_W64_13)
-            message (SEND_ERROR "mingw-w64 13 or later is required, for its DirectX headers.")
+            if (CMAKE_SIZEOF_VOID_P EQUAL 4)
+                set (clang_target i686-w64-mingw32-clang)
+            else ()
+                set (clang_target x86_64-w64-mingw32-clang)
+            endif ()
+            message (FATAL_ERROR
+                "mingw-w64 13 or later is required, for its DirectX headers.\n"
+                "If your Linux distribution has an older one, use llvm-mingw instead, which this downloads:\n"
+                "  ci/build-mingw.sh ${clang_target}"
+            )
         endif ()
     endif ()
 
