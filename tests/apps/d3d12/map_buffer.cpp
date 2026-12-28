@@ -1,0 +1,516 @@
+/**************************************************************************
+ *
+ * Copyright (c) 2012-2024 Broadcom. All Rights Reserved.
+ * The term “Broadcom” refers to Broadcom Inc.
+ * and/or its subsidiaries.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ *
+ **************************************************************************/
+
+
+/*
+ * Draw from upload buffers that stay mapped, or are mapped again, while they are
+ * written in several frames, to test that no write is lost.
+ *
+ * Each buffer is a row of the image, with 4 quads.  All are written before the
+ * first frame, and then only some before each of the others.
+ */
+
+
+#include <stdio.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+
+#include <initguid.h>
+#include <windows.h>
+
+#include "winsdk_compat.h"
+
+#include <d3d12.h>
+#include <d3d12sdklayers.h>
+#include <dxgi1_4.h>
+
+#include "check_hr.h"
+
+#include <wrl/client.h>
+
+using Microsoft::WRL::ComPtr;
+
+#include "tri_vs_5_0.h"
+#include "tri_ps_5_0.h"
+
+
+struct Vertex {
+    float position[4];
+    float color[4];
+};
+
+const UINT NumFrames = 3;
+const UINT NumRows = 4;
+const UINT NumColumns = 4;
+
+const UINT PageSize = 4096;
+const UINT QuadSize = 4 * sizeof(Vertex);
+
+struct Buffer {
+    const wchar_t *Name;
+
+    // Whether to map it for each write, instead of leaving it mapped
+    bool Remap;
+
+    // Whether it's in the heap shared with others, instead of its own
+    bool Placed;
+
+    UINT Offsets[NumColumns];
+
+    // Bitmask of the quads to write before each frame
+    UINT Writes[NumFrames];
+};
+
+static const Buffer Buffers[NumRows] = {
+    // One quad crosses a page boundary, and the buffer ends midway through a page
+    { L"Persistent", false, false, { 0, PageSize + 1024, 2*PageSize - QuadSize/2, 3*PageSize }, { 0xf, 0x4, 0x9 } },
+    { L"Remapped",   true,  false, { 0, QuadSize, 2*QuadSize, 3*QuadSize },                    { 0xf, 0x2, 0x4 } },
+    { L"Placed0",    false, true,  { 0, QuadSize, 2*QuadSize, 3*QuadSize },                    { 0xf, 0x2, 0x0 } },
+    { L"Placed1",    false, true,  { 0, QuadSize, 2*QuadSize, 3*QuadSize },                    { 0xf, 0x0, 0x4 } },
+};
+
+static const float FrameColors[NumFrames][4] = {
+    { 0.8f, 0.0f, 0.0f, 1.0f },
+    { 0.0f, 0.8f, 0.0f, 1.0f },
+    { 0.0f, 0.0f, 0.8f, 1.0f },
+};
+
+
+static void
+writeQuad(void *pMappedData, UINT Row, UINT Column, UINT Frame)
+{
+    // 48x48 pixels, inside 64x64 ones
+    const float left = -1.0f + Column * 0.5f + 0.0625f;
+    const float top  =  1.0f - Row    * 0.5f - 0.0625f;
+    const float right  = left + 0.375f;
+    const float bottom = top  - 0.375f;
+    const float positions[4][2] = {
+        { left,  bottom },
+        { right, bottom },
+        { left,  top },
+        { right, top },
+    };
+
+    Vertex vertices[4];
+    for (UINT i = 0; i < 4; ++i) {
+        vertices[i].position[0] = positions[i][0];
+        vertices[i].position[1] = positions[i][1];
+        vertices[i].position[2] = 0.5f;
+        vertices[i].position[3] = 1.0f;
+        memcpy(vertices[i].color, FrameColors[Frame], sizeof vertices[i].color);
+    }
+
+    memcpy(static_cast<char *>(pMappedData) + Buffers[Row].Offsets[Column], vertices, sizeof vertices);
+}
+
+
+int
+main(int argc, char *argv[])
+{
+    HRESULT hr;
+
+    HINSTANCE hInstance = GetModuleHandle(NULL);
+
+    WNDCLASSEX wc = {
+        sizeof(WNDCLASSEX),
+        CS_CLASSDC,
+        DefWindowProc,
+        0,
+        0,
+        hInstance,
+        NULL,
+        NULL,
+        NULL,
+        NULL,
+        "MapBufferDX12",
+        NULL
+    };
+    RegisterClassEx(&wc);
+
+    const int WindowWidth = 256;
+    const int WindowHeight = 256;
+
+    DWORD dwStyle = WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_OVERLAPPEDWINDOW;
+
+    RECT rect = {0, 0, WindowWidth, WindowHeight};
+    AdjustWindowRect(&rect, dwStyle, FALSE);
+
+    HWND hWnd = CreateWindow(wc.lpszClassName,
+                             "Mapped buffers using DirectX12",
+                             dwStyle,
+                             CW_USEDEFAULT, CW_USEDEFAULT,
+                             rect.right - rect.left,
+                             rect.bottom - rect.top,
+                             NULL,
+                             NULL,
+                             hInstance,
+                             NULL);
+    if (!hWnd) {
+        return 1;
+    }
+
+    ComPtr<ID3D12Debug> pDebug;
+    hr = D3D12GetDebugInterface(IID_PPV_ARGS(&pDebug));
+    if (SUCCEEDED(hr)) {
+        pDebug->EnableDebugLayer();
+    }
+
+    ComPtr<IDXGIFactory4> pFactory;
+    hr = CreateDXGIFactory1(IID_PPV_ARGS(&pFactory));
+    CHECK_HR(hr);
+
+    ComPtr<IDXGIAdapter> pAdapter;
+    hr = pFactory->EnumAdapters(0, &pAdapter);
+    CHECK_HR(hr);
+
+    ComPtr<ID3D12Device> pDevice;
+    hr = D3D12CreateDevice(pAdapter.Get(),
+                           D3D_FEATURE_LEVEL_11_0,
+                           IID_PPV_ARGS(&pDevice));
+    CHECK_HR(hr);
+
+    pDevice->SetName(L"Device");
+
+    D3D12_COMMAND_QUEUE_DESC CommandQueueDesc;
+    ZeroMemory(&CommandQueueDesc, sizeof CommandQueueDesc);
+    CommandQueueDesc.Type = D3D12_COMMAND_LIST_TYPE_DIRECT;
+    CommandQueueDesc.Priority = D3D12_COMMAND_QUEUE_PRIORITY_NORMAL;
+    CommandQueueDesc.Flags = D3D12_COMMAND_QUEUE_FLAG_NONE;
+
+    ComPtr<ID3D12CommandQueue> pCommandQueue;
+    hr = pDevice->CreateCommandQueue(&CommandQueueDesc, IID_PPV_ARGS(&pCommandQueue));
+    CHECK_HR(hr);
+
+    pCommandQueue->SetName(L"CommandQueue");
+
+    const UINT NumBuffers = 2;
+
+    DXGI_SWAP_CHAIN_DESC1 SwapChainDesc;
+    ZeroMemory(&SwapChainDesc, sizeof SwapChainDesc);
+    SwapChainDesc.Width = WindowWidth;
+    SwapChainDesc.Height = WindowHeight;
+    SwapChainDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    SwapChainDesc.SampleDesc.Count = 1;
+    SwapChainDesc.SampleDesc.Quality = 0;
+    SwapChainDesc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+    SwapChainDesc.BufferCount = NumBuffers;
+    SwapChainDesc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+
+    ComPtr<IDXGISwapChain1> pSwapChain1;
+    hr = pFactory->CreateSwapChainForHwnd(pCommandQueue.Get(), // the queue is flushed on Present
+                                          hWnd,
+                                          &SwapChainDesc,
+                                          NULL, /* pFullscreenDesc */
+                                          NULL, /* pRestrictToOutput */
+                                          &pSwapChain1);
+    CHECK_HR(hr);
+
+    ComPtr<IDXGISwapChain3> pSwapChain;
+    hr = pSwapChain1->QueryInterface(IID_PPV_ARGS(&pSwapChain));
+    CHECK_HR(hr);
+
+    D3D12_DESCRIPTOR_HEAP_DESC DescriptorHeapDesc;
+    ZeroMemory(&DescriptorHeapDesc, sizeof DescriptorHeapDesc);
+    DescriptorHeapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
+    DescriptorHeapDesc.NumDescriptors = NumBuffers;
+    DescriptorHeapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
+
+    ComPtr<ID3D12DescriptorHeap> pRenderTargetViewHeap;
+    hr = pDevice->CreateDescriptorHeap(&DescriptorHeapDesc, IID_PPV_ARGS(&pRenderTargetViewHeap));
+    CHECK_HR(hr);
+
+    pRenderTargetViewHeap->SetName(L"RenderTargetViewHeap");
+
+    UINT RenderTargetViewSize = pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
+
+    D3D12_RENDER_TARGET_VIEW_DESC RenderTargetViewDesc;
+    ZeroMemory(&RenderTargetViewDesc, sizeof RenderTargetViewDesc);
+    RenderTargetViewDesc.Format = SwapChainDesc.Format;
+    RenderTargetViewDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
+    RenderTargetViewDesc.Texture2D.MipSlice = 0;
+
+    ComPtr<ID3D12Resource> pBackBuffers[NumBuffers];
+    D3D12_CPU_DESCRIPTOR_HANDLE RenderTargetViewHandle = pRenderTargetViewHeap->GetCPUDescriptorHandleForHeapStart();
+    for (UINT i = 0; i < NumBuffers; ++i) {
+        hr = pSwapChain->GetBuffer(i, IID_PPV_ARGS(&pBackBuffers[i]));
+        CHECK_HR(hr);
+
+        pBackBuffers[i]->SetName(L"BackBuffer");
+
+        pDevice->CreateRenderTargetView(pBackBuffers[i].Get(), &RenderTargetViewDesc, RenderTargetViewHandle);
+        RenderTargetViewHandle.ptr += RenderTargetViewSize;
+    }
+
+    // Empty root signature, as the shaders take no resources
+    D3D12_ROOT_SIGNATURE_DESC RootSignatureDesc;
+    ZeroMemory(&RootSignatureDesc, sizeof RootSignatureDesc);
+    RootSignatureDesc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
+
+    ComPtr<ID3DBlob> pRootSignatureBlob;
+    hr = D3D12SerializeRootSignature(&RootSignatureDesc,
+                                     D3D_ROOT_SIGNATURE_VERSION_1,
+                                     &pRootSignatureBlob,
+                                     NULL); /* ppErrorBlob */
+    CHECK_HR(hr);
+
+    ComPtr<ID3D12RootSignature> pRootSignature;
+    hr = pDevice->CreateRootSignature(0,
+                                      pRootSignatureBlob->GetBufferPointer(),
+                                      pRootSignatureBlob->GetBufferSize(),
+                                      IID_PPV_ARGS(&pRootSignature));
+    CHECK_HR(hr);
+
+    pRootSignature->SetName(L"RootSignature");
+
+    static const D3D12_INPUT_ELEMENT_DESC InputElementDescs[] = {
+        { "POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, offsetof(Vertex, position), D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0 },
+        { "COLOR",    0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, offsetof(Vertex, color),    D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0 }
+    };
+
+    D3D12_GRAPHICS_PIPELINE_STATE_DESC PipelineStateDesc;
+    ZeroMemory(&PipelineStateDesc, sizeof PipelineStateDesc);
+    PipelineStateDesc.pRootSignature = pRootSignature.Get();
+    PipelineStateDesc.VS.pShaderBytecode = g_VS;
+    PipelineStateDesc.VS.BytecodeLength = sizeof g_VS;
+    PipelineStateDesc.PS.pShaderBytecode = g_PS;
+    PipelineStateDesc.PS.BytecodeLength = sizeof g_PS;
+    PipelineStateDesc.SampleMask = UINT_MAX;
+    PipelineStateDesc.RasterizerState.FillMode = D3D12_FILL_MODE_SOLID;
+    PipelineStateDesc.RasterizerState.CullMode = D3D12_CULL_MODE_NONE;
+    PipelineStateDesc.RasterizerState.FrontCounterClockwise = true;
+    PipelineStateDesc.RasterizerState.DepthClipEnable = true;
+    PipelineStateDesc.RasterizerState.ConservativeRaster = D3D12_CONSERVATIVE_RASTERIZATION_MODE_OFF;
+    for (UINT i = 0; i < D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT; ++i) {
+        PipelineStateDesc.BlendState.RenderTarget[i].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
+    }
+    PipelineStateDesc.InputLayout.pInputElementDescs = InputElementDescs;
+    PipelineStateDesc.InputLayout.NumElements = 2;
+    PipelineStateDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
+    PipelineStateDesc.NumRenderTargets = 1;
+    PipelineStateDesc.RTVFormats[0] = SwapChainDesc.Format;
+    PipelineStateDesc.DSVFormat = DXGI_FORMAT_UNKNOWN;
+    PipelineStateDesc.SampleDesc.Count = 1;
+
+    ComPtr<ID3D12PipelineState> pPipelineState;
+    hr = pDevice->CreateGraphicsPipelineState(&PipelineStateDesc, IID_PPV_ARGS(&pPipelineState));
+    CHECK_HR(hr);
+
+    pPipelineState->SetName(L"PipelineState");
+
+    D3D12_HEAP_PROPERTIES HeapProperties;
+    ZeroMemory(&HeapProperties, sizeof HeapProperties);
+    HeapProperties.Type = D3D12_HEAP_TYPE_UPLOAD;
+    HeapProperties.CPUPageProperty = D3D12_CPU_PAGE_PROPERTY_UNKNOWN;
+    HeapProperties.MemoryPoolPreference = D3D12_MEMORY_POOL_UNKNOWN;
+
+    D3D12_HEAP_DESC HeapDesc;
+    ZeroMemory(&HeapDesc, sizeof HeapDesc);
+    HeapDesc.SizeInBytes = NumRows * D3D12_DEFAULT_RESOURCE_PLACEMENT_ALIGNMENT;
+    HeapDesc.Properties = HeapProperties;
+    HeapDesc.Flags = D3D12_HEAP_FLAG_ALLOW_ONLY_BUFFERS;
+
+    ComPtr<ID3D12Heap> pHeap;
+    hr = pDevice->CreateHeap(&HeapDesc, IID_PPV_ARGS(&pHeap));
+    CHECK_HR(hr);
+
+    pHeap->SetName(L"Heap");
+
+    const D3D12_RANGE EmptyRange = { 0, 0 };
+
+    ComPtr<ID3D12Resource> pBuffers[NumRows];
+    void *pMappedData[NumRows] = {};
+    D3D12_GPU_VIRTUAL_ADDRESS BufferLocations[NumRows];
+    for (UINT Row = 0; Row < NumRows; ++Row) {
+        D3D12_RESOURCE_DESC ResourceDesc;
+        ZeroMemory(&ResourceDesc, sizeof ResourceDesc);
+        ResourceDesc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+        ResourceDesc.Width = Buffers[Row].Offsets[NumColumns - 1] + QuadSize;
+        ResourceDesc.Height = 1;
+        ResourceDesc.DepthOrArraySize = 1;
+        ResourceDesc.MipLevels = 1;
+        ResourceDesc.Format = DXGI_FORMAT_UNKNOWN;
+        ResourceDesc.SampleDesc.Count = 1;
+        ResourceDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+        ResourceDesc.Flags = D3D12_RESOURCE_FLAG_NONE;
+
+        if (Buffers[Row].Placed) {
+            hr = pDevice->CreatePlacedResource(pHeap.Get(),
+                                               Row * D3D12_DEFAULT_RESOURCE_PLACEMENT_ALIGNMENT,
+                                               &ResourceDesc,
+                                               D3D12_RESOURCE_STATE_GENERIC_READ,
+                                               NULL, /* pOptimizedClearValue */
+                                               IID_PPV_ARGS(&pBuffers[Row]));
+        } else {
+            hr = pDevice->CreateCommittedResource(&HeapProperties,
+                                                  D3D12_HEAP_FLAG_NONE,
+                                                  &ResourceDesc,
+                                                  D3D12_RESOURCE_STATE_GENERIC_READ,
+                                                  NULL, /* pOptimizedClearValue */
+                                                  IID_PPV_ARGS(&pBuffers[Row]));
+        }
+        CHECK_HR(hr);
+
+        pBuffers[Row]->SetName(Buffers[Row].Name);
+        BufferLocations[Row] = pBuffers[Row]->GetGPUVirtualAddress();
+
+        if (!Buffers[Row].Remap) {
+            hr = pBuffers[Row]->Map(0, &EmptyRange, &pMappedData[Row]);
+            CHECK_HR(hr);
+        }
+    }
+
+    ComPtr<ID3D12CommandAllocator> pCommandAllocator;
+    hr = pDevice->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&pCommandAllocator));
+    CHECK_HR(hr);
+
+    ComPtr<ID3D12GraphicsCommandList> pCommandList;
+    hr = pDevice->CreateCommandList(0,
+                                    D3D12_COMMAND_LIST_TYPE_DIRECT,
+                                    pCommandAllocator.Get(),
+                                    NULL, /* pInitialState */
+                                    IID_PPV_ARGS(&pCommandList));
+    CHECK_HR(hr);
+
+    pCommandList->SetName(L"CommandList");
+
+    ComPtr<ID3D12Fence> pFence;
+    hr = pDevice->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&pFence));
+    CHECK_HR(hr);
+
+    HANDLE hFenceEvent = CreateEvent(NULL, FALSE, FALSE, NULL);
+    if (!hFenceEvent) {
+        return 1;
+    }
+
+    for (UINT Frame = 0; Frame < NumFrames; ++Frame) {
+        if (Frame > 0) {
+            hr = pCommandAllocator->Reset();
+            CHECK_HR(hr);
+            hr = pCommandList->Reset(pCommandAllocator.Get(), NULL);
+            CHECK_HR(hr);
+        }
+
+        // The GPU is done with the previous frame, so it's safe to overwrite
+        // what it read
+        for (UINT Row = 0; Row < NumRows; ++Row) {
+            const UINT Writes = Buffers[Row].Writes[Frame];
+            if (Buffers[Row].Remap) {
+                hr = pBuffers[Row]->Map(0, &EmptyRange, &pMappedData[Row]);
+                CHECK_HR(hr);
+            }
+            D3D12_RANGE WrittenRange = { SIZE_MAX, 0 };
+            for (UINT Column = 0; Column < NumColumns; ++Column) {
+                if (Writes & (1 << Column)) {
+                    writeQuad(pMappedData[Row], Row, Column, Frame);
+                    if (WrittenRange.Begin == SIZE_MAX) {
+                        WrittenRange.Begin = Buffers[Row].Offsets[Column];
+                    }
+                    WrittenRange.End = Buffers[Row].Offsets[Column] + QuadSize;
+                }
+            }
+            if (Buffers[Row].Remap) {
+                pBuffers[Row]->Unmap(0, &WrittenRange);
+                pMappedData[Row] = NULL;
+            }
+        }
+
+        UINT BackBufferIndex = pSwapChain->GetCurrentBackBufferIndex();
+
+        RenderTargetViewHandle = pRenderTargetViewHeap->GetCPUDescriptorHandleForHeapStart();
+        RenderTargetViewHandle.ptr += BackBufferIndex * RenderTargetViewSize;
+
+        D3D12_RESOURCE_BARRIER ResourceBarrier;
+        ZeroMemory(&ResourceBarrier, sizeof ResourceBarrier);
+        ResourceBarrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+        ResourceBarrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
+        ResourceBarrier.Transition.pResource = pBackBuffers[BackBufferIndex].Get();
+        ResourceBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+        ResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_PRESENT;
+        ResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;
+        pCommandList->ResourceBarrier(1, &ResourceBarrier);
+
+        pCommandList->OMSetRenderTargets(1, &RenderTargetViewHandle, FALSE, NULL);
+
+        const float clearColor[4] = { 0.2f, 0.2f, 0.2f, 1.0f };
+        pCommandList->ClearRenderTargetView(RenderTargetViewHandle, clearColor, 0, NULL);
+
+        pCommandList->SetGraphicsRootSignature(pRootSignature.Get());
+        pCommandList->SetPipelineState(pPipelineState.Get());
+
+        D3D12_VIEWPORT ViewPort;
+        ViewPort.TopLeftX = 0;
+        ViewPort.TopLeftY = 0;
+        ViewPort.Width = WindowWidth;
+        ViewPort.Height = WindowHeight;
+        ViewPort.MinDepth = 0.0f;
+        ViewPort.MaxDepth = 1.0f;
+        pCommandList->RSSetViewports(1, &ViewPort);
+
+        D3D12_RECT ScissorRect = { 0, 0, WindowWidth, WindowHeight };
+        pCommandList->RSSetScissorRects(1, &ScissorRect);
+
+        pCommandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+
+        for (UINT Row = 0; Row < NumRows; ++Row) {
+            for (UINT Column = 0; Column < NumColumns; ++Column) {
+                D3D12_VERTEX_BUFFER_VIEW VertexBufferView;
+                VertexBufferView.BufferLocation = BufferLocations[Row] + Buffers[Row].Offsets[Column];
+                VertexBufferView.SizeInBytes = QuadSize;
+                VertexBufferView.StrideInBytes = sizeof(Vertex);
+                pCommandList->IASetVertexBuffers(0, 1, &VertexBufferView);
+                pCommandList->DrawInstanced(4, 1, 0, 0);
+            }
+        }
+
+        ResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_RENDER_TARGET;
+        ResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PRESENT;
+        pCommandList->ResourceBarrier(1, &ResourceBarrier);
+
+        hr = pCommandList->Close();
+        CHECK_HR(hr);
+
+        pCommandQueue->ExecuteCommandLists(1, (ID3D12CommandList **)pCommandList.GetAddressOf());
+
+        hr = pSwapChain->Present(0, 0);
+        CHECK_HR(hr);
+
+        // Wait for the GPU to be done with the frame
+        hr = pFence->SetEventOnCompletion(Frame + 1, hFenceEvent);
+        CHECK_HR(hr);
+
+        hr = pCommandQueue->Signal(pFence.Get(), Frame + 1);
+        CHECK_HR(hr);
+
+        WaitForSingleObject(hFenceEvent, INFINITE);
+    }
+
+    CloseHandle(hFenceEvent);
+
+    DestroyWindow(hWnd);
+
+    return 0;
+}
