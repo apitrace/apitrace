@@ -29,12 +29,20 @@
 #include <assert.h>
 
 #include <algorithm>
+#include <map>
+#include <memory>
 #include <mutex>
+#include <vector>
+
+#include "memtrace.hpp"
 
 struct _D3D12_MAP_DESC
 {
     void* pData;
     SIZE_T Size;
+
+    // For memory allocated by the application, which can't have write watches
+    std::unique_ptr<MemoryShadow> Shadow;
 
     _D3D12_MAP_DESC(void* pData, SIZE_T Size) :
         pData(pData),
@@ -185,131 +193,101 @@ _map_subresource(ID3D12Resource* pResource, UINT Subresource, void* pData)
         resource_iter->second[Subresource] = _D3D12_MAP_DESC(pData, _getMapSize(pResource, Subresource));
 }
 
-static inline size_t _d3d12_AllocationSize(const void *pAddress)
+// Arguments and result of the VirtualAlloc call that memory came from
+struct _VIRTUAL_ALLOC_DESC
+{
+    void* lpAddress;
+    SIZE_T dwSize;
+    DWORD flAllocationType;
+    DWORD flProtect;
+    void* Result;
+};
+
+// Infer the VirtualAlloc call for the whole allocation that an address belongs to.
+// Fails if any of it can't be read.
+static inline bool
+_infer_virtual_alloc(const void* pAddress, _VIRTUAL_ALLOC_DESC& desc)
 {
     MEMORY_BASIC_INFORMATION info;
+    if (!VirtualQuery(pAddress, &info, sizeof info) || info.State == MEM_FREE)
+        return false;
 
-    /* Query the base pointer */
-    if (!VirtualQuery(pAddress, &info, sizeof(info)))
-        return 0;
+    uint8_t* const base = static_cast<uint8_t*>(info.AllocationBase);
 
-    /* Allocation base must equal address. */
-    if (info.AllocationBase != pAddress)
-        return 0;
-    if (info.BaseAddress != info.AllocationBase)
-        return 0;
+    // There's a region for each range of pages with the same attributes
+    SIZE_T size = 0;
+    DWORD protect = 0;
+    while (VirtualQuery(base + size, &info, sizeof info) &&
+           info.State != MEM_FREE &&
+           info.AllocationBase == base)
+    {
+        if (info.State != MEM_COMMIT || (info.Protect & (PAGE_NOACCESS | PAGE_EXECUTE | PAGE_GUARD)))
+            return false;
+        if (!size)
+            protect = info.Protect;
+        size += info.RegionSize;
+    }
+    if (!size)
+        return false;
 
-    /* All pages must be committed. */
-    if (info.State != MEM_COMMIT)
-        return 0;
-
-    const size_t allocation_size = info.RegionSize;
-
-    /* All pages must have same protections, so there cannot be multiple regions for VirtualQuery. */
-    if (VirtualQuery((uint8_t *)pAddress + allocation_size, &info, sizeof(info)) &&
-            info.AllocationBase == pAddress)
-        return 0;
-
-    return allocation_size;
+    // Whether the application asked for a specific address isn't known, nor are
+    // other allocation types, such as MEM_TOP_DOWN.  It might also have reserved,
+    // committed, and protected the memory with separate calls, so this is the one
+    // that gives its current state.
+    desc.lpAddress = nullptr;
+    desc.dwSize = size;
+    desc.flAllocationType = MEM_RESERVE | MEM_COMMIT;
+    desc.flProtect = protect;
+    desc.Result = base;
+    return true;
 }
 
 
-static inline void
-_map_heap(ID3D12Heap* pResource, void* pData)
+// Start tracking memory that the application allocated for a heap, recording its
+// allocation and current contents.
+static inline _D3D12_MAP_DESC
+_shadow_heap_memory(const void* pAddress)
 {
-    SIZE_T allocation_size = _d3d12_AllocationSize(pData);
-    if (!allocation_size)
-        return;
+    _VIRTUAL_ALLOC_DESC desc;
+    if (!_infer_virtual_alloc(pAddress, desc)) {
+        os::log("apitrace: warning: unknown allocation of heap memory at %p\n", pAddress);
+        return _D3D12_MAP_DESC();
+    }
 
-    SIZE_T key = reinterpret_cast<SIZE_T>(pResource);
-    // Assert we're page aligned... If we aren't we need to do more work here.
-    // TODO(Josh) : Placed resources.
-    assert(reinterpret_cast<uintptr_t>(pData) % 4096 == 0);
+    _D3D12_MAP_DESC mapping(desc.Result, desc.dwSize);
+    mapping.Shadow = std::make_unique<MemoryShadow>();
+    mapping.Shadow->cover(mapping.pData, mapping.Size, false);
 
-    // Ensure we have a resource mapping.
-    auto resource_iter = g_D3D12AddressMappings.find(key);
-    if (resource_iter == g_D3D12AddressMappings.end())
-        g_D3D12AddressMappings[key] = std::map<UINT, _D3D12_MAP_DESC>();
-    resource_iter = g_D3D12AddressMappings.find(key);
+    trace::fakeVirtualAlloc(desc.lpAddress, desc.dwSize, desc.flAllocationType, desc.flProtect, desc.Result);
+    trace::fakeMemcpy(mapping.pData, mapping.Size);
 
-    auto subresource_iter = resource_iter->second.find(0);
-    if (subresource_iter == resource_iter->second.end())
-        resource_iter->second[0] = _D3D12_MAP_DESC(pData, allocation_size);
+    return mapping;
 }
 
 static inline void
-_unmap_subresource(SIZE_T key, UINT subresource)
+_map_heap(ID3D12Heap* pHeap, _D3D12_MAP_DESC&& mapping)
 {
-    auto resource = g_D3D12AddressMappings.find(key);
-    if (resource == g_D3D12AddressMappings.end())
+    if (!mapping.pData)
         return;
 
-    auto iter = resource->second.find(key);
-    if (iter == resource->second.end())
-        return;
-
-    // If this is going to release the mapping, then flush memcpys here.
-    auto& mapping = iter->second;
-
-    assert(_getMapSize((ID3D12Resource*)key, subresource) == mapping.Size);
-
-    _flush_mapping_watch_memcpys(mapping);
-
-    // TODO(Josh): Is this the right thing to do for aliased resources??? :<<<<<<
-    // I think this won't work for buffers
-    // Not enabling this for now... It'll probably work everywhere
-    // But what about the funny edge case with
-    // [buffer1       ]
-    // [buffer2       XXXXXX]
-    // and buffer 1 gets unmapped
-    // but XXXXX is in buffer 1's page boundaries but
-    // then it's unmapped after that watch will be destroyed
-    // AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-    // THIS API SUCKS!!!!!!!!!!!!!!!!!!!!!!
-    //_reset_writewatch(mapping);
-
-    resource->second.erase(iter);
+    SIZE_T key = reinterpret_cast<SIZE_T>(pHeap);
+    g_D3D12AddressMappings[key][0] = std::move(mapping);
 }
 
 static inline void
-_unmap_subresource(ID3D12Resource* pResource, UINT Subresource)
+_flush_mapping(_D3D12_MAP_DESC& mapping)
 {
-    D3D12_HEAP_FLAGS flags = _get_heap_flags(pResource);
-
-    if (!(flags & D3D12_HEAP_FLAG_ALLOW_WRITE_WATCH))
-        return;
-
-    _unmap_subresource(static_cast<SIZE_T>(reinterpret_cast<uintptr_t>(pResource)), Subresource);
+    if (mapping.Shadow)
+        mapping.Shadow->flush(trace::fakeMemcpy);
+    else
+        _flush_mapping_watch_memcpys(mapping);
 }
 
+// Stop tracking the memory of a resource or heap that's about to be destroyed
 static inline void
-_fully_unmap_resource(ID3D12Resource* pResource)
+_unmap_all(IUnknown* pResourceOrHeap)
 {
-    D3D12_HEAP_FLAGS flags = _get_heap_flags(pResource);
-
-    if (!(flags & D3D12_HEAP_FLAG_ALLOW_WRITE_WATCH))
-        return;
-
-    SIZE_T key = static_cast<SIZE_T>(reinterpret_cast<uintptr_t>(pResource));
-
-    auto resource = g_D3D12AddressMappings.find(key);
-    if (resource == g_D3D12AddressMappings.end())
-        return;
-
-    std::vector<UINT> subresources_to_unmap;
-    for (auto& subresource : resource->second)
-        subresources_to_unmap.push_back(subresource.first);
-    
-    for (UINT subresource : subresources_to_unmap)
-        _unmap_subresource(key, subresource);
-
-    g_D3D12AddressMappings.erase(resource);
-}
-
-static inline void
-_fully_unmap_resource(ID3D12Heap* pResource)
-{
-    _unmap_subresource(static_cast<SIZE_T>(reinterpret_cast<uintptr_t>(pResource)), 0);
+    g_D3D12AddressMappings.erase(reinterpret_cast<SIZE_T>(pResourceOrHeap));
 }
 
 static inline void
@@ -317,21 +295,14 @@ _flush_mappings()
 {
     for (auto& resource : g_D3D12AddressMappings)
     {
-#ifndef NDEBUG
-        ID3D12Resource* resource_ptr = reinterpret_cast<ID3D12Resource*>(resource.first);
-        D3D12_RESOURCE_DESC desc = resource_ptr->GetDesc();
-        D3D12_HEAP_PROPERTIES heap_properties;
-        D3D12_HEAP_FLAGS heap_flags;
-        HRESULT hr = resource_ptr->GetHeapProperties(&heap_properties, &heap_flags);
-#endif
-
         for (auto& element : resource.second)
         {
             auto& mapping = element.second;
 
-            assert(_getMapSize((ID3D12Resource*)resource.first, resource.first) == mapping.Size);
+            assert(mapping.Shadow ||
+                   _getMapSize((ID3D12Resource*)resource.first, element.first) == mapping.Size);
 
-            _flush_mapping_watch_memcpys(mapping);
+            _flush_mapping(mapping);
         }
     }
 

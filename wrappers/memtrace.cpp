@@ -241,3 +241,31 @@ void MemoryShadow::update(Callback callback) const
         callback(realStart, realStop - realStart);
     }
 }
+
+
+void MemoryShadow::flush(Callback callback)
+{
+    const uint8_t *realStop = realPtr + size;
+    const uint8_t *p = lAlignPtr(realPtr, BLOCK_SIZE);
+    const uint8_t *start = nullptr;
+
+    for (size_t i = 0; i < nBlocks; ++i) {
+        // Other threads might be writing, so hash before calling back: whatever
+        // is written in between will be found on the next call.
+        uint32_t crc = hashBlock(p);
+        if (crc != hashPtr[i]) {
+            hashPtr[i] = crc;
+            if (!start) {
+                start = std::max(p, realPtr);
+            }
+        } else if (start) {
+            callback(start, p - start);
+            start = nullptr;
+        }
+        p += BLOCK_SIZE;
+    }
+
+    if (start) {
+        callback(start, realStop - start);
+    }
+}

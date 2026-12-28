@@ -146,7 +146,6 @@ class D3DCommonTracer(DllTracer):
             ]
         if interface.hasBase(d3d12.ID3D12Heap):
             variables += [
-                ('const void *', 'm_UserPointer', '0'),
                 ('std::mutex', 'm_RefCountMutex', None)
             ]
 
@@ -189,11 +188,15 @@ class D3DCommonTracer(DllTracer):
             if method.name in ('GetCPUDescriptorHandleForHeapStart', 'GetGPUDescriptorHandleForHeapStart', 'GetGPUVirtualAddress', 'GetDescriptorHandleIncrementSize'):
                 result_name = '_fake_result'
 
-            if method.name in ('Map', 'ExecuteCommandLists', 'CreateCommittedResource', 'CreateCommittedResource1', 'CreatePlacedResource', 'CreatePlacedResource1'):
+            if method.name in ('Map', 'ExecuteCommandLists', 'OpenExistingHeapFromAddress', 'CreateCommittedResource', 'CreateCommittedResource1', 'CreatePlacedResource', 'CreatePlacedResource1'):
                 print('    std::unique_lock<std::recursive_mutex> _ordering_lock{ g_D3D12AddressMappingsMutex };')
 
             if method.name == 'ExecuteCommandLists':
                 print('    _flush_mappings();')
+
+            if method.name == 'OpenExistingHeapFromAddress':
+                # Before the call, so that the memory exists when replaying it
+                print('    _D3D12_MAP_DESC _heap_mapping = _shadow_heap_memory(pAddress);')
 
             # Disable raytracing (we don't support that right now.)
             # Needs GPU VAs in buffers and such.
@@ -223,13 +226,8 @@ class D3DCommonTracer(DllTracer):
                     # avoid a dangling ptr.
                     print('    std::unique_lock<std::recursive_mutex> _ordering_lock;')
                     print('    if (_current_ref == 1) {')
-                    if interface in (d3d12.ID3D12Heap, d3d12.ID3D12Heap1):
-                        print('    if (m_UserPointer != nullptr)')
-                    print('        {')
-                    print('            _ordering_lock = std::unique_lock<std::recursive_mutex>{ g_D3D12AddressMappingsMutex };')
-                    print('            /* If Heap with a funny ptr, we should free here */')
-                    print('            _fully_unmap_resource(m_pInstance);')
-                    print('        }')
+                    print('        _ordering_lock = std::unique_lock<std::recursive_mutex>{ g_D3D12AddressMappingsMutex };')
+                    print('        _unmap_all(m_pInstance);')
                     print('    }')
 
         if method.getArgByName('pInitialData'):
@@ -299,12 +297,9 @@ class D3DCommonTracer(DllTracer):
                 print('    }')
 
         if method.name == 'OpenExistingHeapFromAddress':
-            print('    if (SUCCEEDED(_result) && pAddress) {')
-            print('        trace::fakeMalloc(pAddress, _d3d12_AllocationSize(pAddress));')
-            print('        trace::fakeMemcpy(pAddress, _d3d12_AllocationSize(pAddress));')
+            print('    if (SUCCEEDED(_result) && ppvHeap) {')
             print('        auto *pHeap = *reinterpret_cast<WrapID3D12Heap**>(ppvHeap);')
-            print('        _map_heap(pHeap->m_pInstance, (void *)pAddress);')
-            print('        pHeap->m_UserPointer = pAddress;')
+            print('        _map_heap(pHeap->m_pInstance, std::move(_heap_mapping));')
             print('    }')
 
         if interface.hasBase(d3d11.ID3D11VideoContext) and \

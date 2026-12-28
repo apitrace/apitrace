@@ -252,7 +252,8 @@ def FakeEnum(type, values):
 
 class Bitmask(Type):
 
-    __id = 0
+    # IDs 0 and 1 are reserved for VirtualAlloc's flAllocationType and flProtect
+    __id = 2
 
     def __init__(self, type, values):
         Type.__init__(self, type.expr)

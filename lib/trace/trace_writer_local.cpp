@@ -351,25 +351,6 @@ void fakeMemcpy(const void *ptr, size_t size) {
 }
 
 
-void fakeMalloc(const void *ptr, size_t size) {
-    assert(ptr);
-    if (!size) {
-        return;
-    }
-
-    unsigned _call = localWriter.beginEnter(&malloc_sig, true);
-
-    localWriter.beginArg(0);
-    localWriter.writeUInt(size);
-    localWriter.endArg();
-    localWriter.endEnter();
-    localWriter.beginLeave(_call);
-    localWriter.beginReturn();
-    localWriter.writePointer((uintptr_t)ptr);
-    localWriter.endReturn();
-    localWriter.endLeave();
-}
-
 #ifdef _WIN32
 
 static const char *WaitForSingleObject_args[3] = { "hHandle", "bAlertable", "pTimeout" };
@@ -386,6 +367,67 @@ static const trace::EnumValue _bool_values[] = {
 static const trace::EnumSig _bool_sig = {
     1, 2, _bool_values
 };
+
+static const char *VirtualAlloc_args[4] = { "lpAddress", "dwSize", "flAllocationType", "flProtect" };
+const FunctionSig VirtualAlloc_sig = { 6, "VirtualAlloc", 4, VirtualAlloc_args };
+
+static const trace::BitmaskFlag _allocationType_flags[] = {
+    {"MEM_COMMIT", MEM_COMMIT},
+    {"MEM_RESERVE", MEM_RESERVE},
+    {"MEM_RESET", MEM_RESET},
+    {"MEM_TOP_DOWN", MEM_TOP_DOWN},
+    {"MEM_WRITE_WATCH", MEM_WRITE_WATCH},
+    {"MEM_PHYSICAL", MEM_PHYSICAL},
+    {"MEM_RESET_UNDO", MEM_RESET_UNDO},
+    {"MEM_LARGE_PAGES", MEM_LARGE_PAGES},
+};
+
+static const trace::BitmaskSig _allocationType_sig = {
+    0, 8, _allocationType_flags
+};
+
+static const trace::BitmaskFlag _protect_flags[] = {
+    {"PAGE_NOACCESS", PAGE_NOACCESS},
+    {"PAGE_READONLY", PAGE_READONLY},
+    {"PAGE_READWRITE", PAGE_READWRITE},
+    {"PAGE_WRITECOPY", PAGE_WRITECOPY},
+    {"PAGE_EXECUTE", PAGE_EXECUTE},
+    {"PAGE_EXECUTE_READ", PAGE_EXECUTE_READ},
+    {"PAGE_EXECUTE_READWRITE", PAGE_EXECUTE_READWRITE},
+    {"PAGE_EXECUTE_WRITECOPY", PAGE_EXECUTE_WRITECOPY},
+    {"PAGE_GUARD", PAGE_GUARD},
+    {"PAGE_NOCACHE", PAGE_NOCACHE},
+    {"PAGE_WRITECOMBINE", PAGE_WRITECOMBINE},
+    {"PAGE_TARGETS_INVALID", PAGE_TARGETS_INVALID},
+};
+
+static const trace::BitmaskSig _protect_sig = {
+    1, 12, _protect_flags
+};
+
+void fakeVirtualAlloc(LPVOID lpAddress, SIZE_T dwSize, DWORD flAllocationType, DWORD flProtect, LPVOID result)
+{
+    unsigned _call = localWriter.beginEnter(&VirtualAlloc_sig, true);
+
+    localWriter.beginArg(0);
+    localWriter.writePointer((uintptr_t)lpAddress);
+    localWriter.endArg();
+    localWriter.beginArg(1);
+    localWriter.writeUInt(dwSize);
+    localWriter.endArg();
+    localWriter.beginArg(2);
+    localWriter.writeBitmask(&_allocationType_sig, flAllocationType);
+    localWriter.endArg();
+    localWriter.beginArg(3);
+    localWriter.writeBitmask(&_protect_sig, flProtect);
+    localWriter.endArg();
+    localWriter.endEnter();
+    localWriter.beginLeave(_call);
+    localWriter.beginReturn();
+    localWriter.writePointer((uintptr_t)result);
+    localWriter.endReturn();
+    localWriter.endLeave();
+}
 
 using _ZwWaitForSingleObject = NTSTATUS(NTAPI *)(HANDLE hHandle, BOOL bAlertable, PLARGE_INTEGER pTimeout);
 static _ZwWaitForSingleObject TrueZwWaitForSingleObject = (_ZwWaitForSingleObject) GetProcAddress(GetModuleHandleA("ntdll"), "ZwWaitForSingleObject");

@@ -60,4 +60,8 @@ public:
     void cover(void *ptr, size_t size, bool discard);
 
     void update(Callback callback) const;
+
+    // Like update, but for memory that stays mapped: call back for each range of
+    // blocks changed since the last call (or cover), instead of a single one.
+    void flush(Callback callback);
 };
