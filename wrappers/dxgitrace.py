@@ -458,8 +458,6 @@ class D3DCommonTracer(DllTracer):
 
     def invokeFunction(self, function):
         if function.name.startswith('D3D12CreateDevice'):
-            # Setup SEH to handle persistent mapping
-            print(r'    _setup_seh();')
             print(r'    _setup_event_hooking();')
 
         DllTracer.invokeFunction(self, function)

@@ -31,57 +31,24 @@
 #include <algorithm>
 #include <mutex>
 
-enum _D3D12_MAPPING_TYPE
-{
-    _D3D12_MAPPING_INVALID,
-    _D3D12_MAPPING_WRITE_WATCH, // For normal resources, heaps - the fast path
-    _D3D12_MAPPING_EXCEPTION,   // For imported user heaps from pointer/files - the slow path
-};
-
-struct _D3D12_PAGE_RANGE
-{
-    DWORD PageStart;
-    DWORD PageEnd;
-};
-
 struct _D3D12_MAP_DESC
 {
     void* pData;
     SIZE_T Size;
-    _D3D12_MAPPING_TYPE MappingType;
- 
-    struct
-    {
-        // Dirty pages for exception tracking.
-        std::vector<_D3D12_PAGE_RANGE> DirtyPages;
-        DWORD OldProtect;
-    } ExceptionPath;
 
-    _D3D12_MAP_DESC(_D3D12_MAPPING_TYPE Type, void* pData, SIZE_T Size, DWORD OldProtect = 0) :
+    _D3D12_MAP_DESC(void* pData, SIZE_T Size) :
         pData(pData),
-        Size(Size),
-        MappingType(Type),
-        ExceptionPath({ {}, OldProtect })
+        Size(Size)
     {}
 
     _D3D12_MAP_DESC() :
         pData(nullptr),
-        Size(0),
-        MappingType(_D3D12_MAPPING_INVALID),
-        ExceptionPath({ {}, 0 })
+        Size(0)
     {}
 };
 
 extern std::map<SIZE_T, std::map<UINT, _D3D12_MAP_DESC>> g_D3D12AddressMappings;
 extern std::recursive_mutex g_D3D12AddressMappingsMutex;
-
-static inline bool
-_guard_mapped_memory(const _D3D12_MAP_DESC& Desc, DWORD* OldProtect)
-{
-    BOOL vp_result = VirtualProtect(Desc.pData, Desc.Size, PAGE_READWRITE | PAGE_GUARD, OldProtect);
-    assert(vp_result);
-    return vp_result;
-}
 
 constexpr size_t PageSize = 4096;
 
@@ -180,50 +147,6 @@ _reset_writewatch(_D3D12_MAP_DESC& mapping)
     }
 }
 
-static inline void
-_flush_mapping_exception_memcpys(_D3D12_MAP_DESC& mapping)
-{
-    auto& dirtyPages = mapping.ExceptionPath.DirtyPages;
-
-    if (dirtyPages.empty())
-        return;
-
-    std::sort(dirtyPages.begin(), dirtyPages.end(),
-        [](_D3D12_PAGE_RANGE a, _D3D12_PAGE_RANGE b) {
-            return a.PageStart < b.PageStart;
-        });
-
-    size_t index = 0;
-    for (size_t i = 1; i < dirtyPages.size(); i++)
-    {
-        // If this is not first Interval and overlaps  
-        // with the previous one  
-        if (dirtyPages[index].PageEnd >= dirtyPages[i].PageStart)
-        {
-            // Merge previous and current Intervals  
-            dirtyPages[index].PageEnd   = std::max(dirtyPages[index].PageEnd,   dirtyPages[i].PageEnd);
-            dirtyPages[index].PageStart = std::min(dirtyPages[index].PageStart, dirtyPages[i].PageStart);
-        }
-        else {
-            index++;
-            dirtyPages[index] = dirtyPages[i];
-        }
-    }
-
-    for (size_t i = 0; i <= index; i++)
-    {
-        constexpr DWORD page_size = 4096;
-
-        uintptr_t resource_start = reinterpret_cast<uintptr_t>(mapping.pData);
-        uintptr_t page_start     = resource_start + dirtyPages[i].PageStart * page_size;
-        void* start = reinterpret_cast<void*>(page_start);
-        size_t size = (dirtyPages[i].PageEnd - dirtyPages[i].PageStart) * page_size;
-        size = std::min<size_t>(page_start + size, resource_start + mapping.Size) - page_start;
-
-        trace::fakeMemcpy(start, size);
-    }
-}
-
 static inline D3D12_HEAP_FLAGS
 _get_heap_flags(ID3D12Resource* pResource)
 {
@@ -259,7 +182,7 @@ _map_subresource(ID3D12Resource* pResource, UINT Subresource, void* pData)
 
     auto subresource_iter = resource_iter->second.find(Subresource);
     if (subresource_iter == resource_iter->second.end())
-        resource_iter->second[Subresource] = _D3D12_MAP_DESC(_D3D12_MAPPING_WRITE_WATCH, pData, _getMapSize(pResource, Subresource));
+        resource_iter->second[Subresource] = _D3D12_MAP_DESC(pData, _getMapSize(pResource, Subresource));
 }
 
 static inline size_t _d3d12_AllocationSize(const void *pAddress)
@@ -311,7 +234,7 @@ _map_heap(ID3D12Heap* pResource, void* pData)
 
     auto subresource_iter = resource_iter->second.find(0);
     if (subresource_iter == resource_iter->second.end())
-        resource_iter->second[0] = _D3D12_MAP_DESC(_D3D12_MAPPING_WRITE_WATCH, pData, allocation_size);
+        resource_iter->second[0] = _D3D12_MAP_DESC(pData, allocation_size);
 }
 
 static inline void
@@ -330,36 +253,20 @@ _unmap_subresource(SIZE_T key, UINT subresource)
 
     assert(_getMapSize((ID3D12Resource*)key, subresource) == mapping.Size);
 
-    if (mapping.MappingType == _D3D12_MAPPING_WRITE_WATCH)
-    {
-        // WriteWatch mappings.
-        _flush_mapping_watch_memcpys(mapping);
+    _flush_mapping_watch_memcpys(mapping);
 
-        // TODO(Josh): Is this the right thing to do for aliased resources??? :<<<<<<
-        // I think this won't work for buffers
-        // Not enabling this for now... It'll probably work everywhere
-        // But what about the funny edge case with
-        // [buffer1       ]
-        // [buffer2       XXXXXX]
-        // and buffer 1 gets unmapped
-        // but XXXXX is in buffer 1's page boundaries but
-        // then it's unmapped after that watch will be destroyed
-        // AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-        // THIS API SUCKS!!!!!!!!!!!!!!!!!!!!!!
-        //_reset_writewatch(mapping);
-    }
-    else if (mapping.MappingType == _D3D12_MAPPING_EXCEPTION)
-    {
-        // Exception mappings.
-        _flush_mapping_exception_memcpys(mapping);
-
-        // No need to re-apply the guard as we are unmapping now.
-    }
-    else
-    {
-        os::log("apitrace: Unhandled mapping type\n");
-        assert(false);
-    }
+    // TODO(Josh): Is this the right thing to do for aliased resources??? :<<<<<<
+    // I think this won't work for buffers
+    // Not enabling this for now... It'll probably work everywhere
+    // But what about the funny edge case with
+    // [buffer1       ]
+    // [buffer2       XXXXXX]
+    // and buffer 1 gets unmapped
+    // but XXXXX is in buffer 1's page boundaries but
+    // then it's unmapped after that watch will be destroyed
+    // AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+    // THIS API SUCKS!!!!!!!!!!!!!!!!!!!!!!
+    //_reset_writewatch(mapping);
 
     resource->second.erase(iter);
 }
@@ -424,30 +331,7 @@ _flush_mappings()
 
             assert(_getMapSize((ID3D12Resource*)resource.first, resource.first) == mapping.Size);
 
-            if (mapping.MappingType == _D3D12_MAPPING_WRITE_WATCH)
-            {
-                // WriteWatch mappings.
-                _flush_mapping_watch_memcpys(mapping);
-            }
-            else if (mapping.MappingType == _D3D12_MAPPING_EXCEPTION)
-            {
-                // Exception mappings.
-                _flush_mapping_exception_memcpys(mapping);
-                mapping.ExceptionPath.DirtyPages.clear();
-
-                DWORD old_protection;
-                // Re-apply page guard given we came from ExecuteCommandLists
-                bool result = _guard_mapped_memory(mapping, &old_protection);
-                if (!result) {
-                    os::log("apitrace: Failed to guard memory\n");
-                }
-                assert(result);
-            }
-            else
-            {
-                os::log("apitrace: Unhandled mapping type\n");
-                assert(false);
-            }
+            _flush_mapping_watch_memcpys(mapping);
         }
     }
 
@@ -457,60 +341,6 @@ _flush_mappings()
     {
         auto& mapping = element.second;
 
-        if (mapping.MappingType == _D3D12_MAPPING_WRITE_WATCH)
-        {
-            _reset_writewatch(mapping);
-        }
+        _reset_writewatch(mapping);
     }*/
-}
-
-// Must be CALLBACK (ie. __stdcall): on 32-bit Windows a capture-less lambda
-// would only convert to a __cdecl function pointer.
-static LONG CALLBACK
-_d3d12_guard_page_handler(EXCEPTION_POINTERS* pException)
-{
-    if (pException->ExceptionRecord->ExceptionCode == STATUS_GUARD_PAGE_VIOLATION)
-    {
-        uintptr_t address = static_cast<uintptr_t>(pException->ExceptionRecord->ExceptionInformation[1]);
-
-        auto lock = std::unique_lock<std::recursive_mutex>(g_D3D12AddressMappingsMutex);
-
-        for (auto& resource : g_D3D12AddressMappings) {
-            for (auto& element : resource.second)
-            {
-                auto& mapping = element.second;
-                uintptr_t mapping_base = reinterpret_cast<uintptr_t>(mapping.pData);
-                uintptr_t mapping_end = mapping_base + mapping.Size;
-                if (address >= mapping_base && address < mapping_end) {
-                    constexpr DWORD page_size = 4096;
-
-                    uintptr_t offset = address - mapping_base;
-                    DWORD page_start = DWORD(offset / page_size);
-                    DWORD page_end = (offset + 64) / page_size != page_start ? page_start + 2 : page_start + 1;
-
-                    mapping.ExceptionPath.DirtyPages.push_back({ page_start, page_end });
-
-                    return EXCEPTION_CONTINUE_EXECUTION;
-                }
-            }
-        }
-
-        return EXCEPTION_CONTINUE_SEARCH;
-    }
-
-    return EXCEPTION_CONTINUE_SEARCH;
-}
-
-static inline void
-_setup_seh()
-{
-#ifdef __SANITIZE_ADDRESS__
-    // Call ours after AddressSanitizer's handler, which commits its shadow
-    // memory on demand.  Otherwise ours would fault, recursively, when called
-    // on a new thread, whose stack has no shadow memory yet.
-    const ULONG first = 0;
-#else
-    const ULONG first = 1;
-#endif
-    AddVectoredExceptionHandler(first, _d3d12_guard_page_handler);
 }
