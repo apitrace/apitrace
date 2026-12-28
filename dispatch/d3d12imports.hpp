@@ -36,4 +36,8 @@
 
 #include <d3d12.h>
 
+#ifdef __MINGW32__
+#define D3D12_PIPELINE_STATE_FLAG_TOOL_DEBUG ((D3D12_PIPELINE_STATE_FLAGS)0x1)
+#endif
+
 #include "dxgiint.h"
