@@ -309,6 +309,8 @@ if (WIN32)
                 dllretrace.py
                 retrace.py
                 ${PROJECT_SOURCE_DIR}/dispatch/dispatch.py
+                ${PROJECT_SOURCE_DIR}/specs/d3d12.py
+                ${PROJECT_SOURCE_DIR}/specs/d3d12sdklayers.py
                 ${PROJECT_SOURCE_DIR}/specs/d3d11.py
                 ${PROJECT_SOURCE_DIR}/specs/dcomp.py
                 ${PROJECT_SOURCE_DIR}/specs/d3d11sdklayers.py
