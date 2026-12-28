@@ -31,6 +31,9 @@
  *
  * Each buffer is a row of the image, with 4 quads.  All are written before the
  * first frame, and then only some before each of the others.
+ *
+ * With the "existing_heap" argument, the heap that some buffers share is memory
+ * that the application allocates, and writes to without mapping the buffers.
  */
 
 
@@ -57,6 +60,8 @@ using Microsoft::WRL::ComPtr;
 #include "tri_vs_5_0.h"
 #include "tri_ps_5_0.h"
 
+
+#define EXIT_SKIP 125
 
 struct Vertex {
     float position[4];
@@ -132,6 +137,8 @@ int
 main(int argc, char *argv[])
 {
     HRESULT hr;
+
+    const bool ExistingHeap = argc > 1 && strcmp(argv[1], "existing_heap") == 0;
 
     HINSTANCE hInstance = GetModuleHandle(NULL);
 
@@ -334,7 +341,27 @@ main(int argc, char *argv[])
     HeapDesc.Flags = D3D12_HEAP_FLAG_ALLOW_ONLY_BUFFERS;
 
     ComPtr<ID3D12Heap> pHeap;
-    hr = pDevice->CreateHeap(&HeapDesc, IID_PPV_ARGS(&pHeap));
+    void *pHeapData = NULL;
+    if (ExistingHeap) {
+        ComPtr<ID3D12Device3> pDevice3;
+        hr = pDevice->QueryInterface(IID_PPV_ARGS(&pDevice3));
+        if (FAILED(hr)) {
+            return EXIT_SKIP;
+        }
+        D3D12_FEATURE_DATA_EXISTING_HEAPS ExistingHeaps = {};
+        hr = pDevice->CheckFeatureSupport(D3D12_FEATURE_EXISTING_HEAPS, &ExistingHeaps, sizeof ExistingHeaps);
+        if (FAILED(hr) || !ExistingHeaps.Supported) {
+            return EXIT_SKIP;
+        }
+
+        pHeapData = VirtualAlloc(NULL, HeapDesc.SizeInBytes, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+        if (!pHeapData) {
+            return 1;
+        }
+        hr = pDevice3->OpenExistingHeapFromAddress(pHeapData, IID_PPV_ARGS(&pHeap));
+    } else {
+        hr = pDevice->CreateHeap(&HeapDesc, IID_PPV_ARGS(&pHeap));
+    }
     CHECK_HR(hr);
 
     pHeap->SetName(L"Heap");
@@ -357,11 +384,18 @@ main(int argc, char *argv[])
         ResourceDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
         ResourceDesc.Flags = D3D12_RESOURCE_FLAG_NONE;
 
+        const bool Existing = Buffers[Row].Placed && ExistingHeap;
+        const UINT HeapOffset = Row * D3D12_DEFAULT_RESOURCE_PLACEMENT_ALIGNMENT;
+        if (Existing) {
+            // Such heaps are shared across adapters
+            ResourceDesc.Flags = D3D12_RESOURCE_FLAG_ALLOW_CROSS_ADAPTER;
+        }
+
         if (Buffers[Row].Placed) {
             hr = pDevice->CreatePlacedResource(pHeap.Get(),
-                                               Row * D3D12_DEFAULT_RESOURCE_PLACEMENT_ALIGNMENT,
+                                               HeapOffset,
                                                &ResourceDesc,
-                                               D3D12_RESOURCE_STATE_GENERIC_READ,
+                                               Existing ? D3D12_RESOURCE_STATE_COMMON : D3D12_RESOURCE_STATE_GENERIC_READ,
                                                NULL, /* pOptimizedClearValue */
                                                IID_PPV_ARGS(&pBuffers[Row]));
         } else {
@@ -377,7 +411,9 @@ main(int argc, char *argv[])
         pBuffers[Row]->SetName(Buffers[Row].Name);
         BufferLocations[Row] = pBuffers[Row]->GetGPUVirtualAddress();
 
-        if (!Buffers[Row].Remap) {
+        if (Existing) {
+            pMappedData[Row] = static_cast<char *>(pHeapData) + HeapOffset;
+        } else if (!Buffers[Row].Remap) {
             hr = pBuffers[Row]->Map(0, &EmptyRange, &pMappedData[Row]);
             CHECK_HR(hr);
         }
@@ -505,6 +541,31 @@ main(int argc, char *argv[])
         hr = pCommandQueue->Signal(pFence.Get(), Frame + 1);
         CHECK_HR(hr);
 
+        WaitForSingleObject(hFenceEvent, INFINITE);
+    }
+
+    if (ExistingHeap) {
+        // Execute commands after freeing the memory
+        for (UINT Row = 0; Row < NumRows; ++Row) {
+            if (Buffers[Row].Placed) {
+                pBuffers[Row].Reset();
+            }
+        }
+        pHeap.Reset();
+        VirtualFree(pHeapData, 0, MEM_RELEASE);
+
+        hr = pCommandAllocator->Reset();
+        CHECK_HR(hr);
+        hr = pCommandList->Reset(pCommandAllocator.Get(), NULL);
+        CHECK_HR(hr);
+        hr = pCommandList->Close();
+        CHECK_HR(hr);
+        pCommandQueue->ExecuteCommandLists(1, (ID3D12CommandList **)pCommandList.GetAddressOf());
+
+        hr = pFence->SetEventOnCompletion(NumFrames + 1, hFenceEvent);
+        CHECK_HR(hr);
+        hr = pCommandQueue->Signal(pFence.Get(), NumFrames + 1);
+        CHECK_HR(hr);
         WaitForSingleObject(hFenceEvent, INFINITE);
     }
 

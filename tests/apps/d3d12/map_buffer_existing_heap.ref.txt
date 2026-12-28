@@ -1,0 +1,25 @@
+//!map_buffer existing_heap
+D3D12CreateDevice(pAdapter = <pAdapter>, MinimumFeatureLevel = D3D_FEATURE_LEVEL_11_0, riid = IID_ID3D12Device, ppDevice = &<pDevice>) = S_OK
+VirtualAlloc(lpAddress = NULL, dwSize = 262144, flAllocationType = MEM_COMMIT | MEM_RESERVE, flProtect = PAGE_READWRITE) = <pHeapData>
+memcpy(dest = <pHeapData>, src = blob(262144), n = 262144)
+ID3D12Device3::OpenExistingHeapFromAddress(this = <pDevice>, pAddress = <pHeapData>, riid = IID_ID3D12Heap, ppvHeap = &<pHeap>) = S_OK
+ID3D12Device::CreatePlacedResource(this = <pDevice>, pHeap = <pHeap>, HeapOffset = 131072, pDesc = &{Dimension = D3D12_RESOURCE_DIMENSION_BUFFER, Alignment = 0, Width = 512, Height = 1, DepthOrArraySize = 1, MipLevels = 1, Format = DXGI_FORMAT_UNKNOWN, SampleDesc = {Count = 1, Quality = 0}, Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR, Flags = D3D12_RESOURCE_FLAG_ALLOW_CROSS_ADAPTER}, InitialState = D3D12_RESOURCE_STATE_COMMON, pOptimizedClearValue = NULL, riid = IID_ID3D12Resource, ppvResource = &<pPlaced0>) = S_OK
+ID3D12Device::CreatePlacedResource(this = <pDevice>, pHeap = <pHeap>, HeapOffset = 196608, pDesc = &{Dimension = D3D12_RESOURCE_DIMENSION_BUFFER, Alignment = 0, Width = 512, Height = 1, DepthOrArraySize = 1, MipLevels = 1, Format = DXGI_FORMAT_UNKNOWN, SampleDesc = {Count = 1, Quality = 0}, Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR, Flags = D3D12_RESOURCE_FLAG_ALLOW_CROSS_ADAPTER}, InitialState = D3D12_RESOURCE_STATE_COMMON, pOptimizedClearValue = NULL, riid = IID_ID3D12Resource, ppvResource = &<pPlaced1>) = S_OK
+
+memcpy(dest = <pHeapData> + 131072, src = blob(512), n = 512)
+memcpy(dest = <pHeapData> + 196608, src = blob(512), n = 512)
+ID3D12CommandQueue::ExecuteCommandLists(this = <pCommandQueue>, NumCommandLists = 1, ppCommandLists = &<pCommandList>)
+<present0> IDXGISwapChain1::Present(this = <pSwapChain>, SyncInterval = 0, Flags = 0x0) = <>
+
+memcpy(dest = <pHeapData> + 131072, src = blob(512), n = 512)
+ID3D12CommandQueue::ExecuteCommandLists(this = <pCommandQueue>, NumCommandLists = 1, ppCommandLists = &<pCommandList>)
+<present1> IDXGISwapChain1::Present(this = <pSwapChain>, SyncInterval = 0, Flags = 0x0) = <>
+
+memcpy(dest = <pHeapData> + 196608, src = blob(512), n = 512)
+ID3D12CommandQueue::ExecuteCommandLists(this = <pCommandQueue>, NumCommandLists = 1, ppCommandLists = &<pCommandList>)
+<present2> IDXGISwapChain1::Present(this = <pSwapChain>, SyncInterval = 0, Flags = 0x0) = <>
+
+ID3D12Resource::Release(this = <pPlaced0>) = 0
+ID3D12Resource::Release(this = <pPlaced1>) = 0
+ID3D12Heap::Release(this = <pHeap>) = 0
+ID3D12CommandQueue::ExecuteCommandLists(this = <pCommandQueue>, NumCommandLists = 1, ppCommandLists = &<pCommandList>)
