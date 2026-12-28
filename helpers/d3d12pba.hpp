@@ -504,5 +504,13 @@ _d3d12_guard_page_handler(EXCEPTION_POINTERS* pException)
 static inline void
 _setup_seh()
 {
-    AddVectoredExceptionHandler(1, _d3d12_guard_page_handler);
+#ifdef __SANITIZE_ADDRESS__
+    // Call ours after AddressSanitizer's handler, which commits its shadow
+    // memory on demand.  Otherwise ours would fault, recursively, when called
+    // on a new thread, whose stack has no shadow memory yet.
+    const ULONG first = 0;
+#else
+    const ULONG first = 1;
+#endif
+    AddVectoredExceptionHandler(first, _d3d12_guard_page_handler);
 }
