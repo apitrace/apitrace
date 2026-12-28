@@ -10,6 +10,20 @@ targets (`mingw32` and `mingw64`) do.
 The `cmake/toolchain/*-clang.cmake` files use the llvm-mingw in `downloads/llvm-mingw`, a link
 that the script makes, or the one in `PATH` if there is none.
 
+## Testing Direct3D 12
+
+`ci/build-mingw.sh` runs the Direct3D 12 tests with
+[vkd3d-proton](https://github.com/HansKristian-Work/vkd3d-proton), as apitrace can't trace WINE's own
+Direct3D 12, and [DXVK](https://github.com/doitsujin/dxvk)'s `dxgi.dll`, which vkd3d-proton needs.  Both
+are downloaded on first use, and installed in a prefix of their own (`build/wine-d3d12`), as WINE's
+Direct3D 10 and 11 don't work with DXVK's DXGI.
+
+They need Vulkan, by default Mesa's software driver, lavapipe (`mesa-vulkan-drivers` on Ubuntu).  Set
+`VK_LOADER_DRIVERS_SELECT` to use another, such as `VK_LOADER_DRIVERS_SELECT='radeon_icd*'`.
+
+These tests aren't run on arm64, as vkd3d-proton has no arm64 builds, nor with `SANITIZE=1`, as
+applications then deadlock when traced.
+
 ## Testing arm64 Windows binaries
 
 `ci/build-mingw.sh aarch64-w64-mingw32-clang` builds apitrace with llvm-mingw's

@@ -1,0 +1,66 @@
+//!tri
+CreateDXGIFactory1(riid = IID_IDXGIFactory4, ppFactory = &<pFactory>) = S_OK
+IDXGIFactory4::EnumAdapters(this = <pFactory>, Adapter = 0, ppAdapter = &<pAdapter>) = S_OK
+D3D12CreateDevice(pAdapter = <pAdapter>, MinimumFeatureLevel = D3D_FEATURE_LEVEL_11_0, riid = IID_ID3D12Device, ppDevice = &<pDevice>) = S_OK
+ID3D12Device::SetName(this = <pDevice>, Name = L"Device") = S_OK
+ID3D12Device::CreateCommandQueue(this = <pDevice>, pDesc = &{Type = D3D12_COMMAND_LIST_TYPE_DIRECT, Priority = 0, Flags = D3D12_COMMAND_QUEUE_FLAG_NONE, NodeMask = 0}, riid = IID_ID3D12CommandQueue, ppCommandQueue = &<pCommandQueue>) = S_OK
+ID3D12CommandQueue::SetName(this = <pCommandQueue>, Name = L"CommandQueue") = S_OK
+IDXGIFactory4::CreateSwapChainForHwnd(this = <pFactory>, pDevice = <pCommandQueue>, hWnd = <hWnd>, pDesc = &{Width = 250, Height = 250, Format = DXGI_FORMAT_R8G8B8A8_UNORM, Stereo = FALSE, SampleDesc = {Count = 1, Quality = 0}, BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT, BufferCount = 2, Scaling = DXGI_SCALING_STRETCH, SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD, AlphaMode = DXGI_ALPHA_MODE_UNSPECIFIED, Flags = 0x0}, pFullscreenDesc = NULL, pRestrictToOutput = NULL, ppSwapChain = &<pSwapChain>) = S_OK
+ID3D12Device::CreateDescriptorHeap(this = <pDevice>, pDescriptorHeapDesc = &{Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV, NumDescriptors = 2, Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE, NodeMask = 0}, riid = IID_ID3D12DescriptorHeap, ppvHeap = &<pRenderTargetViewHeap>) = S_OK
+ID3D12DescriptorHeap::SetName(this = <pRenderTargetViewHeap>, Name = L"RenderTargetViewHeap") = S_OK
+ID3D12Device::GetDescriptorHandleIncrementSize(this = <pDevice>, DescriptorHeapType = D3D12_DESCRIPTOR_HEAP_TYPE_RTV) = <>
+ID3D12DescriptorHeap::GetCPUDescriptorHandleForHeapStart(this = <pRenderTargetViewHeap>) = {ptr = <BackBufferView0>}
+IDXGISwapChain1::GetBuffer(this = <pSwapChain>, Buffer = 0, riid = IID_ID3D12Resource, ppSurface = &<pBackBuffer0>) = S_OK
+ID3D12Resource::SetName(this = <pBackBuffer0>, Name = L"BackBuffer") = S_OK
+ID3D12Device::CreateRenderTargetView(this = <pDevice>, pResource = <pBackBuffer0>, pDesc = &{Format = DXGI_FORMAT_R8G8B8A8_UNORM, ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D, Texture2D = {MipSlice = 0, PlaneSlice = 0}}, DestDescriptor = {ptr = <BackBufferView0>})
+IDXGISwapChain1::GetBuffer(this = <pSwapChain>, Buffer = 1, riid = IID_ID3D12Resource, ppSurface = &<pBackBuffer1>) = S_OK
+ID3D12Resource::SetName(this = <pBackBuffer1>, Name = L"BackBuffer") = S_OK
+ID3D12Device::CreateRenderTargetView(this = <pDevice>, pResource = <pBackBuffer1>, pDesc = &{Format = DXGI_FORMAT_R8G8B8A8_UNORM, ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D, Texture2D = {MipSlice = 0, PlaneSlice = 0}}, DestDescriptor = {ptr = <BackBufferView1>})
+D3D12SerializeRootSignature(pRootSignature = &{NumParameters = 0, pParameters = NULL, NumStaticSamplers = 0, pStaticSamplers = NULL, Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT}, Version = D3D_ROOT_SIGNATURE_VERSION_1_0, ppBlob = &<pRootSignatureBlob>, ppErrorBlob = NULL) = S_OK
+ID3D12Device::CreateRootSignature(this = <pDevice>, nodeMask = 0, pBlobWithRootSignature = <>, blobLengthInBytes = <>, riid = IID_ID3D12RootSignature, ppvRootSignature = &<pRootSignature>) = S_OK
+ID3D12RootSignature::SetName(this = <pRootSignature>, Name = L"RootSignature") = S_OK
+ID3D12Device::CreateGraphicsPipelineState(this = <pDevice>, pDesc = &{pRootSignature = <pRootSignature>, VS = {pShaderBytecode = blob(324), BytecodeLength = 324}, PS = {pShaderBytecode = blob(248), BytecodeLength = 248}, DS = {pShaderBytecode = NULL, BytecodeLength = 0}, HS = {pShaderBytecode = NULL, BytecodeLength = 0}, GS = {pShaderBytecode = NULL, BytecodeLength = 0}, StreamOutput = {pSODeclaration = NULL, NumEntries = 0, pBufferStrides = NULL, NumStrides = 0, RasterizedStream = 0}, BlendState = {AlphaToCoverageEnable = FALSE, IndependentBlendEnable = FALSE, RenderTarget = {{BlendEnable = FALSE, LogicOpEnable = FALSE, SrcBlend = 0, DestBlend = 0, BlendOp = 0, SrcBlendAlpha = 0, DestBlendAlpha = 0, BlendOpAlpha = 0, LogicOp = D3D12_LOGIC_OP_CLEAR, RenderTargetWriteMask = 15}, {BlendEnable = FALSE, LogicOpEnable = FALSE, SrcBlend = 0, DestBlend = 0, BlendOp = 0, SrcBlendAlpha = 0, DestBlendAlpha = 0, BlendOpAlpha = 0, LogicOp = D3D12_LOGIC_OP_CLEAR, RenderTargetWriteMask = 15}, {BlendEnable = FALSE, LogicOpEnable = FALSE, SrcBlend = 0, DestBlend = 0, BlendOp = 0, SrcBlendAlpha = 0, DestBlendAlpha = 0, BlendOpAlpha = 0, LogicOp = D3D12_LOGIC_OP_CLEAR, RenderTargetWriteMask = 15}, {BlendEnable = FALSE, LogicOpEnable = FALSE, SrcBlend = 0, DestBlend = 0, BlendOp = 0, SrcBlendAlpha = 0, DestBlendAlpha = 0, BlendOpAlpha = 0, LogicOp = D3D12_LOGIC_OP_CLEAR, RenderTargetWriteMask = 15}, {BlendEnable = FALSE, LogicOpEnable = FALSE, SrcBlend = 0, DestBlend = 0, BlendOp = 0, SrcBlendAlpha = 0, DestBlendAlpha = 0, BlendOpAlpha = 0, LogicOp = D3D12_LOGIC_OP_CLEAR, RenderTargetWriteMask = 15}, {BlendEnable = FALSE, LogicOpEnable = FALSE, SrcBlend = 0, DestBlend = 0, BlendOp = 0, SrcBlendAlpha = 0, DestBlendAlpha = 0, BlendOpAlpha = 0, LogicOp = D3D12_LOGIC_OP_CLEAR, RenderTargetWriteMask = 15}, {BlendEnable = FALSE, LogicOpEnable = FALSE, SrcBlend = 0, DestBlend = 0, BlendOp = 0, SrcBlendAlpha = 0, DestBlendAlpha = 0, BlendOpAlpha = 0, LogicOp = D3D12_LOGIC_OP_CLEAR, RenderTargetWriteMask = 15}, {BlendEnable = FALSE, LogicOpEnable = FALSE, SrcBlend = 0, DestBlend = 0, BlendOp = 0, SrcBlendAlpha = 0, DestBlendAlpha = 0, BlendOpAlpha = 0, LogicOp = D3D12_LOGIC_OP_CLEAR, RenderTargetWriteMask = 15}}}, SampleMask = 4294967295, RasterizerState = {FillMode = D3D12_FILL_MODE_SOLID, CullMode = D3D12_CULL_MODE_NONE, FrontCounterClockwise = TRUE, DepthBias = 0, DepthBiasClamp = 0, SlopeScaledDepthBias = 0, DepthClipEnable = TRUE, MultisampleEnable = FALSE, AntialiasedLineEnable = FALSE, ForcedSampleCount = 0, ConservativeRaster = D3D12_CONSERVATIVE_RASTERIZATION_MODE_OFF}, DepthStencilState = {DepthEnable = FALSE, DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO, DepthFunc = 0, StencilEnable = FALSE, StencilReadMask = 0, StencilWriteMask = 0, FrontFace = {StencilFailOp = 0, StencilDepthFailOp = 0, StencilPassOp = 0, StencilFunc = 0}, BackFace = {StencilFailOp = 0, StencilDepthFailOp = 0, StencilPassOp = 0, StencilFunc = 0}}, InputLayout = {pInputElementDescs = {{SemanticName = "POSITION", SemanticIndex = 0, Format = DXGI_FORMAT_R32G32B32A32_FLOAT, InputSlot = 0, AlignedByteOffset = 0, InputSlotClass = D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, InstanceDataStepRate = 0}, {SemanticName = "COLOR", SemanticIndex = 0, Format = DXGI_FORMAT_R32G32B32A32_FLOAT, InputSlot = 0, AlignedByteOffset = 16, InputSlotClass = D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, InstanceDataStepRate = 0}}, NumElements = 2}, IBStripCutValue = D3D12_INDEX_BUFFER_STRIP_CUT_VALUE_DISABLED, PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE, NumRenderTargets = 1, RTVFormats = {DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_UNKNOWN, DXGI_FORMAT_UNKNOWN, DXGI_FORMAT_UNKNOWN, DXGI_FORMAT_UNKNOWN, DXGI_FORMAT_UNKNOWN, DXGI_FORMAT_UNKNOWN, DXGI_FORMAT_UNKNOWN}, DSVFormat = DXGI_FORMAT_UNKNOWN, SampleDesc = {Count = 1, Quality = 0}, NodeMask = 0, CachedPSO = {pCachedBlob = NULL, CachedBlobSizeInBytes = 0}, Flags = D3D12_PIPELINE_STATE_FLAG_NONE}, riid = IID_ID3D12PipelineState, ppPipelineState = &<pPipelineState>) = S_OK
+ID3D12PipelineState::SetName(this = <pPipelineState>, Name = L"PipelineState") = S_OK
+ID3D12Device::CreateCommittedResource(this = <pDevice>, pHeapProperties = &{Type = D3D12_HEAP_TYPE_UPLOAD, CPUPageProperty = D3D12_CPU_PAGE_PROPERTY_UNKNOWN, MemoryPoolPreference = D3D12_MEMORY_POOL_UNKNOWN, CreationNodeMask = 0, VisibleNodeMask = 0}, HeapFlags = D3D12_HEAP_FLAG_NONE, pResourceDesc = &{Dimension = D3D12_RESOURCE_DIMENSION_BUFFER, Alignment = 0, Width = 96, Height = 1, DepthOrArraySize = 1, MipLevels = 1, Format = DXGI_FORMAT_UNKNOWN, SampleDesc = {Count = 1, Quality = 0}, Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR, Flags = D3D12_RESOURCE_FLAG_NONE}, InitialResourceState = D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER | D3D12_RESOURCE_STATE_INDEX_BUFFER | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT | D3D12_RESOURCE_STATE_COPY_SOURCE, pOptimizedClearValue = NULL, riidResource = IID_ID3D12Resource, ppvResource = &<pVertexBuffer>) = S_OK
+ID3D12Resource::SetName(this = <pVertexBuffer>, Name = L"VertexBuffer") = S_OK
+ID3D12Resource::Map(this = <pVertexBuffer>, Subresource = 0, pReadRange = &{Begin = 0, End = 0}, ppData = &<>) = S_OK
+ID3D12Resource::Unmap(this = <pVertexBuffer>, Subresource = 0, pWrittenRange = NULL)
+ID3D12Resource::GetGPUVirtualAddress(this = <pVertexBuffer>) = <VertexBufferAddress>
+ID3D12Device::CreateCommandAllocator(this = <pDevice>, type = D3D12_COMMAND_LIST_TYPE_DIRECT, riid = IID_ID3D12CommandAllocator, ppCommandAllocator = &<pCommandAllocator>) = S_OK
+ID3D12Device::CreateCommandList(this = <pDevice>, nodeMask = 0, type = D3D12_COMMAND_LIST_TYPE_DIRECT, pCommandAllocator = <pCommandAllocator>, pInitialState = NULL, riid = IID_ID3D12GraphicsCommandList, ppCommandList = &<pCommandList>) = S_OK
+ID3D12GraphicsCommandList::SetName(this = <pCommandList>, Name = L"CommandList") = S_OK
+IDXGISwapChain3::GetCurrentBackBufferIndex(this = <pSwapChain>) = 0
+ID3D12DescriptorHeap::GetCPUDescriptorHandleForHeapStart(this = <pRenderTargetViewHeap>) = {ptr = <BackBufferView0>}
+ID3D12GraphicsCommandList::ResourceBarrier(this = <pCommandList>, NumBarriers = 1, pBarriers = &{Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION, Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE, Transition = {pResource = <pBackBuffer0>, Subresource = 4294967295, StateBefore = D3D12_RESOURCE_STATE_COMMON, StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET}})
+ID3D12GraphicsCommandList::OMSetRenderTargets(this = <pCommandList>, NumRenderTargetDescriptors = 1, pRenderTargetDescriptors = &{ptr = <BackBufferView0>}, RTsSingleHandleToDescriptorRange = FALSE, pDepthStencilDescriptor = NULL)
+ID3D12GraphicsCommandList::ClearRenderTargetView(this = <pCommandList>, RenderTargetView = {ptr = <BackBufferView0>}, ColorRGBA = {0.3, 0.1, 0.3, 1}, NumRects = 0, pRects = NULL)
+ID3D12GraphicsCommandList::SetGraphicsRootSignature(this = <pCommandList>, pRootSignature = <pRootSignature>)
+ID3D12GraphicsCommandList::SetPipelineState(this = <pCommandList>, pPipelineState = <pPipelineState>)
+ID3D12GraphicsCommandList::IASetVertexBuffers(this = <pCommandList>, StartSlot = 0, NumViews = 1, pViews = &{BufferLocation = <VertexBufferAddress>, SizeInBytes = 96, StrideInBytes = 32})
+ID3D12GraphicsCommandList::RSSetViewports(this = <pCommandList>, NumViewports = 1, pViewports = &{TopLeftX = 0, TopLeftY = 0, Width = 250, Height = 250, MinDepth = 0, MaxDepth = 1})
+ID3D12GraphicsCommandList::RSSetScissorRects(this = <pCommandList>, NumRects = 1, pRects = &{left = 0, top = 0, right = 250, bottom = 250})
+ID3D12GraphicsCommandList::IASetPrimitiveTopology(this = <pCommandList>, PrimitiveTopology = D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP)
+ID3D12GraphicsCommandList::DrawInstanced(this = <pCommandList>, VertexCountPerInstance = 3, InstanceCount = 1, StartVertexLocation = 0, StartInstanceLocation = 0)
+ID3D12GraphicsCommandList::ResourceBarrier(this = <pCommandList>, NumBarriers = 1, pBarriers = &{Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION, Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE, Transition = {pResource = <pBackBuffer0>, Subresource = 4294967295, StateBefore = D3D12_RESOURCE_STATE_RENDER_TARGET, StateAfter = D3D12_RESOURCE_STATE_COMMON}})
+ID3D12GraphicsCommandList::Close(this = <pCommandList>) = S_OK
+ID3D12CommandQueue::ExecuteCommandLists(this = <pCommandQueue>, NumCommandLists = 1, ppCommandLists = &<pCommandList>)
+<present> IDXGISwapChain1::Present(this = <pSwapChain>, SyncInterval = 0, Flags = 0x0) = <>
+ID3D12Device::CreateFence(this = <pDevice>, InitialValue = 0, Flags = D3D12_FENCE_FLAG_NONE, riid = IID_ID3D12Fence, ppFence = &<pFence>) = S_OK
+ID3D12Fence::SetEventOnCompletion(this = <pFence>, Value = 1, hEvent = <>) = S_OK
+ID3D12CommandQueue::Signal(this = <pCommandQueue>, pFence = <pFence>, Value = 1) = S_OK
+ID3D12Fence::Release(this = <pFence>) = 0
+ID3D12GraphicsCommandList::Release(this = <pCommandList>) = 0
+ID3D12CommandAllocator::Release(this = <pCommandAllocator>) = 0
+ID3D12Resource::Release(this = <pVertexBuffer>) = 0
+ID3D12PipelineState::Release(this = <pPipelineState>) = 0
+ID3D12RootSignature::Release(this = <pRootSignature>) = 0
+ID3DBlob::Release(this = <pRootSignatureBlob>) = 0
+ID3D12Resource::Release(this = <pBackBuffer1>) = <>
+ID3D12Resource::Release(this = <pBackBuffer0>) = <>
+ID3D12DescriptorHeap::Release(this = <pRenderTargetViewHeap>) = 0
+IDXGISwapChain1::Release(this = <pSwapChain>) = 1
+IDXGISwapChain1::Release(this = <pSwapChain>) = 0
+ID3D12CommandQueue::Release(this = <pCommandQueue>) = <>
+ID3D12Device::Release(this = <pDevice>) = <>
+IDXGIAdapter::Release(this = <pAdapter>) = 0
+IDXGIFactory4::Release(this = <pFactory>) = 0

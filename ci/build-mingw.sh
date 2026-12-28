@@ -21,7 +21,10 @@
 #   WINESERVER   wineserver executable (default: wineserver from PATH or
 #                /usr/lib/x86_64-linux-gnu/wine), for the x86 and x86_64 targets
 #   WINEPREFIX   wine prefix (default: $BUILD_DIR/wine), for the x86 and x86_64
-#                targets
+#                targets.  The Direct3D 12 tests use another, $WINEPREFIX-d3d12
+#   VK_LOADER_DRIVERS_SELECT
+#                Vulkan drivers for the Direct3D 12 tests, as file name patterns
+#                (default: lvp_icd*, Mesa's software one)
 #   BUILD_DIR    build directory (default: $PWD/build)
 #   DOWNLOADS    cache directory for downloaded files (default: $PWD/downloads)
 #   COVERAGE     1 to build with code coverage, and report it, with gcovr, in
@@ -74,7 +77,9 @@ host_wineserver=${WINESERVER:-$(PATH=$PATH:/usr/lib/x86_64-linux-gnu/wine comman
 # otherwise WINE resolves the wrappers to the already loaded builtins and
 # nothing gets traced.  (tests/app_driver.py sets the latter too, but only when
 # WINEDLLOVERRIDES is unset.)
-export WINEDLLOVERRIDES="mscoree,mshtml=;d3dcompiler_47=n;opengl32,ddraw,d3d8,d3d9,d3d10,d3d11,dxgi=n,b"
+#
+# In the prefix for the Direct3D 12 tests, d3d12core.dll is vkd3d-proton's.
+export WINEDLLOVERRIDES="mscoree,mshtml=;d3dcompiler_47=n;d3d12core=n,b;opengl32,ddraw,d3d8,d3d9,d3d10,d3d11,d3d12,dxgi=n,b"
 
 export WINEDEBUG="${WINEDEBUG:--all}"
 
@@ -113,6 +118,7 @@ target_wine () {
         wine_arm64=0
         ;;
     esac
+    d3d12=0
     export WINE WINESERVER WINEPREFIX
     $WINE --version
 }
@@ -147,6 +153,57 @@ install_d3dcompiler () {
     for pair in "$@"
     do
         install -m 644 $DOWNLOADS/d3dcompiler/c/Redist/D3D/${pair%%:*}/d3dcompiler_47.dll $WINEPREFIX/drive_c/windows/${pair#*:}/
+    done
+    touch $stamp
+}
+
+# Install vkd3d-proton's Direct3D 12 into the prefix, and DXVK's DXGI, which it
+# needs, for the given architectures, as arch:dir pairs like above.
+#
+# With WINE's own Direct3D 12, the tracer can't track the writes to mapped
+# memory.  WINE's Direct3D 10 and 11 need its own DXGI, hence the separate
+# prefix.  DXVK 3 needs a newer Vulkan driver than Ubuntu 24.04's lavapipe.
+install_vkd3d_proton () {
+    local vkd3dVersion=3.2
+    local vkd3dDigest=48c7bec7ce0846d045d97998a66a9d1a34bc7643ef6dae75a3cb81e810d08d9b
+    local vkd3dArchive=$DOWNLOADS/vkd3d-proton-$vkd3dVersion.tar.zst
+    local dxvkVersion=2.7.1
+    local dxvkDigest=d85ce7c79f57ecd765aaa1b9e7007cb875e6fde9f6d331df799bce73d513ce87
+    local dxvkArchive=$DOWNLOADS/dxvk-$dxvkVersion.tar.gz
+    local stamp=$WINEPREFIX/drive_c/windows/system32/d3d12.vkd3d-proton.$vkd3dVersion.dxvk.$dxvkVersion
+    local pair arch dir
+
+    if [ -f $stamp ]
+    then
+        return
+    fi
+    if [ ! -f $vkd3dArchive ]
+    then
+        curl -fsSL -o $vkd3dArchive https://github.com/HansKristian-Work/vkd3d-proton/releases/download/v$vkd3dVersion/vkd3d-proton-$vkd3dVersion.tar.zst
+    fi
+    if [ ! -f $dxvkArchive ]
+    then
+        curl -fsSL -o $dxvkArchive https://github.com/doitsujin/dxvk/releases/download/v$dxvkVersion/dxvk-$dxvkVersion.tar.gz
+    fi
+    if ! echo "$vkd3dDigest  $vkd3dArchive" | sha256sum -c -
+    then
+        rm -f $vkd3dArchive
+        exit 1
+    fi
+    if ! echo "$dxvkDigest  $dxvkArchive" | sha256sum -c -
+    then
+        rm -f $dxvkArchive
+        exit 1
+    fi
+    tar -xf $vkd3dArchive -C $DOWNLOADS
+    tar -xf $dxvkArchive -C $DOWNLOADS
+    for pair in "$@"
+    do
+        arch=${pair%%:*}
+        dir=$WINEPREFIX/drive_c/windows/${pair#*:}
+        install -m 644 $DOWNLOADS/vkd3d-proton-$vkd3dVersion/$arch/d3d12.dll $DOWNLOADS/vkd3d-proton-$vkd3dVersion/$arch/d3d12core.dll $dir/
+        # DXVK calls it x32
+        install -m 644 $DOWNLOADS/dxvk-$dxvkVersion/${arch/x86/x32}/dxgi.dll $dir/
     done
     touch $stamp
 }
@@ -187,6 +244,16 @@ wine_init () {
         install_d3dcompiler x64:system32 x86:syswow64
     else
         install_d3dcompiler x86:system32
+    fi
+
+    if [ "$d3d12" = 1 ]
+    then
+        if [ -d $WINEPREFIX/drive_c/windows/syswow64 ]
+        then
+            install_vkd3d_proton x64:system32 x86:syswow64
+        else
+            install_vkd3d_proton x86:system32
+        fi
     fi
 
     # Fails if already running, e.g., after an interrupted run
@@ -371,6 +438,8 @@ do
         excluded_tests+=(app_d3d9_map_readonly)
         ;;
     esac
+    # Run below
+    excluded_tests+=('app_d3d12_.*')
     ctest_args=()
     if [ ${#excluded_tests[@]} -gt 0 ]
     then
@@ -379,6 +448,18 @@ do
     coverage_reset $build_dir
     ctest_status=0
     (cd $build_dir && env "${test_env[@]}" ctest --output-on-failure --timeout 300 "${ctest_args[@]}") || ctest_status=$?
+    # vkd3d-proton has no arm64 builds.  With ASan, the application deadlocks when
+    # traced, after creating the device, which is when the tracer hooks the
+    # system's wait functions.
+    if [ "$wine_arm64" = 0 ] && [ "$SANITIZE" != 1 ]
+    then
+        d3d12=1
+        WINEPREFIX=$WINEPREFIX-d3d12
+        wine_init
+        # Otherwise vkd3d-proton writes its shader cache to the current directory
+        test_env+=(VKD3D_SHADER_CACHE_PATH=0 "VK_LOADER_DRIVERS_SELECT=${VK_LOADER_DRIVERS_SELECT:-lvp_icd*}")
+        (cd $build_dir && env "${test_env[@]}" ctest --output-on-failure --timeout 300 --tests-regex '^app_d3d12_' --no-tests=error) || ctest_status=$?
+    fi
     coverage_report $build_dir $target
     test $ctest_status -eq 0
     if [ "$SANITIZE" != 1 ] && [ "${PACKAGE:-false}" = true -o "${GITHUB_ACTIONS:-false}" = true ]

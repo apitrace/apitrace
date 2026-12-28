@@ -91,6 +91,7 @@ class AppDriver(Driver):
         'd3d10_1': 'd3d10_1',
         'd3d11': 'd3d11',
         'd3d11_1': 'd3d11',
+        'd3d12': 'd3d12',
     }
 
     api_replay_map = {
@@ -107,6 +108,7 @@ class AppDriver(Driver):
         'd3d10_1': 'd3dreplay',
         'd3d11': 'd3dreplay',
         'd3d11_1': 'd3dreplay',
+        'd3d12': 'd3dreplay',
     }
 
     def traceApp(self):
@@ -135,7 +137,7 @@ class AppDriver(Driver):
 
         # See https://github.com/apitrace/apitrace/wiki/WINE
         wineDllOverrides = ';'.join([dllName + '=n,b' for dllName in (
-            'opengl32', 'ddraw', 'd3d8', 'd3d9', 'd3d10', 'd3d11', 'dxgi',
+            'opengl32', 'ddraw', 'd3d8', 'd3d9', 'd3d10', 'd3d11', 'd3d12', 'dxgi',
         )])
         emulated = is_emulated_wine(os.path.join(self.cwd or '', self.cmd[0]))
         if emulated and os.path.basename(self.cmd[0]).lower().startswith(('subprocess', 'child')):

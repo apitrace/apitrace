@@ -182,6 +182,12 @@ def checkDownloads(updates):
           pinnedVersion(r'mesaRelease *= *[\'"]?([\d.-]+)', 'ci/build-mingw.sh', 'ci/build-msvc.ps1'),
           github('apitrace/build-mesa/releases/latest')['tag_name'])
 
+    check('vkd3d-proton (`ci/build-mingw.sh`)',
+          pinnedVersion(r'vkd3dVersion=([\d.]+)', 'ci/build-mingw.sh'),
+          github('HansKristian-Work/vkd3d-proton/releases/latest')['tag_name'])
+
+    # Not DXVK, which ci/build-mingw.sh keeps at version 2 for Ubuntu 24.04
+
     versions = json.loads(fetch('https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.cpp/index.json'))['versions']
     check('Windows SDK (`ci/build-mingw.sh`)',
           pinnedVersion(r'sdkVersion=([\d.]+)', 'ci/build-mingw.sh'),
