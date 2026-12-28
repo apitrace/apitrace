@@ -219,6 +219,21 @@ if (WIN32)
 
     find_package (DirectX)
 
+    if (MINGW)
+        include (CheckCXXSourceCompiles)
+        check_cxx_source_compiles ("
+            #include <_mingw.h>
+            #if __MINGW64_VERSION_MAJOR < 13
+            #error
+            #endif
+            int main () { return 0; }"
+            HAVE_MINGW_W64_13
+        )
+        if (NOT HAVE_MINGW_W64_13)
+            message (SEND_ERROR "mingw-w64 13 or later is required, for its DirectX headers.")
+        endif ()
+    endif ()
+
     if (MSVC)
         # Log Windows SDK version
         unset (WINDOWS_SDK_VERSION)

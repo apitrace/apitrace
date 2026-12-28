@@ -39,6 +39,12 @@ import specs.stdapi as stdapi
 def getWrapperInterfaceName(interface):
     return "Wrap" + interface.expr
 
+def returnsStruct(method):
+    type = method.type
+    while isinstance(type, (stdapi.Alias, stdapi.Const)):
+        type = type.type
+    return isinstance(type, stdapi.Struct)
+
 def getPolymorphStructOffset(enumType, type):
     return 'align(sizeof(%s), alignof(%s))' % (enumType, type)
 
@@ -841,7 +847,22 @@ class Tracer:
 
         methods = list(interface.iterMethods())
         for method in methods:
-            print("    " + method.prototype() + " override;")
+            if returnsStruct(method):
+                # GCC and Clang return structs from methods differently from
+                # MSVC, so MinGW's headers return them through an argument.
+                args = ''.join([', %s %s' % (arg.type, arg.name) for arg in method.args])
+                const = ' const' if method.const else ''
+                print('#ifdef WIDL_EXPLICIT_AGGREGATE_RETURNS')
+                print('    %s;' % method.prototype())
+                print('    %s * %s %s(%s *_ret%s)%s override {' % (method.type, method.call, method.name, method.type, args, const))
+                print('        *_ret = %s(%s);' % (method.name, ', '.join([arg.name for arg in method.args])))
+                print('        return _ret;')
+                print('    }')
+                print('#else')
+                print('    %s override;' % method.prototype())
+                print('#endif')
+            else:
+                print("    " + method.prototype() + " override;")
         print()
 
         for type, name, value in self.enumWrapperInterfaceVariables(interface):

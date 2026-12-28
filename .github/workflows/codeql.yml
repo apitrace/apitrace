@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   mingw64:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       security-events: write
@@ -24,9 +24,8 @@ jobs:
         submodules: recursive
     - run: sudo apt-get update -qq
     - run: sudo apt-get install -yqq --no-install-recommends g++-mingw-w64-x86-64 ninja-build cmake python3
-    - run: mkdir dxsdk && wget -q -O - https://github.com/apitrace/dxsdk/archive/master.tar.gz | tar -xz --strip-components=1 -C dxsdk
     - name: cmake
-      run: cmake -S . -B build -G Ninja -C dxsdk/Cache-mingw64.cmake -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchain/mingw64.cmake" -DCMAKE_BUILD_TYPE=Debug -DENABLE_GUI=NO
+      run: cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchain/mingw64.cmake" -DCMAKE_BUILD_TYPE=Debug -DENABLE_GUI=NO
     - uses: github/codeql-action/init@v4
       with:
         languages: c-cpp
@@ -60,7 +59,7 @@ jobs:
         output: sarif
     - name: Drop third-party code's results
       run: |
-        jq '.runs[].results |= map(select(.locations[0].physicalLocation.artifactLocation.uri | test("^(/|file:|dxsdk/|(build/|tests/)?thirdparty/)") | not))' sarif/cpp.sarif > codeql.sarif
+        jq '.runs[].results |= map(select(.locations[0].physicalLocation.artifactLocation.uri | test("^(/|file:|(build/|tests/)?thirdparty/)") | not))' sarif/cpp.sarif > codeql.sarif
         jq -r '.runs[].results[].ruleId' codeql.sarif | sort | uniq -c | sort -rn
     - uses: github/codeql-action/upload-sarif@v4
       with:

@@ -315,15 +315,6 @@ do
     fi
     target_wine $target
     wine_init
-    cache_args=()
-    if test -f dxsdk/Cache-$target.cmake
-    then
-        cache_args=(-C dxsdk/Cache-$target.cmake)
-    else
-        # Headers only: the DirectX SDK has no libraries for arm64, and the
-        # clang targets link against llvm-mingw's.
-        cache_args=(-DDirectX_ROOT_DIR=$PWD/dxsdk)
-    fi
     # From scratch, as CMake doesn't change the compiler of existing build trees
     if [ ! $build_dir/CMakeCache.txt -nt "$0" ] || [ ! $build_dir/CMakeCache.txt -nt ci/dependencies-clang.sh ]
     then
@@ -332,7 +323,6 @@ do
             -B $build_dir \
             -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE=$PWD/cmake/toolchain/$target.cmake \
-            "${cache_args[@]}" \
             "${sanitize_args[@]}" \
             -DCMAKE_BUILD_TYPE=Debug \
             -DCMAKE_COMPILE_WARNING_AS_ERROR=$WERROR \
