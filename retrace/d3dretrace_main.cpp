@@ -47,7 +47,7 @@ static _ZwWaitForMultipleObjects TrueZwWaitForMultipleObjects = (_ZwWaitForMulti
 
 namespace d3dretrace {
 
-    static void retrace_ZwWaitForSingleObject(trace::Call &call) {
+    static void retrace_WaitForSingleObject(trace::Call &call) {
         HANDLE         hHandle    = reinterpret_cast<HANDLE>(call.arg(0).toUInt());
         BOOL           bAlertable = static_cast     <BOOL>  (call.arg(1).toUInt());
         LONGLONG       TimeoutVal = call.arg(2).toArray() ? call.arg(2).toArray()->values[0]->toSInt() : 0;
@@ -56,13 +56,17 @@ namespace d3dretrace {
         {
             auto lock = std::unique_lock<std::mutex>(g_D3D12FenceEventMapMutex);
             auto iter = g_D3D12FenceEventMap.find(hHandle);
+            if (iter == g_D3D12FenceEventMap.end()) {
+                retrace::warning(call) << "unknown event\n";
+                return;
+            }
             hHandle = iter->second;
             g_D3D12FenceEventMap.erase(iter);
         }
         TrueZwWaitForSingleObject(hHandle, bAlertable, pTimeout);
     }
 
-    static void retrace_ZwWaitForMultipleObjects(trace::Call& call) {
+    static void retrace_WaitForMultipleObjects(trace::Call& call) {
         HANDLE Handles[MAXIMUM_WAIT_OBJECTS];
 
         DWORD   nCount          = static_cast<DWORD> (call.arg(0).toUInt());
@@ -79,6 +83,10 @@ namespace d3dretrace {
             auto lock = std::unique_lock<std::mutex>(g_D3D12FenceEventMapMutex);
             for (DWORD i = 0; i < nCount; i++) {
                 auto iter = g_D3D12FenceEventMap.find(Handles[i]);
+                if (iter == g_D3D12FenceEventMap.end()) {
+                    retrace::warning(call) << "unknown event\n";
+                    return;
+                }
                 Handles[i] = iter->second;
                 g_D3D12FenceEventMap.erase(iter);
             }
@@ -88,8 +96,8 @@ namespace d3dretrace {
     }
 
     const retrace::Entry event_callbacks[] = {
-        {"ZwWaitForSingleObject", &retrace_ZwWaitForSingleObject},
-        {"ZwWaitForMultipleObjects", &retrace_ZwWaitForMultipleObjects},
+        {"WaitForSingleObject", &retrace_WaitForSingleObject},
+        {"WaitForMultipleObjects", &retrace_WaitForMultipleObjects},
         {NULL, NULL}
     };
 }
