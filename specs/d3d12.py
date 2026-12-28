@@ -2752,9 +2752,9 @@ ID3D12Device2.methods += [
 ]
 
 ID3D12Device3.methods += [
-    # TODO(Josh): Implement OpenExistingHeapFromAddress, etc properly
-    # Mark all dirty then VirtualProtect their stuff. Yuck.
-    StdMethod(HRESULT, 'OpenExistingHeapFromAddress', [(OpaquePointer(Const(Void)), 'pAddress'), (REFIID, 'riid'), Out(Pointer(ObjPointer(Void)), 'ppvHeap')]),
+    StdMethod(HRESULT, 'OpenExistingHeapFromAddress', [(LinearPointer(Const(Void)), 'pAddress'), (REFIID, 'riid'), Out(Pointer(ObjPointer(Void)), 'ppvHeap')]),
+    # TODO: Support OpenExistingHeapFromFileMapping.  Only the handle is recorded,
+    # not the memory's contents, nor the writes to it.
     StdMethod(HRESULT, 'OpenExistingHeapFromFileMapping', [(HANDLE, 'hFileMapping'), (REFIID, 'riid'), Out(Pointer(ObjPointer(Void)), 'ppvHeap')]),
     StdMethod(HRESULT, 'EnqueueMakeResident', [(D3D12_RESIDENCY_FLAGS, 'Flags'), (UINT, 'NumObjects'), (Array(Const(ObjPointer(ID3D12Pageable)), 'NumObjects'), 'ppObjects'),(ObjPointer(ID3D12Fence), 'pFenceToSignal'), (UINT64, 'FenceValueToSignal')]),
 ]

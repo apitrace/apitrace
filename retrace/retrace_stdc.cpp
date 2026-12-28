@@ -27,6 +27,10 @@
 #include <assert.h>
 #include <string.h>
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 #include <iostream>
 #include <algorithm>
 
@@ -50,6 +54,44 @@ static void retrace_malloc(trace::Call &call) {
 
     retrace::addRegion(call, address, buffer, size);
 }
+
+
+#ifdef _WIN32
+
+static void
+retrace_VirtualAlloc(trace::Call &call)
+{
+    unsigned long long traceAddress = call.arg(0).toUIntPtr();
+    SIZE_T dwSize = call.arg(1).toUInt();
+    DWORD flAllocationType = call.arg(2).toUInt();
+    DWORD flProtect = call.arg(3).toUInt();
+    unsigned long long traceResult = call.ret->toUIntPtr();
+
+    if (!traceResult) {
+        return;
+    }
+
+    if (!(flAllocationType & MEM_RESERVE) && traceAddress) {
+        retrace::warning(call) << "unsupported change of an existing allocation\n";
+        return;
+    }
+
+    // The contents are replayed too, so the memory must be writable
+    if (!(flProtect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE))) {
+        flProtect = PAGE_READWRITE;
+    }
+
+    // The original address might be in use, so let the system choose another
+    void *result = VirtualAlloc(nullptr, dwSize, flAllocationType, flProtect);
+    if (!result) {
+        retrace::warning(call) << "failed to allocate " << dwSize << " bytes\n";
+        return;
+    }
+
+    retrace::addRegion(call, traceResult, result, dwSize);
+}
+
+#endif
 
 
 static void
@@ -120,5 +162,8 @@ retrace_memcpy(trace::Call &call)
 const retrace::Entry retrace::stdc_callbacks[] = {
     {"malloc", &retrace_malloc},
     {"memcpy", &retrace_memcpy},
+#ifdef _WIN32
+    {"VirtualAlloc", &retrace_VirtualAlloc},
+#endif
     {NULL, NULL}
 };

@@ -787,7 +787,7 @@ class Rebuilder(Visitor):
         if pointer_type is pointer.type:
             return pointer
         else:
-            return LinearPointer(pointer_type, self.size)
+            return LinearPointer(pointer_type, pointer.size)
 
     def visitReference(self, reference):
         reference_type = self.visit(reference.type)
