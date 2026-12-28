@@ -238,7 +238,7 @@ jobs:
         persist-credentials: false
         submodules: recursive
     - run: sudo apt-get update -qq
-    - run: sudo apt-get install -yqq --install-recommends ninja-build cmake weston xwayland xwayland-run wine64 7zip python3-pil
+    - run: sudo apt-get install -yqq --install-recommends ninja-build cmake weston xwayland xwayland-run wine64 mesa-vulkan-drivers 7zip zstd python3-pil
     - uses: actions/cache@v6
       with:
         path: downloads

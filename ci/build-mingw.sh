@@ -454,10 +454,8 @@ do
     coverage_reset $build_dir
     ctest_status=0
     (cd $build_dir && env "${test_env[@]}" ctest --output-on-failure --timeout 300 "${ctest_args[@]}") || ctest_status=$?
-    # vkd3d-proton has no arm64 builds.  With ASan, the application deadlocks when
-    # traced, after creating the device, which is when the tracer hooks the
-    # system's wait functions.
-    if [ "$wine_arm64" = 0 ] && [ "$SANITIZE" != 1 ]
+    # vkd3d-proton has no arm64 builds
+    if [ "$wine_arm64" = 0 ]
     then
         d3d12=1
         WINEPREFIX=$WINEPREFIX-d3d12

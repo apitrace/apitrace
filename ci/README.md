@@ -24,8 +24,7 @@ Direct3D 10 and 11 don't work with DXVK's DXGI.
 They need Vulkan, by default Mesa's software driver, lavapipe (`mesa-vulkan-drivers` on Ubuntu).  Set
 `VK_LOADER_DRIVERS_SELECT` to use another, such as `VK_LOADER_DRIVERS_SELECT='radeon_icd*'`.
 
-These tests aren't run on arm64, as vkd3d-proton has no arm64 builds, nor with `SANITIZE=1`, as
-applications then deadlock when traced.
+These tests aren't run on arm64, as vkd3d-proton has no arm64 builds.
 
 ## Testing arm64 Windows binaries
 
