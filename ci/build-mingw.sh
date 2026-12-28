@@ -54,6 +54,10 @@ else
     WERROR=${WERROR:-1}
 fi
 
+# Unlike its clients, wineserver doesn't raise the limit of open files, and tests
+# running in parallel can need more than the usual 1024
+ulimit -Sn "$(ulimit -Hn)"
+
 test ! -d /usr/lib/ccache || export PATH="/usr/lib/ccache:$PATH"
 
 BUILD_DIR=${BUILD_DIR:-$PWD/build}
