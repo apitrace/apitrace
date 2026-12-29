@@ -32,10 +32,6 @@
 #include <string.h>
 
 
-uint32_t
-hashBlock(const void *p);
-
-
 class MemoryShadow
 {
     size_t size = 0;

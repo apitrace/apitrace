@@ -43,17 +43,29 @@
 
 #  define HAVE_SSE2
 
-// TODO: Detect and leverage SSE 4.1 and 4.2 at runtime
+#  include <nmmintrin.h>
+#  ifdef _MSC_VER
+#    include <intrin.h>
+#  else
+#    include <cpuid.h>
+#  endif
 
 #endif
 
 
-#if defined(HAVE_SSE42)
-#  include <nmmintrin.h>
-#elif defined(HAVE_SSE41)
-#  include <smmintrin.h>
-#elif defined(HAVE_SSE2)
-#  include <emmintrin.h>
+// Blocks may extend beyond the mapped memory, as MemoryShadow::cover rounds it
+// to whole blocks, so don't let Address Sanitizer complain about it.
+#if defined(_MSC_VER) && !defined(__clang__)
+#  define NO_SANITIZE_ADDRESS __declspec(no_sanitize_address)
+#else
+#  define NO_SANITIZE_ADDRESS __attribute__((no_sanitize_address))
+#endif
+
+// MSVC doesn't need to be told which instructions a function can use.
+#if defined(_MSC_VER) && !defined(__clang__)
+#  define TARGET_SSE42
+#else
+#  define TARGET_SSE42 __attribute__((target("sse4.2")))
 #endif
 
 
@@ -78,28 +90,69 @@ rAlignPtr(T *p, uintptr_t alignment)
 
 #ifdef HAVE_SSE2
 
-#ifdef HAVE_SSE41
-    #define mm_stream_load_si128 _mm_stream_load_si128
-    #define mm_extract_epi32_0(x) _mm_extract_epi32(x, 0)
-    #define mm_extract_epi32_1(x) _mm_extract_epi32(x, 1)
-    #define mm_extract_epi32_2(x) _mm_extract_epi32(x, 2)
-    #define mm_extract_epi32_3(x) _mm_extract_epi32(x, 3)
-#else /* !HAVE_SSE41 */
-    #define mm_stream_load_si128 _mm_load_si128
-    #define mm_extract_epi32_0(x) _mm_cvtsi128_si32(x)
-    #define mm_extract_epi32_1(x) _mm_cvtsi128_si32(_mm_shuffle_epi32(x,_MM_SHUFFLE(1,1,1,1)))
-    #define mm_extract_epi32_2(x) _mm_cvtsi128_si32(_mm_shuffle_epi32(x,_MM_SHUFFLE(2,2,2,2)))
-    #define mm_extract_epi32_3(x) _mm_cvtsi128_si32(_mm_shuffle_epi32(x,_MM_SHUFFLE(3,3,3,3)))
-#endif /* !HAVE_SSE41 */
 
-#ifdef HAVE_SSE42
+static bool
+haveSSE42(void)
+{
+    // The bit is the same as in GCC's bit_SSE4_2
+    const unsigned SSE42 = 1 << 20;
+#ifdef _MSC_VER
+    int regs[4];
+    __cpuid(regs, 1);
+    return regs[2] & SSE42;
+#else
+    unsigned eax, ebx, ecx, edx;
+    return __get_cpuid(1, &eax, &ebx, &ecx, &edx) && (ecx & SSE42);
+#endif
+}
 
-#define mm_crc32_u32 _mm_crc32_u32
 
-#else /* !HAVE_SSE42 */
+TARGET_SSE42
+static inline uint32_t
+crc32_m128i(uint32_t crc, __m128i m)
+{
+#if defined(__x86_64__) || defined(_M_AMD64)
+    crc = (uint32_t)_mm_crc32_u64(crc, _mm_cvtsi128_si64(m));
+    crc = (uint32_t)_mm_crc32_u64(crc, _mm_extract_epi64(m, 1));
+#else
+    crc = _mm_crc32_u32(crc, _mm_cvtsi128_si32(m));
+    crc = _mm_crc32_u32(crc, _mm_extract_epi32(m, 1));
+    crc = _mm_crc32_u32(crc, _mm_extract_epi32(m, 2));
+    crc = _mm_crc32_u32(crc, _mm_extract_epi32(m, 3));
+#endif
+    return crc;
+}
+
+
+NO_SANITIZE_ADDRESS
+TARGET_SSE42
+static uint32_t
+hashBlockSSE42(const void *p)
+{
+    __m128i *q = (__m128i *)(void *)p;
+
+    uint32_t crc = ~0U;
+
+    for (unsigned c = BLOCK_SIZE / (4 * sizeof *q); c; --c) {
+        // Drivers often return write-combined memory.  Reading it is very slow,
+        // except with streaming loads of whole cache lines.
+        __m128i m0 = _mm_stream_load_si128(q++);
+        __m128i m1 = _mm_stream_load_si128(q++);
+        __m128i m2 = _mm_stream_load_si128(q++);
+        __m128i m3 = _mm_stream_load_si128(q++);
+
+        crc = crc32_m128i(crc, m0);
+        crc = crc32_m128i(crc, m1);
+        crc = crc32_m128i(crc, m2);
+        crc = crc32_m128i(crc, m3);
+    }
+
+    return ~crc;
+}
+
 
 static inline uint32_t
-mm_crc32_u32(uint32_t crc, uint32_t current)
+crc32_u32(uint32_t crc, uint32_t current)
 {
     uint32_t one = current ^ crc;
     crc  = crc32c_8x256_table[0][ one >> 24        ] ^
@@ -109,68 +162,44 @@ mm_crc32_u32(uint32_t crc, uint32_t current)
     return crc;
 }
 
-#endif /* !HAVE_SSE42 */
+
+NO_SANITIZE_ADDRESS
+static uint32_t
+hashBlockSSE2(const void *p)
+{
+    const __m128i *q = (const __m128i *)p;
+
+    uint32_t crc = ~0U;
+
+    for (unsigned c = BLOCK_SIZE / sizeof *q; c; --c) {
+        __m128i m = _mm_load_si128(q++);
+
+        crc = crc32_u32(crc, _mm_cvtsi128_si32(m));
+        crc = crc32_u32(crc, _mm_cvtsi128_si32(_mm_shuffle_epi32(m, _MM_SHUFFLE(1,1,1,1))));
+        crc = crc32_u32(crc, _mm_cvtsi128_si32(_mm_shuffle_epi32(m, _MM_SHUFFLE(2,2,2,2))));
+        crc = crc32_u32(crc, _mm_cvtsi128_si32(_mm_shuffle_epi32(m, _MM_SHUFFLE(3,3,3,3))));
+    }
+
+    return ~crc;
+}
+
 
 #endif /* HAVE_SSE2 */
 
 
-// Blocks may extend beyond the mapped memory, as MemoryShadow::cover rounds it
-// to whole blocks, so don't let Address Sanitizer complain about it.
-#if defined(_MSC_VER) && !defined(__clang__)
-__declspec(no_sanitize_address)
-#else
-__attribute__((no_sanitize_address))
-#endif
-uint32_t
+// CRC-32C of a block.  All implementations give the same result.
+NO_SANITIZE_ADDRESS
+static uint32_t
 hashBlock(const void *p)
 {
     assert((uintptr_t)p % BLOCK_SIZE == 0);
 
-    uint32_t crc;
-
 #ifdef HAVE_SSE2
-    crc = 0;
-
-    __m128i *q = (__m128i *)(void *)p;
-
-    crc = ~crc;
-
-    for (unsigned c = BLOCK_SIZE / (4 * sizeof *q); c; --c) {
-        __m128i m0 = mm_stream_load_si128(q++);
-        __m128i m1 = mm_stream_load_si128(q++);
-        __m128i m2 = mm_stream_load_si128(q++);
-        __m128i m3 = mm_stream_load_si128(q++);
-
-        crc = mm_crc32_u32(crc, mm_extract_epi32_0(m0));
-        crc = mm_crc32_u32(crc, mm_extract_epi32_1(m0));
-        crc = mm_crc32_u32(crc, mm_extract_epi32_2(m0));
-        crc = mm_crc32_u32(crc, mm_extract_epi32_3(m0));
-
-        crc = mm_crc32_u32(crc, mm_extract_epi32_0(m1));
-        crc = mm_crc32_u32(crc, mm_extract_epi32_1(m1));
-        crc = mm_crc32_u32(crc, mm_extract_epi32_2(m1));
-        crc = mm_crc32_u32(crc, mm_extract_epi32_3(m1));
-
-        crc = mm_crc32_u32(crc, mm_extract_epi32_0(m2));
-        crc = mm_crc32_u32(crc, mm_extract_epi32_1(m2));
-        crc = mm_crc32_u32(crc, mm_extract_epi32_2(m2));
-        crc = mm_crc32_u32(crc, mm_extract_epi32_3(m2));
-
-        crc = mm_crc32_u32(crc, mm_extract_epi32_0(m3));
-        crc = mm_crc32_u32(crc, mm_extract_epi32_1(m3));
-        crc = mm_crc32_u32(crc, mm_extract_epi32_2(m3));
-        crc = mm_crc32_u32(crc, mm_extract_epi32_3(m3));
-    }
-
-    crc = ~crc;
-
-#else /* !HAVE_SSE2 */
-
-    crc = crc32c_8bytes(p, BLOCK_SIZE);
-
+    static const bool sse42 = haveSSE42();
+    return sse42 ? hashBlockSSE42(p) : hashBlockSSE2(p);
+#else
+    return crc32c_8bytes(p, BLOCK_SIZE);
 #endif
-
-    return crc;
 }
 
 

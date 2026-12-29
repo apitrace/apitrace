@@ -83,6 +83,11 @@ target_link_libraries (trace PUBLIC
     crc32c
 )
 
+if (BUILD_TESTING)
+    add_gtest (memtrace_test memtrace_test.cpp)
+    target_link_libraries (memtrace_test PRIVATE crc32c)
+endif ()
+
 # Code shared across all OpenGL variants
 add_convenience_library (gltrace_common
     glcaps.cpp

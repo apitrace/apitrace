@@ -31,7 +31,6 @@ option (ENABLE_EGL "Enable EGL support." ON)
 
 option (ENABLE_WAFFLE "Enable WAFFLE support." OFF)
 
-option (ENABLE_SSE42 "Enable SSE 4.2 intrinsics." OFF)
 
 option (ENABLE_FRAME_POINTER "Disable frame pointer omission" ON)
 
@@ -411,13 +410,6 @@ else ()
             else ()
                 add_compile_options (-mincoming-stack-boundary=2)
             endif ()
-        endif ()
-
-        if (ENABLE_SSE42)
-            if (CMAKE_CXX_COMPILER_ID STREQUAL GNU)
-                add_compile_options (-msse4.2)
-            endif ()
-            add_compile_definitions (HAVE_SSE42)
         endif ()
     endif ()
 
