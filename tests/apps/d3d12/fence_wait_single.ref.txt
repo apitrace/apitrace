@@ -1,0 +1,13 @@
+//!fence_wait single
+CreateDXGIFactory1(riid = IID_IDXGIFactory4, ppFactory = &<pFactory>) = S_OK
+ID3D12Device::CreateFence(this = <pDevice>, InitialValue = 0, Flags = D3D12_FENCE_FLAG_NONE, riid = IID_ID3D12Fence, ppFence = &<pFence>) = S_OK
+ID3D12Fence::SetEventOnCompletion(this = <pFence>, Value = 1, hEvent = <hEvent>) = S_OK
+ID3D12CommandQueue::Signal(this = <pCommandQueue>, pFence = <pFence>, Value = 1) = S_OK
+WaitForSingleObject(hHandle = <hEvent>, bAlertable = FALSE, pTimeout = {-600000000}) = 0
+ID3D12Fence::SetEventOnCompletion(this = <pFence>, Value = 2, hEvent = <hEvent>) = S_OK
+ID3D12CommandQueue::Signal(this = <pCommandQueue>, pFence = <pFence>, Value = 2) = S_OK
+WaitForSingleObject(hHandle = <hEvent>, bAlertable = TRUE, pTimeout = {-600010000}) = 0
+ID3D12Fence::SetEventOnCompletion(this = <pFence>, Value = 3, hEvent = <hEvent>) = S_OK
+ID3D12CommandQueue::Signal(this = <pCommandQueue>, pFence = <pFence>, Value = 3) = S_OK
+WaitForSingleObject(hHandle = <hEvent>, bAlertable = FALSE, pTimeout = NULL) = 0
+ID3D12Fence::Release(this = <pFence>) = 0

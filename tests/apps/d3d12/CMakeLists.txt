@@ -10,6 +10,7 @@ link_libraries (
 set (api d3d12)
 
 set (targets
+    fence_wait
     map_buffer
     tri
 )
