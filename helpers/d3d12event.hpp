@@ -119,22 +119,27 @@ static void _setup_event_hooking()
 /*
  * On WOW64 the ntdll Zw* stubs dispatch through a WOW64 transition thunk
  * whose instructions Detours cannot safely relocate.  Hook one layer up
- * instead, at the plain (non-Ex) Win32 wait APIs, which have ordinary,
- * relocatable prologues.  This only catches the non-alertable
- * WaitForSingleObject/WaitForMultipleObjects calls that the D3D12
- * fence-wait pattern actually uses; *Ex variants go untraced.
+ * instead, at the Win32 wait APIs, which have ordinary, relocatable
+ * prologues.
  *
  * ZwWaitForSingleObject/ZwWaitForMultipleObjects's NTSTATUS results
  * (STATUS_WAIT_0, STATUS_ABANDONED_WAIT_0, STATUS_TIMEOUT) are numerically
  * identical to the Win32 WAIT_OBJECT_0/WAIT_ABANDONED/WAIT_TIMEOUT they're
- * built from, so they can be returned as-is without translation.
+ * built from, as is STATUS_USER_APC to WAIT_IO_COMPLETION, so they can be
+ * returned as-is without translation.
  */
 
 using _WaitForSingleObject = DWORD(WINAPI *)(HANDLE hHandle, DWORD dwMilliseconds);
 static _WaitForSingleObject TrueWaitForSingleObject = (_WaitForSingleObject) GetProcAddress(GetModuleHandleA("kernel32"), "WaitForSingleObject");
 
+using _WaitForSingleObjectEx = DWORD(WINAPI *)(HANDLE hHandle, DWORD dwMilliseconds, BOOL bAlertable);
+static _WaitForSingleObjectEx TrueWaitForSingleObjectEx = (_WaitForSingleObjectEx) GetProcAddress(GetModuleHandleA("kernel32"), "WaitForSingleObjectEx");
+
 using _WaitForMultipleObjects = DWORD(WINAPI *)(DWORD nCount, const HANDLE* lpHandles, BOOL bWaitAll, DWORD dwMilliseconds);
 static _WaitForMultipleObjects TrueWaitForMultipleObjects = (_WaitForMultipleObjects) GetProcAddress(GetModuleHandleA("kernel32"), "WaitForMultipleObjects");
+
+using _WaitForMultipleObjectsEx = DWORD(WINAPI *)(DWORD nCount, const HANDLE* lpHandles, BOOL bWaitAll, DWORD dwMilliseconds, BOOL bAlertable);
+static _WaitForMultipleObjectsEx TrueWaitForMultipleObjectsEx = (_WaitForMultipleObjectsEx) GetProcAddress(GetModuleHandleA("kernel32"), "WaitForMultipleObjectsEx");
 
 static inline PLARGE_INTEGER _millisecondsToRelativeTimeout(DWORD dwMilliseconds, LARGE_INTEGER& timeout)
 {
@@ -147,26 +152,38 @@ static inline PLARGE_INTEGER _millisecondsToRelativeTimeout(DWORD dwMilliseconds
 
 namespace D3D12EventHooks
 {
-    DWORD WINAPI D3D12WaitForSingleObject(HANDLE hHandle, DWORD dwMilliseconds)
+    // One of these APIs might call another, but only the first finds the events.
+
+    DWORD WINAPI D3D12WaitForSingleObjectEx(HANDLE hHandle, DWORD dwMilliseconds, BOOL bAlertable)
     {
         if (!_takeFenceEvent(hHandle))
-            return TrueWaitForSingleObject(hHandle, dwMilliseconds);
+            return TrueWaitForSingleObjectEx(hHandle, dwMilliseconds, bAlertable);
 
         LARGE_INTEGER timeout;
         PLARGE_INTEGER pTimeout = _millisecondsToRelativeTimeout(dwMilliseconds, timeout);
-        return static_cast<DWORD>(trace::fakeWaitForSingleObject(hHandle, FALSE, pTimeout));
+        return static_cast<DWORD>(trace::fakeWaitForSingleObject(hHandle, bAlertable, pTimeout));
     }
 
-    DWORD WINAPI D3D12WaitForMultipleObjects(DWORD nCount, const HANDLE* lpHandles, BOOL bWaitAll, DWORD dwMilliseconds)
+    DWORD WINAPI D3D12WaitForSingleObject(HANDLE hHandle, DWORD dwMilliseconds)
+    {
+        return D3D12WaitForSingleObjectEx(hHandle, dwMilliseconds, FALSE);
+    }
+
+    DWORD WINAPI D3D12WaitForMultipleObjectsEx(DWORD nCount, const HANDLE* lpHandles, BOOL bWaitAll, DWORD dwMilliseconds, BOOL bAlertable)
     {
         HANDLE fakeHandles[MAXIMUM_WAIT_OBJECTS];
         DWORD fakeCount = _takeFenceEvents(nCount, lpHandles, fakeHandles);
         if (fakeCount == 0)
-            return TrueWaitForMultipleObjects(nCount, lpHandles, bWaitAll, dwMilliseconds);
+            return TrueWaitForMultipleObjectsEx(nCount, lpHandles, bWaitAll, dwMilliseconds, bAlertable);
 
         LARGE_INTEGER timeout;
         PLARGE_INTEGER pTimeout = _millisecondsToRelativeTimeout(dwMilliseconds, timeout);
-        return static_cast<DWORD>(trace::fakeWaitForMultipleObjects(nCount, lpHandles, fakeCount, fakeHandles, !bWaitAll, FALSE, pTimeout));
+        return static_cast<DWORD>(trace::fakeWaitForMultipleObjects(nCount, lpHandles, fakeCount, fakeHandles, !bWaitAll, bAlertable, pTimeout));
+    }
+
+    DWORD WINAPI D3D12WaitForMultipleObjects(DWORD nCount, const HANDLE* lpHandles, BOOL bWaitAll, DWORD dwMilliseconds)
+    {
+        return D3D12WaitForMultipleObjectsEx(nCount, lpHandles, bWaitAll, dwMilliseconds, FALSE);
     }
 }
 
@@ -179,7 +196,13 @@ static void _setup_event_hooking()
     DetourUpdateThread(GetCurrentThread());
     error = DetourAttach(reinterpret_cast<PVOID*>(&TrueWaitForSingleObject), reinterpret_cast<PVOID>(D3D12EventHooks::D3D12WaitForSingleObject));
     if (error == NO_ERROR) {
+        error = DetourAttach(reinterpret_cast<PVOID*>(&TrueWaitForSingleObjectEx), reinterpret_cast<PVOID>(D3D12EventHooks::D3D12WaitForSingleObjectEx));
+    }
+    if (error == NO_ERROR) {
         error = DetourAttach(reinterpret_cast<PVOID*>(&TrueWaitForMultipleObjects), reinterpret_cast<PVOID>(D3D12EventHooks::D3D12WaitForMultipleObjects));
+    }
+    if (error == NO_ERROR) {
+        error = DetourAttach(reinterpret_cast<PVOID*>(&TrueWaitForMultipleObjectsEx), reinterpret_cast<PVOID>(D3D12EventHooks::D3D12WaitForMultipleObjectsEx));
     }
     if (error == NO_ERROR) {
         DetourTransactionCommit();
