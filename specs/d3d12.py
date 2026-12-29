@@ -56,6 +56,9 @@ ID3D12GraphicsCommandList4 = Interface('ID3D12GraphicsCommandList4', ID3D12Graph
 ID3D12GraphicsCommandList5 = Interface('ID3D12GraphicsCommandList5', ID3D12GraphicsCommandList4)
 ID3D12GraphicsCommandList6 = Interface('ID3D12GraphicsCommandList6', ID3D12GraphicsCommandList5)
 ID3D12GraphicsCommandList7 = Interface('ID3D12GraphicsCommandList7', ID3D12GraphicsCommandList6)
+ID3D12GraphicsCommandList8 = Interface('ID3D12GraphicsCommandList8', ID3D12GraphicsCommandList7)
+ID3D12GraphicsCommandList9 = Interface('ID3D12GraphicsCommandList9', ID3D12GraphicsCommandList8)
+ID3D12GraphicsCommandList10 = Interface('ID3D12GraphicsCommandList10', ID3D12GraphicsCommandList9)
 ID3D12CommandQueue = Interface('ID3D12CommandQueue', ID3D12Pageable)
 ID3D12PipelineLibrary = Interface('ID3D12PipelineLibrary', ID3D12DeviceChild)
 ID3D12PipelineLibrary1 = Interface('ID3D12PipelineLibrary1', ID3D12PipelineLibrary)
@@ -83,6 +86,10 @@ ID3D12Device7 = Interface('ID3D12Device7', ID3D12Device6)
 ID3D12Device8 = Interface('ID3D12Device8', ID3D12Device7)
 ID3D12Device9 = Interface('ID3D12Device9', ID3D12Device8)
 ID3D12Device10 = Interface('ID3D12Device10', ID3D12Device9)
+ID3D12Device11 = Interface('ID3D12Device11', ID3D12Device10)
+ID3D12Device12 = Interface('ID3D12Device12', ID3D12Device11)
+ID3D12Device13 = Interface('ID3D12Device13', ID3D12Device12)
+ID3D12Device14 = Interface('ID3D12Device14', ID3D12Device13)
 
 D3D12_GPU_VIRTUAL_ADDRESS = Alias('D3D12_GPU_VIRTUAL_ADDRESS', UINT64)
 
@@ -320,6 +327,25 @@ D3D12_DEPTH_STENCIL_DESC1 = Struct('D3D12_DEPTH_STENCIL_DESC1', [
     (BOOL, 'DepthBoundsTestEnable'),
 ])
 
+D3D12_DEPTH_STENCILOP_DESC1 = Struct('D3D12_DEPTH_STENCILOP_DESC1', [
+    (D3D12_STENCIL_OP, 'StencilFailOp'),
+    (D3D12_STENCIL_OP, 'StencilDepthFailOp'),
+    (D3D12_STENCIL_OP, 'StencilPassOp'),
+    (D3D12_COMPARISON_FUNC, 'StencilFunc'),
+    (UINT8, 'StencilReadMask'),
+    (UINT8, 'StencilWriteMask'),
+])
+
+D3D12_DEPTH_STENCIL_DESC2 = Struct('D3D12_DEPTH_STENCIL_DESC2', [
+    (BOOL, 'DepthEnable'),
+    (D3D12_DEPTH_WRITE_MASK, 'DepthWriteMask'),
+    (D3D12_COMPARISON_FUNC, 'DepthFunc'),
+    (BOOL, 'StencilEnable'),
+    (D3D12_DEPTH_STENCILOP_DESC1, 'FrontFace'),
+    (D3D12_DEPTH_STENCILOP_DESC1, 'BackFace'),
+    (BOOL, 'DepthBoundsTestEnable'),
+])
+
 D3D12_BLEND = Enum('D3D12_BLEND', [
     'D3D12_BLEND_ZERO',
     'D3D12_BLEND_ONE',
@@ -413,6 +439,40 @@ D3D12_RASTERIZER_DESC = Struct('D3D12_RASTERIZER_DESC', [
     (D3D12_CONSERVATIVE_RASTERIZATION_MODE, 'ConservativeRaster'),
 ])
 
+D3D12_RASTERIZER_DESC1 = Struct('D3D12_RASTERIZER_DESC1', [
+    (D3D12_FILL_MODE, 'FillMode'),
+    (D3D12_CULL_MODE, 'CullMode'),
+    (BOOL, 'FrontCounterClockwise'),
+    (FLOAT, 'DepthBias'),
+    (FLOAT, 'DepthBiasClamp'),
+    (FLOAT, 'SlopeScaledDepthBias'),
+    (BOOL, 'DepthClipEnable'),
+    (BOOL, 'MultisampleEnable'),
+    (BOOL, 'AntialiasedLineEnable'),
+    (UINT, 'ForcedSampleCount'),
+    (D3D12_CONSERVATIVE_RASTERIZATION_MODE, 'ConservativeRaster'),
+])
+
+D3D12_LINE_RASTERIZATION_MODE = Enum('D3D12_LINE_RASTERIZATION_MODE', [
+    'D3D12_LINE_RASTERIZATION_MODE_ALIASED',
+    'D3D12_LINE_RASTERIZATION_MODE_ALPHA_ANTIALIASED',
+    'D3D12_LINE_RASTERIZATION_MODE_QUADRILATERAL_WIDE',
+    'D3D12_LINE_RASTERIZATION_MODE_QUADRILATERAL_NARROW',
+])
+
+D3D12_RASTERIZER_DESC2 = Struct('D3D12_RASTERIZER_DESC2', [
+    (D3D12_FILL_MODE, 'FillMode'),
+    (D3D12_CULL_MODE, 'CullMode'),
+    (BOOL, 'FrontCounterClockwise'),
+    (FLOAT, 'DepthBias'),
+    (FLOAT, 'DepthBiasClamp'),
+    (FLOAT, 'SlopeScaledDepthBias'),
+    (BOOL, 'DepthClipEnable'),
+    (D3D12_LINE_RASTERIZATION_MODE, 'LineRasterizationMode'),
+    (UINT, 'ForcedSampleCount'),
+    (D3D12_CONSERVATIVE_RASTERIZATION_MODE, 'ConservativeRaster'),
+])
+
 D3D12_SHADER_BYTECODE = Struct('D3D12_SHADER_BYTECODE', [
     (Blob(Const(Void), '{self}.BytecodeLength'), 'pShaderBytecode'),
     (SIZE_T, 'BytecodeLength'),
@@ -445,6 +505,8 @@ D3D12_CACHED_PIPELINE_STATE = Struct('D3D12_CACHED_PIPELINE_STATE', [
 D3D12_PIPELINE_STATE_FLAGS = EnumFlags('D3D12_PIPELINE_STATE_FLAGS', [
     'D3D12_PIPELINE_STATE_FLAG_NONE',
     'D3D12_PIPELINE_STATE_FLAG_TOOL_DEBUG',
+    'D3D12_PIPELINE_STATE_FLAG_DYNAMIC_DEPTH_BIAS',
+    'D3D12_PIPELINE_STATE_FLAG_DYNAMIC_INDEX_BUFFER_STRIP_CUT',
 ])
 
 D3D12_GRAPHICS_PIPELINE_STATE_DESC = Struct('D3D12_GRAPHICS_PIPELINE_STATE_DESC', [
@@ -518,6 +580,12 @@ D3D12_FEATURE = Enum('D3D12_FEATURE', [
     'D3D12_FEATURE_D3D12_OPTIONS16',
     'D3D12_FEATURE_D3D12_OPTIONS17',
     'D3D12_FEATURE_D3D12_OPTIONS18',
+    'D3D12_FEATURE_D3D12_OPTIONS19',
+    'D3D12_FEATURE_D3D12_OPTIONS20',
+    'D3D12_FEATURE_PREDICATION',
+    'D3D12_FEATURE_PLACED_RESOURCE_SUPPORT_INFO',
+    'D3D12_FEATURE_HARDWARE_COPY',
+    'D3D12_FEATURE_D3D12_OPTIONS21',
 ])
 
 D3D12_SHADER_MIN_PRECISION_SUPPORT = EnumFlags('D3D12_SHADER_MIN_PRECISION_SUPPORT', [
@@ -1322,6 +1390,29 @@ D3D12_SAMPLER_DESC = Struct('D3D12_SAMPLER_DESC', [
     (FLOAT, 'MaxLOD'),
 ])
 
+D3D12_SAMPLER_FLAGS = EnumFlags('D3D12_SAMPLER_FLAGS', [
+    'D3D12_SAMPLER_FLAG_NONE',
+    'D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR',
+    'D3D12_SAMPLER_FLAG_NON_NORMALIZED_COORDINATES',
+])
+
+D3D12_SAMPLER_DESC2 = Struct('D3D12_SAMPLER_DESC2', [
+    (D3D12_FILTER, 'Filter'),
+    (D3D12_TEXTURE_ADDRESS_MODE, 'AddressU'),
+    (D3D12_TEXTURE_ADDRESS_MODE, 'AddressV'),
+    (D3D12_TEXTURE_ADDRESS_MODE, 'AddressW'),
+    (FLOAT, 'MipLODBias'),
+    (UINT, 'MaxAnisotropy'),
+    (D3D12_COMPARISON_FUNC, 'ComparisonFunc'),
+    (Union('({self}.Flags & D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR ? 1 : 0)', [
+        ('0', Array(FLOAT, 4), 'FloatBorderColor'),
+        ('1', Array(UINT, 4), 'UintBorderColor'),
+    ]), None),
+    (FLOAT, 'MinLOD'),
+    (FLOAT, 'MaxLOD'),
+    (D3D12_SAMPLER_FLAGS, 'Flags'),
+])
+
 D3D12_BUFFER_UAV_FLAGS = EnumFlags('D3D12_BUFFER_UAV_FLAGS', [
     'D3D12_BUFFER_UAV_FLAG_NONE',
     'D3D12_BUFFER_UAV_FLAG_RAW',
@@ -1939,6 +2030,9 @@ D3D12_PIPELINE_STATE_SUBOBJECT_TYPE = Enum('D3D12_PIPELINE_STATE_SUBOBJECT_TYPE'
     'D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_VIEW_INSTANCING',
     'D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_AS',
     'D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_MS',
+    'D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_DEPTH_STENCIL2',
+    'D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_RASTERIZER1',
+    'D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_RASTERIZER2',
     'D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_MAX_VALID',
 ])
 
@@ -1989,6 +2083,9 @@ D3D12_PIPELINE_STATE_STREAM = Polymorphic('_getStateStreamType(_blob_ptr)', [
     ('D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_VIEW_INSTANCING', Pointer(D3D12_VIEW_INSTANCING_DESC)),
     ('D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_AS', Pointer(D3D12_SHADER_BYTECODE)),
     ('D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_MS', Pointer(D3D12_SHADER_BYTECODE)),
+    ('D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_DEPTH_STENCIL2', Pointer(D3D12_DEPTH_STENCIL_DESC2)),
+    ('D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_RASTERIZER1', Pointer(D3D12_RASTERIZER_DESC1)),
+    ('D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_RASTERIZER2', Pointer(D3D12_RASTERIZER_DESC2)),
 ], None, contextLess=False, stream=True, streamEnum=D3D12_PIPELINE_STATE_SUBOBJECT_TYPE, streamSize='pDesc->SizeInBytes', streamAlignment='sizeof(void*)')
 
 D3D12_PIPELINE_STATE_STREAM_DESC = Struct('D3D12_PIPELINE_STATE_STREAM_DESC', [
@@ -2416,6 +2513,76 @@ D3D12_GPU_VIRTUAL_ADDRESS_RANGE_AND_STRIDE = Struct('D3D12_GPU_VIRTUAL_ADDRESS_R
     (D3D12_GPU_VIRTUAL_ADDRESS, 'StartAddress'),
     (UINT64, 'SizeInBytes'),
     (UINT64, 'StrideInBytes'),
+])
+
+D3D12_PROGRAM_TYPE = Enum('D3D12_PROGRAM_TYPE', [
+    'D3D12_PROGRAM_TYPE_GENERIC_PIPELINE',
+    'D3D12_PROGRAM_TYPE_RAYTRACING_PIPELINE',
+    'D3D12_PROGRAM_TYPE_WORK_GRAPH',
+])
+
+D3D12_PROGRAM_IDENTIFIER = Struct('D3D12_PROGRAM_IDENTIFIER', [
+    (Array(UINT64, 4), 'OpaqueData'),
+])
+
+D3D12_SET_GENERIC_PIPELINE_DESC = Struct('D3D12_SET_GENERIC_PIPELINE_DESC', [
+    (D3D12_PROGRAM_IDENTIFIER, 'ProgramIdentifier'),
+])
+
+D3D12_SET_RAYTRACING_PIPELINE_DESC = Struct('D3D12_SET_RAYTRACING_PIPELINE_DESC', [
+    (D3D12_PROGRAM_IDENTIFIER, 'ProgramIdentifier'),
+])
+
+D3D12_SET_WORK_GRAPH_FLAGS = EnumFlags('D3D12_SET_WORK_GRAPH_FLAGS', [
+    'D3D12_SET_WORK_GRAPH_FLAG_NONE',
+    'D3D12_SET_WORK_GRAPH_FLAG_INITIALIZE',
+])
+
+D3D12_SET_WORK_GRAPH_DESC = Struct('D3D12_SET_WORK_GRAPH_DESC', [
+    (D3D12_PROGRAM_IDENTIFIER, 'ProgramIdentifier'),
+    (D3D12_SET_WORK_GRAPH_FLAGS, 'Flags'),
+    (D3D12_GPU_VIRTUAL_ADDRESS_RANGE, 'BackingMemory'),
+    (D3D12_GPU_VIRTUAL_ADDRESS_RANGE_AND_STRIDE, 'NodeLocalRootArgumentsTable'),
+])
+
+D3D12_SET_PROGRAM_DESC = Struct('D3D12_SET_PROGRAM_DESC', [
+    (D3D12_PROGRAM_TYPE, 'Type'),
+    (Union('{self}.Type', [
+        ('D3D12_PROGRAM_TYPE_GENERIC_PIPELINE', D3D12_SET_GENERIC_PIPELINE_DESC, 'GenericPipeline'),
+        ('D3D12_PROGRAM_TYPE_RAYTRACING_PIPELINE', D3D12_SET_RAYTRACING_PIPELINE_DESC, 'RaytracingPipeline'),
+        ('D3D12_PROGRAM_TYPE_WORK_GRAPH', D3D12_SET_WORK_GRAPH_DESC, 'WorkGraph'),
+    ]), None),
+])
+
+D3D12_DISPATCH_MODE = Enum('D3D12_DISPATCH_MODE', [
+    'D3D12_DISPATCH_MODE_NODE_CPU_INPUT',
+    'D3D12_DISPATCH_MODE_NODE_GPU_INPUT',
+    'D3D12_DISPATCH_MODE_MULTI_NODE_CPU_INPUT',
+    'D3D12_DISPATCH_MODE_MULTI_NODE_GPU_INPUT',
+])
+
+D3D12_NODE_CPU_INPUT = Struct('D3D12_NODE_CPU_INPUT', [
+    (UINT, 'EntrypointIndex'),
+    (UINT, 'NumRecords'),
+    (Blob(Const(Void), '{self}.NumRecords * {self}.RecordStrideInBytes'), 'pRecords'),
+    (UINT64, 'RecordStrideInBytes'),
+])
+
+D3D12_MULTI_NODE_CPU_INPUT = Struct('D3D12_MULTI_NODE_CPU_INPUT', [
+    (UINT, 'NumNodeInputs'),
+    # FIXME: Honour NodeInputStrideInBytes
+    (Array(Const(D3D12_NODE_CPU_INPUT), '{self}.NumNodeInputs'), 'pNodeInputs'),
+    (UINT64, 'NodeInputStrideInBytes'),
+])
+
+D3D12_DISPATCH_GRAPH_DESC = Struct('D3D12_DISPATCH_GRAPH_DESC', [
+    (D3D12_DISPATCH_MODE, 'Mode'),
+    (Union('{self}.Mode', [
+        ('D3D12_DISPATCH_MODE_NODE_CPU_INPUT', D3D12_NODE_CPU_INPUT, 'NodeCPUInput'),
+        ('D3D12_DISPATCH_MODE_NODE_GPU_INPUT', D3D12_GPU_VIRTUAL_ADDRESS, 'NodeGPUInput'),
+        ('D3D12_DISPATCH_MODE_MULTI_NODE_CPU_INPUT', D3D12_MULTI_NODE_CPU_INPUT, 'MultiNodeCPUInput'),
+        ('D3D12_DISPATCH_MODE_MULTI_NODE_GPU_INPUT', D3D12_GPU_VIRTUAL_ADDRESS, 'MultiNodeGPUInput'),
+    ]), None),
 ])
 
 D3D12_RAYTRACING_GEOMETRY_TRIANGLES_DESC = Struct('D3D12_RAYTRACING_GEOMETRY_TRIANGLES_DESC', [
@@ -2891,6 +3058,22 @@ ID3D12GraphicsCommandList7.methods += [
     StdMethod(Void, 'Barrier', [(UINT32, 'NumBarrierGroups'), (Array(Const(D3D12_BARRIER_GROUP), 'NumBarrierGroups'), 'pBarrierGroups')]),
 ]
 
+ID3D12GraphicsCommandList8.methods += [
+    StdMethod(Void, 'OMSetFrontAndBackStencilRef', [(UINT, 'FrontStencilRef'), (UINT, 'BackStencilRef')]),
+]
+
+ID3D12GraphicsCommandList9.methods += [
+    StdMethod(Void, 'RSSetDepthBias', [(FLOAT, 'DepthBias'), (FLOAT, 'DepthBiasClamp'), (FLOAT, 'SlopeScaledDepthBias')]),
+    StdMethod(Void, 'IASetIndexBufferStripCutValue', [(D3D12_INDEX_BUFFER_STRIP_CUT_VALUE, 'IBStripCutValue')]),
+]
+
+# TODO: Translate the GPU addresses.  Both need state objects, which the tracer
+# doesn't support yet.
+ID3D12GraphicsCommandList10.methods += [
+    StdMethod(Void, 'SetProgram', [(Pointer(Const(D3D12_SET_PROGRAM_DESC)), 'pDesc')]),
+    StdMethod(Void, 'DispatchGraph', [(Pointer(Const(D3D12_DISPATCH_GRAPH_DESC)), 'pDesc')]),
+]
+
 ID3D12CommandQueue.methods += [
     StdMethod(Void, 'UpdateTileMappings', [(ObjPointer(ID3D12Resource), 'pResource'), (UINT, 'NumResourceRegions'), (Array(Const(D3D12_TILED_RESOURCE_COORDINATE), 'NumResourceRegions'), 'pResourceRegionStartCoordinates'), (Array(Const(D3D12_TILE_REGION_SIZE), 'NumResourceRegions'), 'pResourceRegionSizes'), (ObjPointer(ID3D12Heap), 'pHeap'), (UINT, 'NumRanges'), (Array(Const(D3D12_TILE_RANGE_FLAGS), 'NumRanges'), 'pRangeFlags'), (Array(Const(UINT), 'NumRanges'), 'pHeapRangeStartOffsets'), (Array(Const(UINT), 'NumRanges'), 'pRangeTileCounts'), (D3D12_TILE_MAPPING_FLAGS, 'Flags')]),
     StdMethod(Void, 'CopyTileMappings', [(ObjPointer(ID3D12Resource), 'pDstResource'), (Pointer(Const(D3D12_TILED_RESOURCE_COORDINATE)), 'pDstRegionStartCoordinate'), (ObjPointer(ID3D12Resource), 'pSrcResource'), (Pointer(Const(D3D12_TILED_RESOURCE_COORDINATE)), 'pSrcRegionStartCoordinate'), (Pointer(Const(D3D12_TILE_REGION_SIZE)), 'pRegionSize'), (D3D12_TILE_MAPPING_FLAGS, 'Flags')]),
@@ -3092,6 +3275,22 @@ ID3D12Device10.methods += [
     StdMethod(HRESULT, 'CreateReservedResource2', [(Pointer(Const(D3D12_RESOURCE_DESC)), 'pDesc'), (D3D12_BARRIER_LAYOUT, 'InitialLayout'), (Pointer(Const(D3D12_CLEAR_VALUE)), 'pOptimizedClearValue'), (ObjPointer(ID3D12ProtectedResourceSession), 'pProtectedSession'), (UINT32, 'NumCastableFormats'), (Array(D3D12_CASTABLE_FORMAT, 'NumCastableFormats'), 'pCastableFormats'), (REFIID, 'riid'), Out(Pointer(ObjPointer(Void)), 'ppvResource')]),
 ]
 
+ID3D12Device11.methods += [
+    StdMethod(Void, 'CreateSampler2', [(Pointer(Const(D3D12_SAMPLER_DESC2)), 'pDesc'), (D3D12_CPU_DESCRIPTOR_HANDLE, 'DestDescriptor')]),
+]
+
+ID3D12Device12.methods += [
+    StdMethod(D3D12_RESOURCE_ALLOCATION_INFO, 'GetResourceAllocationInfo3', [(UINT, 'visibleMask'), (UINT, 'numResourceDescs'), (Array(Const(D3D12_RESOURCE_DESC1), 'numResourceDescs'), 'pResourceDescs'), (Array(Const(UINT32), 'numResourceDescs'), 'pNumCastableFormats'), (Array(Const(Array(Const(DXGI_FORMAT), '(pNumCastableFormats ? pNumCastableFormats[{i}] : 0)')), 'numResourceDescs'), 'ppCastableFormats'), Out(Array(D3D12_RESOURCE_ALLOCATION_INFO1, 'numResourceDescs'), 'pResourceAllocationInfo1')], sideeffects=False),
+]
+
+ID3D12Device13.methods += [
+    StdMethod(HRESULT, 'OpenExistingHeapFromAddress1', [(LinearPointer(Const(Void)), 'pAddress'), (SIZE_T, 'size'), (REFIID, 'riid'), Out(Pointer(ObjPointer(Void)), 'ppvHeap')]),
+]
+
+ID3D12Device14.methods += [
+    StdMethod(HRESULT, 'CreateRootSignatureFromSubobjectInLibrary', [(UINT, 'nodeMask'), (Blob(Const(Void), 'blobLengthInBytes'), 'pLibraryBlob'), (SIZE_T, 'blobLengthInBytes'), (LPCWSTR, 'subobjectName'), (REFIID, 'riid'), Out(Pointer(ObjPointer(Void)), 'ppvRootSignature')]),
+]
+
 d3d12 = Module('d3d12')
 d3d12.addInterfaces([
     ID3D12Debug,
@@ -3105,6 +3304,9 @@ d3d12.addInterfaces([
     ID3D12GraphicsCommandList5,
     ID3D12GraphicsCommandList6,
     ID3D12GraphicsCommandList7,
+    ID3D12GraphicsCommandList8,
+    ID3D12GraphicsCommandList9,
+    ID3D12GraphicsCommandList10,
     ID3D12CommandQueue,
     ID3D12Device1,
     ID3D12Device2,
@@ -3116,6 +3318,10 @@ d3d12.addInterfaces([
     ID3D12Device8,
     ID3D12Device9,
     ID3D12Device10,
+    ID3D12Device11,
+    ID3D12Device12,
+    ID3D12Device13,
+    ID3D12Device14,
     ID3D12Heap1,
     ID3D12Resource1,
     ID3D12Resource2,

@@ -268,7 +268,8 @@ class ValueDeserializer(stdapi.Visitor, stdapi.ExpanderMixin):
                 print(r'    %s= _blob;' % lvalue)
                 print(r'    while(_blob_ptr < _blob_end) {')
                 print(r'        %s _type = (%s) (%s).toArray()->values[_array_index++]->toUInt();' % (polymorphic.streamEnum, polymorphic.streamEnum, rvalue))
-                switchExpr = '_type'
+                # Not an enum, as MinGW's might lack some of the values
+                switchExpr = 'static_cast<unsigned>(_type)'
             print(r'    switch (%s) {' % switchExpr)
             for cases, type in polymorphic.iterSwitch():
                 for case in cases:

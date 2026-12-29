@@ -122,7 +122,9 @@ _getSubresourceCount(ID3D12Resource* pResource)
     return _getLayerCount(&desc) * desc.MipLevels * planeCount;
 }
 
-static inline D3D12_PIPELINE_STATE_SUBOBJECT_TYPE
+// Not an enum, as MinGW's lacks some of the values, and compilers warn when
+// switching on them.
+static inline UINT
 _getStateStreamType(char *pStream)
 {
     D3D12_PIPELINE_STATE_SUBOBJECT_TYPE value = *reinterpret_cast<D3D12_PIPELINE_STATE_SUBOBJECT_TYPE*>(pStream);

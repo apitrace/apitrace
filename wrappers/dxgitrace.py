@@ -52,6 +52,11 @@ createCommittedResourceMethods = (
     'CreateCommittedResource3',
 )
 
+openExistingHeapFromAddressMethods = (
+    'OpenExistingHeapFromAddress',
+    'OpenExistingHeapFromAddress1',
+)
+
 createPlacedResourceMethods = (
     'CreatePlacedResource',
     'CreatePlacedResource1',
@@ -202,13 +207,13 @@ class D3DCommonTracer(DllTracer):
             if method.name in ('GetCPUDescriptorHandleForHeapStart', 'GetGPUDescriptorHandleForHeapStart', 'GetGPUVirtualAddress', 'GetDescriptorHandleIncrementSize'):
                 result_name = '_fake_result'
 
-            if method.name in ('Map', 'ExecuteCommandLists', 'OpenExistingHeapFromAddress') + createCommittedResourceMethods + createPlacedResourceMethods:
+            if method.name in ('Map', 'ExecuteCommandLists') + openExistingHeapFromAddressMethods + createCommittedResourceMethods + createPlacedResourceMethods:
                 print('    std::unique_lock<std::recursive_mutex> _ordering_lock{ g_D3D12AddressMappingsMutex };')
 
             if method.name == 'ExecuteCommandLists':
                 print('    _flush_mappings();')
 
-            if method.name == 'OpenExistingHeapFromAddress':
+            if method.name in openExistingHeapFromAddressMethods:
                 # Before the call, so that the memory exists when replaying it
                 print('    _D3D12_MAP_DESC _heap_mapping = _shadow_heap_memory(pAddress);')
 
@@ -310,7 +315,7 @@ class D3DCommonTracer(DllTracer):
                 print('        _MapDesc.Size = 0;')
                 print('    }')
 
-        if method.name == 'OpenExistingHeapFromAddress':
+        if method.name in openExistingHeapFromAddressMethods:
             print('    if (SUCCEEDED(_result) && ppvHeap) {')
             print('        auto *pHeap = *reinterpret_cast<WrapID3D12Heap**>(ppvHeap);')
             print('        _map_heap(pHeap->m_pInstance, std::move(_heap_mapping));')
@@ -613,6 +618,12 @@ class D3DCommonTracer(DllTracer):
             if method.name == 'CheckFeatureSupport':
                 print('    if (Feature == D3D12_FEATURE_D3D12_OPTIONS5) {')
                 print('        reinterpret_cast<D3D12_FEATURE_DATA_D3D12_OPTIONS5*>(pFeatureSupportData)->RaytracingTier = D3D12_RAYTRACING_TIER_NOT_SUPPORTED;')
+                print('    }')
+                # Work graphs need state objects too.
+                print('    if (SUCCEEDED(_result) && Feature == D3D12_FEATURE_D3D12_OPTIONS21) {')
+                # D3D12_FEATURE_DATA_D3D12_OPTIONS21::WorkGraphsTier = D3D12_WORK_GRAPHS_TIER_NOT_SUPPORTED,
+                # which mingw-w64 13 lacks.
+                print('        *static_cast<UINT *>(pFeatureSupportData) = 0;')
                 print('    }')
 
         # When D2D is used on top of WARP software rasterizer it seems to do
