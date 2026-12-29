@@ -508,6 +508,7 @@ class ValueUnwrapper(ValueWrapper):
     '''Reverse of ValueWrapper.'''
 
     allocated = False
+    nested = 0
 
     def visitStruct(self, struct, instance):
         if not self.allocated:
@@ -527,6 +528,23 @@ class ValueUnwrapper(ValueWrapper):
             return ValueWrapper.visitStruct(self, struct, instance)
 
     def visitArray(self, array, instance):
+        if self.allocated and not isinstance(array.length, int):
+            # The copy still points to the application's array, which must not
+            # be modified, so copy it too.
+            self.nested += 1
+            tmp = '_t%u' % self.nested
+            index = '_i%u' % self.nested
+            elem_type = array.type.mutable()
+            array_length = self.expand(array.length)
+            print("    if (%s && %s) {" % (instance, array_length))
+            print("        %s * %s = static_cast<%s *>(alloca(%s * sizeof *%s));" % (elem_type, tmp, elem_type, array_length, tmp))
+            print("        for (size_t %s = 0, _s = %s; %s < _s; ++%s) {" % (index, array_length, index, index))
+            print("            %s[%s] = %s[%s];" % (tmp, index, instance, index))
+            self.visitElement(index, array.type, "%s[%s]" % (tmp, index))
+            print("        }")
+            print("        %s = %s;" % (instance, tmp))
+            print("    }")
+            return
         if self.allocated or isinstance(instance, stdapi.Interface):
             return ValueWrapper.visitArray(self, array, instance)
         array_length = self.expand(array.length)
