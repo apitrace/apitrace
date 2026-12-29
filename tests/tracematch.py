@@ -213,13 +213,10 @@ class CallMatcher(Matcher):
         except ValueError:
             return None, 0, name
 
-        if ifaceName[-1] in string.digits:
-            ifaceVersion = int(ifaceName[-1])
-            ifaceName = ifaceName[:-1]
-        else:
-            ifaceVersion = 0
+        baseName = ifaceName.rstrip(string.digits)
+        ifaceVersion = int(ifaceName[len(baseName):] or 0)
 
-        return ifaceName, ifaceVersion, methodName
+        return baseName, ifaceVersion, methodName
 
     def _matchFunctionName(self, srcFunctionName):
         if self.functionName == srcFunctionName:
