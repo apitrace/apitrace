@@ -59,6 +59,7 @@ ID3D12PipelineLibrary = Interface('ID3D12PipelineLibrary', ID3D12DeviceChild)
 ID3D12PipelineLibrary1 = Interface('ID3D12PipelineLibrary1', ID3D12PipelineLibrary)
 ID3D12ProtectedSession = Interface('ID3D12ProtectedSession', ID3D12DeviceChild)
 ID3D12ProtectedResourceSession = Interface('ID3D12ProtectedResourceSession', ID3D12ProtectedSession)
+ID3D12ProtectedResourceSession1 = Interface('ID3D12ProtectedResourceSession1', ID3D12ProtectedResourceSession)
 ID3D12LifetimeOwner = Interface('ID3D12LifetimeOwner', IUnknown)
 ID3D12SwapChainAssistant = Interface('ID3D12SwapChainAssistant', IUnknown)
 ID3D12LifetimeTracker = Interface('ID3D12LifetimeTracker', ID3D12DeviceChild)
@@ -75,6 +76,8 @@ ID3D12Device3 = Interface('ID3D12Device3', ID3D12Device2)
 ID3D12Device4 = Interface('ID3D12Device4', ID3D12Device3)
 ID3D12Device5 = Interface('ID3D12Device5', ID3D12Device4)
 ID3D12Device6 = Interface('ID3D12Device6', ID3D12Device5)
+ID3D12Device7 = Interface('ID3D12Device7', ID3D12Device6)
+ID3D12Device8 = Interface('ID3D12Device8', ID3D12Device7)
 
 D3D12_GPU_VIRTUAL_ADDRESS = Alias('D3D12_GPU_VIRTUAL_ADDRESS', UINT64)
 
@@ -493,8 +496,23 @@ D3D12_FEATURE = Enum('D3D12_FEATURE', [
     'D3D12_FEATURE_SERIALIZATION',
     'D3D12_FEATURE_CROSS_NODE',
     'D3D12_FEATURE_D3D12_OPTIONS5',
+    'D3D12_FEATURE_DISPLAYABLE',
     'D3D12_FEATURE_D3D12_OPTIONS6',
     'D3D12_FEATURE_QUERY_META_COMMAND',
+    'D3D12_FEATURE_D3D12_OPTIONS7',
+    'D3D12_FEATURE_PROTECTED_RESOURCE_SESSION_TYPE_COUNT',
+    'D3D12_FEATURE_PROTECTED_RESOURCE_SESSION_TYPES',
+    'D3D12_FEATURE_D3D12_OPTIONS8',
+    'D3D12_FEATURE_D3D12_OPTIONS9',
+    'D3D12_FEATURE_D3D12_OPTIONS10',
+    'D3D12_FEATURE_D3D12_OPTIONS11',
+    'D3D12_FEATURE_D3D12_OPTIONS12',
+    'D3D12_FEATURE_D3D12_OPTIONS13',
+    'D3D12_FEATURE_D3D12_OPTIONS14',
+    'D3D12_FEATURE_D3D12_OPTIONS15',
+    'D3D12_FEATURE_D3D12_OPTIONS16',
+    'D3D12_FEATURE_D3D12_OPTIONS17',
+    'D3D12_FEATURE_D3D12_OPTIONS18',
 ])
 
 D3D12_SHADER_MIN_PRECISION_SUPPORT = EnumFlags('D3D12_SHADER_MIN_PRECISION_SUPPORT', [
@@ -570,6 +588,7 @@ D3D12_FORMAT_SUPPORT2 = EnumFlags('D3D12_FORMAT_SUPPORT2', [
     'D3D12_FORMAT_SUPPORT2_OUTPUT_MERGER_LOGIC_OP',
     'D3D12_FORMAT_SUPPORT2_TILED',
     'D3D12_FORMAT_SUPPORT2_MULTIPLANE_OVERLAY',
+    'D3D12_FORMAT_SUPPORT2_SAMPLER_FEEDBACK',
 ])
 
 D3D12_MULTISAMPLE_QUALITY_LEVEL_FLAGS = EnumFlags('D3D12_MULTISAMPLE_QUALITY_LEVEL_FLAGS', [
@@ -694,6 +713,8 @@ D3D12_HEAP_FLAGS = EnumFlags('D3D12_HEAP_FLAGS', [
     'D3D12_HEAP_FLAG_HARDWARE_PROTECTED',
     'D3D12_HEAP_FLAG_ALLOW_WRITE_WATCH',
     'D3D12_HEAP_FLAG_ALLOW_SHADER_ATOMICS',
+    'D3D12_HEAP_FLAG_CREATE_NOT_RESIDENT',
+    'D3D12_HEAP_FLAG_CREATE_NOT_ZEROED',
     # This has the same value as FLAG_NONE.
     #'D3D12_HEAP_FLAG_ALLOW_ALL_BUFFERS_AND_TEXTURES',
     'D3D12_HEAP_FLAG_ALLOW_ONLY_BUFFERS',
@@ -732,6 +753,8 @@ D3D12_RESOURCE_FLAGS = EnumFlags('D3D12_RESOURCE_FLAGS', [
     'D3D12_RESOURCE_FLAG_ALLOW_CROSS_ADAPTER',
     'D3D12_RESOURCE_FLAG_ALLOW_SIMULTANEOUS_ACCESS',
     'D3D12_RESOURCE_FLAG_VIDEO_DECODE_REFERENCE_ONLY',
+    'D3D12_RESOURCE_FLAG_VIDEO_ENCODE_REFERENCE_ONLY',
+    'D3D12_RESOURCE_FLAG_RAYTRACING_ACCELERATION_STRUCTURE',
 ])
 
 D3D12_RESOURCE_DESC = Struct('D3D12_RESOURCE_DESC', [
@@ -745,6 +768,26 @@ D3D12_RESOURCE_DESC = Struct('D3D12_RESOURCE_DESC', [
     (DXGI_SAMPLE_DESC, 'SampleDesc'),
     (D3D12_TEXTURE_LAYOUT, 'Layout'),
     (D3D12_RESOURCE_FLAGS, 'Flags'),
+])
+
+D3D12_MIP_REGION = Struct('D3D12_MIP_REGION', [
+    (UINT, 'Width'),
+    (UINT, 'Height'),
+    (UINT, 'Depth'),
+])
+
+D3D12_RESOURCE_DESC1 = Struct('D3D12_RESOURCE_DESC1', [
+    (D3D12_RESOURCE_DIMENSION, 'Dimension'),
+    (UINT64, 'Alignment'),
+    (UINT64, 'Width'),
+    (UINT, 'Height'),
+    (UINT16, 'DepthOrArraySize'),
+    (UINT16, 'MipLevels'),
+    (DXGI_FORMAT, 'Format'),
+    (DXGI_SAMPLE_DESC, 'SampleDesc'),
+    (D3D12_TEXTURE_LAYOUT, 'Layout'),
+    (D3D12_RESOURCE_FLAGS, 'Flags'),
+    (D3D12_MIP_REGION, 'SamplerFeedbackMipRegion'),
 ])
 
 D3D12_DEPTH_STENCIL_VALUE = Struct('D3D12_DEPTH_STENCIL_VALUE', [
@@ -1681,6 +1724,8 @@ D3D12_RESOLVE_MODE = Enum('D3D12_RESOLVE_MODE', [
     'D3D12_RESOLVE_MODE_MIN',
     'D3D12_RESOLVE_MODE_MAX',
     'D3D12_RESOLVE_MODE_AVERAGE',
+    'D3D12_RESOLVE_MODE_ENCODE_SAMPLER_FEEDBACK',
+    'D3D12_RESOLVE_MODE_DECODE_SAMPLER_FEEDBACK',
 ])
 
 D3D12_SAMPLE_POSITION = Struct('D3D12_SAMPLE_POSITION', [
@@ -1805,6 +1850,12 @@ D3D12_PROTECTED_RESOURCE_SESSION_FLAGS = EnumFlags('D3D12_PROTECTED_RESOURCE_SES
 D3D12_PROTECTED_RESOURCE_SESSION_DESC = Struct('D3D12_PROTECTED_RESOURCE_SESSION_DESC', [
     (UINT, 'NodeMask'),
     (D3D12_PROTECTED_RESOURCE_SESSION_FLAGS, 'Flags'),
+])
+
+D3D12_PROTECTED_RESOURCE_SESSION_DESC1 = Struct('D3D12_PROTECTED_RESOURCE_SESSION_DESC1', [
+    (UINT, 'NodeMask'),
+    (D3D12_PROTECTED_RESOURCE_SESSION_FLAGS, 'Flags'),
+    (GUID, 'ProtectionType'),
 ])
 
 D3D12_LIFETIME_STATE = Enum('D3D12_LIFETIME_STATE', [
@@ -2499,6 +2550,10 @@ ID3D12Resource1.methods += [
     StdMethod(HRESULT, 'GetProtectedResourceSession', [(REFIID, 'riid'), Out(Pointer(ObjPointer(Void)), 'ppProtectedSession')]),
 ]
 
+ID3D12Resource2.methods += [
+    StdMethod(D3D12_RESOURCE_DESC1, 'GetDesc1', [], sideeffects=False),
+]
+
 ID3D12CommandAllocator.methods += [
     StdMethod(HRESULT, 'Reset', []),
 ]
@@ -2656,6 +2711,10 @@ ID3D12ProtectedResourceSession.methods += [
     StdMethod(D3D12_PROTECTED_RESOURCE_SESSION_DESC, 'GetDesc', []),
 ]
 
+ID3D12ProtectedResourceSession1.methods += [
+    StdMethod(D3D12_PROTECTED_RESOURCE_SESSION_DESC1, 'GetDesc1', [], sideeffects=False),
+]
+
 ID3D12LifetimeOwner.methods += [
     StdMethod(Void, 'LifetimeStateUpdated', [(D3D12_LIFETIME_STATE, 'NewState')]),
 ]
@@ -2783,6 +2842,19 @@ ID3D12Device6.methods += [
     StdMethod(HRESULT, 'SetBackgroundProcessingMode', [(D3D12_BACKGROUND_PROCESSING_MODE, 'Mode'), (D3D12_MEASUREMENTS_ACTION, 'MeasurementsAction'), (HANDLE, 'hEventToSignalUponCompletion'), Out(Pointer(BOOL), 'pbFurtherMeasurementsDesired')]),
 ]
 
+ID3D12Device7.methods += [
+    StdMethod(HRESULT, 'AddToStateObject', [(Pointer(Const(D3D12_STATE_OBJECT_DESC)), 'pAddition'), (ObjPointer(ID3D12StateObject), 'pStateObjectToGrowFrom'), (REFIID, 'riid'), Out(Pointer(ObjPointer(Void)), 'ppNewStateObject')]),
+    StdMethod(HRESULT, 'CreateProtectedResourceSession1', [(Pointer(Const(D3D12_PROTECTED_RESOURCE_SESSION_DESC1)), 'pDesc'), (REFIID, 'riid'), Out(Pointer(ObjPointer(Void)), 'ppSession')]),
+]
+
+ID3D12Device8.methods += [
+    StdMethod(D3D12_RESOURCE_ALLOCATION_INFO, 'GetResourceAllocationInfo2', [(UINT, 'visibleMask'), (UINT, 'numResourceDescs'), (Array(Const(D3D12_RESOURCE_DESC1), 'numResourceDescs'), 'pResourceDescs'), Out(Array(D3D12_RESOURCE_ALLOCATION_INFO1, 'numResourceDescs'), 'pResourceAllocationInfo1')], sideeffects=False),
+    StdMethod(HRESULT, 'CreateCommittedResource2', [(Pointer(Const(D3D12_HEAP_PROPERTIES)), 'pHeapProperties'), (D3D12_HEAP_FLAGS, 'HeapFlags'), (Pointer(Const(D3D12_RESOURCE_DESC1)), 'pDesc'), (D3D12_RESOURCE_STATES, 'InitialResourceState'), (Pointer(Const(D3D12_CLEAR_VALUE)), 'pOptimizedClearValue'), (ObjPointer(ID3D12ProtectedResourceSession), 'pProtectedSession'), (REFIID, 'riidResource'), Out(Pointer(ObjPointer(Void)), 'ppvResource')]),
+    StdMethod(HRESULT, 'CreatePlacedResource1', [(ObjPointer(ID3D12Heap), 'pHeap'), (UINT64, 'HeapOffset'), (Pointer(Const(D3D12_RESOURCE_DESC1)), 'pDesc'), (D3D12_RESOURCE_STATES, 'InitialState'), (Pointer(Const(D3D12_CLEAR_VALUE)), 'pOptimizedClearValue'), (REFIID, 'riid'), Out(Pointer(ObjPointer(Void)), 'ppvResource')]),
+    StdMethod(Void, 'CreateSamplerFeedbackUnorderedAccessView', [(ObjPointer(ID3D12Resource), 'pTargetedResource'), (ObjPointer(ID3D12Resource), 'pFeedbackResource'), (D3D12_CPU_DESCRIPTOR_HANDLE, 'DestDescriptor')]),
+    StdMethod(Void, 'GetCopyableFootprints1', [(Pointer(Const(D3D12_RESOURCE_DESC1)), 'pResourceDesc'), (UINT, 'FirstSubresource'), (UINT, 'NumSubresources'), (UINT64, 'BaseOffset'), Out(Array(D3D12_PLACED_SUBRESOURCE_FOOTPRINT, 'NumSubresources'), 'pLayouts'), Out(Array(UINT, 'NumSubresources'), 'pNumRows'), Out(Array(UINT64, 'NumSubresources'), 'pRowSizeInBytes'), Out(Pointer(UINT64), 'pTotalBytes')], sideeffects=False),
+]
+
 d3d12 = Module('d3d12')
 d3d12.addInterfaces([
     ID3D12Debug,
@@ -2801,8 +2873,12 @@ d3d12.addInterfaces([
     ID3D12Device4,
     ID3D12Device5,
     ID3D12Device6,
+    ID3D12Device7,
+    ID3D12Device8,
     ID3D12Heap1,
     ID3D12Resource1,
+    ID3D12Resource2,
+    ID3D12ProtectedResourceSession1,
     ID3D12Fence1,
     ID3D12StateObject,
 ])

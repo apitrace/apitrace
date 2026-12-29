@@ -1029,6 +1029,7 @@ ID3D12Heap = Interface('ID3D12Heap', ID3D12Pageable)
 ID3D12Heap1 = Interface('ID3D12Heap1', ID3D12Heap)
 ID3D12Resource = Interface('ID3D12Resource', ID3D12Pageable)
 ID3D12Resource1 = Interface('ID3D12Resource1', ID3D12Resource)
+ID3D12Resource2 = Interface('ID3D12Resource2', ID3D12Resource1)
 
 ID3D12Debug = Interface('ID3D12Debug', IUnknown)
 ID3D12DebugDevice = Interface('ID3D12DebugDevice', IUnknown)

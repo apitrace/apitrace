@@ -45,6 +45,17 @@ def typeArrayOrPointer(arg, type_):
            (isinstance(arg.type, stdapi.Array) and arg.type.type is type_) or \
            (isinstance(arg.type, stdapi.Array) and isinstance(arg.type.type, stdapi.Const) and arg.type.type.type is type_)
 
+createCommittedResourceMethods = (
+    'CreateCommittedResource',
+    'CreateCommittedResource1',
+    'CreateCommittedResource2',
+)
+
+createPlacedResourceMethods = (
+    'CreatePlacedResource',
+    'CreatePlacedResource1',
+)
+
 class D3DCommonTracer(DllTracer):
 
     def serializeArgValue(self, function, arg):
@@ -189,7 +200,7 @@ class D3DCommonTracer(DllTracer):
             if method.name in ('GetCPUDescriptorHandleForHeapStart', 'GetGPUDescriptorHandleForHeapStart', 'GetGPUVirtualAddress', 'GetDescriptorHandleIncrementSize'):
                 result_name = '_fake_result'
 
-            if method.name in ('Map', 'ExecuteCommandLists', 'OpenExistingHeapFromAddress', 'CreateCommittedResource', 'CreateCommittedResource1', 'CreatePlacedResource', 'CreatePlacedResource1'):
+            if method.name in ('Map', 'ExecuteCommandLists', 'OpenExistingHeapFromAddress') + createCommittedResourceMethods + createPlacedResourceMethods:
                 print('    std::unique_lock<std::recursive_mutex> _ordering_lock{ g_D3D12AddressMappingsMutex };')
 
             if method.name == 'ExecuteCommandLists':
@@ -201,12 +212,12 @@ class D3DCommonTracer(DllTracer):
 
             # Disable raytracing (we don't support that right now.)
             # Needs GPU VAs in buffers and such.
-            if method.name == 'CreateStateObject':
+            if method.name in ('CreateStateObject', 'AddToStateObject'):
                 print('    return E_NOTIMPL;')
 
             # Need to unmap the resource if the last public reference is
             # eliminated.
-            if interface in (d3d12.ID3D12Resource, d3d12.ID3D12Resource1, d3d12.ID3D12Heap, d3d12.ID3D12Heap1):
+            if interface.hasBase(d3d12.ID3D12Resource, d3d12.ID3D12Heap):
                 if method.name == 'AddRef':
                     # Need to lock here to avoid another thread potentially
                     # releasing while we are flushing.
@@ -318,13 +329,14 @@ class D3DCommonTracer(DllTracer):
                 print('        _descriptor_heap_wrap->m_DescriptorSlab = g_D3D12DescriptorSlabs.RegisterSlab(_descriptor_heap_wrap->m_pInstance->GetCPUDescriptorHandleForHeapStart(), _descriptor_heap_wrap->m_pInstance->GetGPUDescriptorHandleForHeapStart(), m_pInstance->GetDescriptorHandleIncrementSize(pDescriptorHeapDesc->Type));')
                 print('    }')
 
-            if method.name in ('CreateCommittedResource', 'CreateCommittedResource1', 'CreatePlacedResource', 'CreatePlacedResource1'):
-                if method.name in ('CreatePlacedResource', 'CreatePlacedResource1'):
-                    print('    const D3D12_RESOURCE_DESC *pResourceDesc = pDesc;')
+            if method.name in createCommittedResourceMethods + createPlacedResourceMethods:
+                descArg = method.getArgByName('pResourceDesc') or method.getArgByName('pDesc')
                 # Create a fake GPU VA for buffers.
-                print('    if (SUCCEEDED(_result)) {')
+                # There's no resource when the application is only validating
+                # the arguments.
+                print('    if (SUCCEEDED(_result) && ppvResource && *ppvResource) {')
                 print('        WrapID3D12Resource* _resource_wrap = *reinterpret_cast<WrapID3D12Resource**>(ppvResource);')
-                print('        if (pResourceDesc->Dimension == D3D12_RESOURCE_DIMENSION_BUFFER) {')
+                print('        if (%s->Dimension == D3D12_RESOURCE_DIMENSION_BUFFER) {' % descArg.name)
                 print('            _resource_wrap->m_FakeAddress = g_D3D12AddressSlabs.RegisterSlab(_resource_wrap->m_pInstance->GetGPUVirtualAddress());')
                 print('        }')
                 # Map ahead of time to avoid suballocation/zero-ing and stuff breaking our write watch
@@ -560,7 +572,7 @@ class D3DCommonTracer(DllTracer):
                 print('        _this->WriteBufferImmediate(1, &_param, &pModes[i]);')
                 print('    }')
 
-            if method.name in ('CreateCommittedResource', 'CreateCommittedResource1'):
+            if method.name in createCommittedResourceMethods:
                 print('    D3D12_HEAP_PROPERTIES _heap_properties = *pHeapProperties;')
                 print('    if (pHeapProperties->Type == D3D12_HEAP_TYPE_UPLOAD)')
                 print('        HeapFlags |= D3D12_HEAP_FLAG_ALLOW_WRITE_WATCH;')
