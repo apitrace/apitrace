@@ -100,8 +100,8 @@ Additional requirements:
 
 * Microsoft Visual Studio 2019 or later
 
-* [Windows 10 SDK](https://dev.windows.com/en-us/downloads/windows-10-sdk)
-  for D3D11.3 headers.
+* [Windows SDK](https://developer.microsoft.com/en-us/windows/downloads/windows-sdk/)
+  10.0.26100 or later, for its D3D12 headers.
 
 ### CMake GUI ###
 

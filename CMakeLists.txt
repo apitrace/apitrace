@@ -255,8 +255,9 @@ if (WIN32)
         endif ()
 
         # https://developer.microsoft.com/en-us/windows/projects/campaigns/windows-dev-essentials-how-windows-10-sdks-ship
-        set (REQUIRED_WINDOWS_SDK 10.0.18362)
-        if (NOT DirectX_D3D11_4_INCLUDE_FOUND)
+        set (REQUIRED_WINDOWS_SDK 10.0.26100)
+        if (NOT DirectX_D3D11_4_INCLUDE_FOUND OR
+            (DEFINED WINDOWS_SDK_VERSION AND WINDOWS_SDK_VERSION VERSION_LESS REQUIRED_WINDOWS_SDK))
             if (CMAKE_VS_WINDOWS_TARGET_PLATFORM_VERSION)
                 message (SEND_ERROR
                     "Windows ${REQUIRED_WINDOWS_SDK} SDK required, but ${CMAKE_VS_WINDOWS_TARGET_PLATFORM_VERSION} found.\n"
