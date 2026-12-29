@@ -55,6 +55,7 @@ ID3D12GraphicsCommandList3 = Interface('ID3D12GraphicsCommandList3', ID3D12Graph
 ID3D12GraphicsCommandList4 = Interface('ID3D12GraphicsCommandList4', ID3D12GraphicsCommandList3)
 ID3D12GraphicsCommandList5 = Interface('ID3D12GraphicsCommandList5', ID3D12GraphicsCommandList4)
 ID3D12GraphicsCommandList6 = Interface('ID3D12GraphicsCommandList6', ID3D12GraphicsCommandList5)
+ID3D12GraphicsCommandList7 = Interface('ID3D12GraphicsCommandList7', ID3D12GraphicsCommandList6)
 ID3D12CommandQueue = Interface('ID3D12CommandQueue', ID3D12Pageable)
 ID3D12PipelineLibrary = Interface('ID3D12PipelineLibrary', ID3D12DeviceChild)
 ID3D12PipelineLibrary1 = Interface('ID3D12PipelineLibrary1', ID3D12PipelineLibrary)
@@ -81,6 +82,7 @@ ID3D12Device6 = Interface('ID3D12Device6', ID3D12Device5)
 ID3D12Device7 = Interface('ID3D12Device7', ID3D12Device6)
 ID3D12Device8 = Interface('ID3D12Device8', ID3D12Device7)
 ID3D12Device9 = Interface('ID3D12Device9', ID3D12Device8)
+ID3D12Device10 = Interface('ID3D12Device10', ID3D12Device9)
 
 D3D12_GPU_VIRTUAL_ADDRESS = Alias('D3D12_GPU_VIRTUAL_ADDRESS', UINT64)
 
@@ -948,6 +950,160 @@ D3D12_RESOURCE_BARRIER = Struct('D3D12_RESOURCE_BARRIER', [
         ('D3D12_RESOURCE_BARRIER_TYPE_UAV', D3D12_RESOURCE_UAV_BARRIER, 'UAV'),
     ]), None),
 ])
+
+D3D12_BARRIER_LAYOUT = Enum('D3D12_BARRIER_LAYOUT', [
+    'D3D12_BARRIER_LAYOUT_UNDEFINED',
+    'D3D12_BARRIER_LAYOUT_COMMON',
+    'D3D12_BARRIER_LAYOUT_PRESENT',
+    'D3D12_BARRIER_LAYOUT_GENERIC_READ',
+    'D3D12_BARRIER_LAYOUT_RENDER_TARGET',
+    'D3D12_BARRIER_LAYOUT_UNORDERED_ACCESS',
+    'D3D12_BARRIER_LAYOUT_DEPTH_STENCIL_WRITE',
+    'D3D12_BARRIER_LAYOUT_DEPTH_STENCIL_READ',
+    'D3D12_BARRIER_LAYOUT_SHADER_RESOURCE',
+    'D3D12_BARRIER_LAYOUT_COPY_SOURCE',
+    'D3D12_BARRIER_LAYOUT_COPY_DEST',
+    'D3D12_BARRIER_LAYOUT_RESOLVE_SOURCE',
+    'D3D12_BARRIER_LAYOUT_RESOLVE_DEST',
+    'D3D12_BARRIER_LAYOUT_SHADING_RATE_SOURCE',
+    'D3D12_BARRIER_LAYOUT_VIDEO_DECODE_READ',
+    'D3D12_BARRIER_LAYOUT_VIDEO_DECODE_WRITE',
+    'D3D12_BARRIER_LAYOUT_VIDEO_PROCESS_READ',
+    'D3D12_BARRIER_LAYOUT_VIDEO_PROCESS_WRITE',
+    'D3D12_BARRIER_LAYOUT_VIDEO_ENCODE_READ',
+    'D3D12_BARRIER_LAYOUT_VIDEO_ENCODE_WRITE',
+    'D3D12_BARRIER_LAYOUT_DIRECT_QUEUE_COMMON',
+    'D3D12_BARRIER_LAYOUT_DIRECT_QUEUE_GENERIC_READ',
+    'D3D12_BARRIER_LAYOUT_DIRECT_QUEUE_UNORDERED_ACCESS',
+    'D3D12_BARRIER_LAYOUT_DIRECT_QUEUE_SHADER_RESOURCE',
+    'D3D12_BARRIER_LAYOUT_DIRECT_QUEUE_COPY_SOURCE',
+    'D3D12_BARRIER_LAYOUT_DIRECT_QUEUE_COPY_DEST',
+    'D3D12_BARRIER_LAYOUT_COMPUTE_QUEUE_COMMON',
+    'D3D12_BARRIER_LAYOUT_COMPUTE_QUEUE_GENERIC_READ',
+    'D3D12_BARRIER_LAYOUT_COMPUTE_QUEUE_UNORDERED_ACCESS',
+    'D3D12_BARRIER_LAYOUT_COMPUTE_QUEUE_SHADER_RESOURCE',
+    'D3D12_BARRIER_LAYOUT_COMPUTE_QUEUE_COPY_SOURCE',
+    'D3D12_BARRIER_LAYOUT_COMPUTE_QUEUE_COPY_DEST',
+    'D3D12_BARRIER_LAYOUT_VIDEO_QUEUE_COMMON',
+])
+
+D3D12_BARRIER_SYNC = EnumFlags('D3D12_BARRIER_SYNC', [
+    'D3D12_BARRIER_SYNC_NONE',
+    'D3D12_BARRIER_SYNC_ALL',
+    'D3D12_BARRIER_SYNC_DRAW',
+    'D3D12_BARRIER_SYNC_INDEX_INPUT',
+    'D3D12_BARRIER_SYNC_VERTEX_SHADING',
+    'D3D12_BARRIER_SYNC_PIXEL_SHADING',
+    'D3D12_BARRIER_SYNC_DEPTH_STENCIL',
+    'D3D12_BARRIER_SYNC_RENDER_TARGET',
+    'D3D12_BARRIER_SYNC_COMPUTE_SHADING',
+    'D3D12_BARRIER_SYNC_RAYTRACING',
+    'D3D12_BARRIER_SYNC_COPY',
+    'D3D12_BARRIER_SYNC_RESOLVE',
+    'D3D12_BARRIER_SYNC_EXECUTE_INDIRECT',
+    'D3D12_BARRIER_SYNC_PREDICATION',
+    'D3D12_BARRIER_SYNC_ALL_SHADING',
+    'D3D12_BARRIER_SYNC_NON_PIXEL_SHADING',
+    'D3D12_BARRIER_SYNC_EMIT_RAYTRACING_ACCELERATION_STRUCTURE_POSTBUILD_INFO',
+    'D3D12_BARRIER_SYNC_CLEAR_UNORDERED_ACCESS_VIEW',
+    'D3D12_BARRIER_SYNC_VIDEO_DECODE',
+    'D3D12_BARRIER_SYNC_VIDEO_PROCESS',
+    'D3D12_BARRIER_SYNC_VIDEO_ENCODE',
+    'D3D12_BARRIER_SYNC_BUILD_RAYTRACING_ACCELERATION_STRUCTURE',
+    'D3D12_BARRIER_SYNC_COPY_RAYTRACING_ACCELERATION_STRUCTURE',
+    'D3D12_BARRIER_SYNC_SPLIT',
+])
+
+D3D12_BARRIER_ACCESS = EnumFlags('D3D12_BARRIER_ACCESS', [
+    'D3D12_BARRIER_ACCESS_COMMON',
+    'D3D12_BARRIER_ACCESS_VERTEX_BUFFER',
+    'D3D12_BARRIER_ACCESS_CONSTANT_BUFFER',
+    'D3D12_BARRIER_ACCESS_INDEX_BUFFER',
+    'D3D12_BARRIER_ACCESS_RENDER_TARGET',
+    'D3D12_BARRIER_ACCESS_UNORDERED_ACCESS',
+    'D3D12_BARRIER_ACCESS_DEPTH_STENCIL_WRITE',
+    'D3D12_BARRIER_ACCESS_DEPTH_STENCIL_READ',
+    'D3D12_BARRIER_ACCESS_SHADER_RESOURCE',
+    'D3D12_BARRIER_ACCESS_STREAM_OUTPUT',
+    'D3D12_BARRIER_ACCESS_INDIRECT_ARGUMENT',
+    'D3D12_BARRIER_ACCESS_PREDICATION',
+    'D3D12_BARRIER_ACCESS_COPY_DEST',
+    'D3D12_BARRIER_ACCESS_COPY_SOURCE',
+    'D3D12_BARRIER_ACCESS_RESOLVE_DEST',
+    'D3D12_BARRIER_ACCESS_RESOLVE_SOURCE',
+    'D3D12_BARRIER_ACCESS_RAYTRACING_ACCELERATION_STRUCTURE_READ',
+    'D3D12_BARRIER_ACCESS_RAYTRACING_ACCELERATION_STRUCTURE_WRITE',
+    'D3D12_BARRIER_ACCESS_SHADING_RATE_SOURCE',
+    'D3D12_BARRIER_ACCESS_VIDEO_DECODE_READ',
+    'D3D12_BARRIER_ACCESS_VIDEO_DECODE_WRITE',
+    'D3D12_BARRIER_ACCESS_VIDEO_PROCESS_READ',
+    'D3D12_BARRIER_ACCESS_VIDEO_PROCESS_WRITE',
+    'D3D12_BARRIER_ACCESS_VIDEO_ENCODE_READ',
+    'D3D12_BARRIER_ACCESS_VIDEO_ENCODE_WRITE',
+    'D3D12_BARRIER_ACCESS_NO_ACCESS',
+])
+
+D3D12_BARRIER_TYPE = Enum('D3D12_BARRIER_TYPE', [
+    'D3D12_BARRIER_TYPE_GLOBAL',
+    'D3D12_BARRIER_TYPE_TEXTURE',
+    'D3D12_BARRIER_TYPE_BUFFER',
+])
+
+D3D12_TEXTURE_BARRIER_FLAGS = EnumFlags('D3D12_TEXTURE_BARRIER_FLAGS', [
+    'D3D12_TEXTURE_BARRIER_FLAG_NONE',
+    'D3D12_TEXTURE_BARRIER_FLAG_DISCARD',
+])
+
+D3D12_BARRIER_SUBRESOURCE_RANGE = Struct('D3D12_BARRIER_SUBRESOURCE_RANGE', [
+    (UINT, 'IndexOrFirstMipLevel'),
+    (UINT, 'NumMipLevels'),
+    (UINT, 'FirstArraySlice'),
+    (UINT, 'NumArraySlices'),
+    (UINT, 'FirstPlane'),
+    (UINT, 'NumPlanes'),
+])
+
+D3D12_GLOBAL_BARRIER = Struct('D3D12_GLOBAL_BARRIER', [
+    (D3D12_BARRIER_SYNC, 'SyncBefore'),
+    (D3D12_BARRIER_SYNC, 'SyncAfter'),
+    (D3D12_BARRIER_ACCESS, 'AccessBefore'),
+    (D3D12_BARRIER_ACCESS, 'AccessAfter'),
+])
+
+D3D12_TEXTURE_BARRIER = Struct('D3D12_TEXTURE_BARRIER', [
+    (D3D12_BARRIER_SYNC, 'SyncBefore'),
+    (D3D12_BARRIER_SYNC, 'SyncAfter'),
+    (D3D12_BARRIER_ACCESS, 'AccessBefore'),
+    (D3D12_BARRIER_ACCESS, 'AccessAfter'),
+    (D3D12_BARRIER_LAYOUT, 'LayoutBefore'),
+    (D3D12_BARRIER_LAYOUT, 'LayoutAfter'),
+    (ObjPointer(ID3D12Resource), 'pResource'),
+    (D3D12_BARRIER_SUBRESOURCE_RANGE, 'Subresources'),
+    (D3D12_TEXTURE_BARRIER_FLAGS, 'Flags'),
+])
+
+D3D12_BUFFER_BARRIER = Struct('D3D12_BUFFER_BARRIER', [
+    (D3D12_BARRIER_SYNC, 'SyncBefore'),
+    (D3D12_BARRIER_SYNC, 'SyncAfter'),
+    (D3D12_BARRIER_ACCESS, 'AccessBefore'),
+    (D3D12_BARRIER_ACCESS, 'AccessAfter'),
+    (ObjPointer(ID3D12Resource), 'pResource'),
+    (UINT64, 'Offset'),
+    (UINT64, 'Size'),
+])
+
+D3D12_BARRIER_GROUP = Struct('D3D12_BARRIER_GROUP', [
+    (D3D12_BARRIER_TYPE, 'Type'),
+    (UINT32, 'NumBarriers'),
+    (Union('{self}.Type', [
+        ('D3D12_BARRIER_TYPE_GLOBAL', Array(Const(D3D12_GLOBAL_BARRIER), '{self}.NumBarriers'), 'pGlobalBarriers'),
+        ('D3D12_BARRIER_TYPE_TEXTURE', Array(Const(D3D12_TEXTURE_BARRIER), '{self}.NumBarriers'), 'pTextureBarriers'),
+        ('D3D12_BARRIER_TYPE_BUFFER', Array(Const(D3D12_BUFFER_BARRIER), '{self}.NumBarriers'), 'pBufferBarriers'),
+    ]), None),
+])
+
+# Const in the Windows SDK, but not in MinGW's headers.  See d3d12imports.hpp.
+D3D12_CASTABLE_FORMAT = Alias('D3D12_CASTABLE_FORMAT', Const(DXGI_FORMAT))
 
 D3D12_SUBRESOURCE_FOOTPRINT = Struct('D3D12_SUBRESOURCE_FOOTPRINT', [
     (DXGI_FORMAT, 'Format'),
@@ -2731,6 +2887,10 @@ ID3D12GraphicsCommandList6.methods += [
     StdMethod(Void, 'DispatchMesh', [(UINT, 'ThreadGroupCountX'), (UINT, 'ThreadGroupCountY'), (UINT, 'ThreadGroupCountZ')]),
 ]
 
+ID3D12GraphicsCommandList7.methods += [
+    StdMethod(Void, 'Barrier', [(UINT32, 'NumBarrierGroups'), (Array(Const(D3D12_BARRIER_GROUP), 'NumBarrierGroups'), 'pBarrierGroups')]),
+]
+
 ID3D12CommandQueue.methods += [
     StdMethod(Void, 'UpdateTileMappings', [(ObjPointer(ID3D12Resource), 'pResource'), (UINT, 'NumResourceRegions'), (Array(Const(D3D12_TILED_RESOURCE_COORDINATE), 'NumResourceRegions'), 'pResourceRegionStartCoordinates'), (Array(Const(D3D12_TILE_REGION_SIZE), 'NumResourceRegions'), 'pResourceRegionSizes'), (ObjPointer(ID3D12Heap), 'pHeap'), (UINT, 'NumRanges'), (Array(Const(D3D12_TILE_RANGE_FLAGS), 'NumRanges'), 'pRangeFlags'), (Array(Const(UINT), 'NumRanges'), 'pHeapRangeStartOffsets'), (Array(Const(UINT), 'NumRanges'), 'pRangeTileCounts'), (D3D12_TILE_MAPPING_FLAGS, 'Flags')]),
     StdMethod(Void, 'CopyTileMappings', [(ObjPointer(ID3D12Resource), 'pDstResource'), (Pointer(Const(D3D12_TILED_RESOURCE_COORDINATE)), 'pDstRegionStartCoordinate'), (ObjPointer(ID3D12Resource), 'pSrcResource'), (Pointer(Const(D3D12_TILED_RESOURCE_COORDINATE)), 'pSrcRegionStartCoordinate'), (Pointer(Const(D3D12_TILE_REGION_SIZE)), 'pRegionSize'), (D3D12_TILE_MAPPING_FLAGS, 'Flags')]),
@@ -2926,6 +3086,12 @@ ID3D12Device9.methods += [
     StdMethod(HRESULT, 'CreateCommandQueue1', [(Pointer(Const(D3D12_COMMAND_QUEUE_DESC)), 'pDesc'), (REFIID, 'CreatorID'), (REFIID, 'riid'), Out(Pointer(ObjPointer(Void)), 'ppCommandQueue')]),
 ]
 
+ID3D12Device10.methods += [
+    StdMethod(HRESULT, 'CreateCommittedResource3', [(Pointer(Const(D3D12_HEAP_PROPERTIES)), 'pHeapProperties'), (D3D12_HEAP_FLAGS, 'HeapFlags'), (Pointer(Const(D3D12_RESOURCE_DESC1)), 'pDesc'), (D3D12_BARRIER_LAYOUT, 'InitialLayout'), (Pointer(Const(D3D12_CLEAR_VALUE)), 'pOptimizedClearValue'), (ObjPointer(ID3D12ProtectedResourceSession), 'pProtectedSession'), (UINT32, 'NumCastableFormats'), (Array(D3D12_CASTABLE_FORMAT, 'NumCastableFormats'), 'pCastableFormats'), (REFIID, 'riidResource'), Out(Pointer(ObjPointer(Void)), 'ppvResource')]),
+    StdMethod(HRESULT, 'CreatePlacedResource2', [(ObjPointer(ID3D12Heap), 'pHeap'), (UINT64, 'HeapOffset'), (Pointer(Const(D3D12_RESOURCE_DESC1)), 'pDesc'), (D3D12_BARRIER_LAYOUT, 'InitialLayout'), (Pointer(Const(D3D12_CLEAR_VALUE)), 'pOptimizedClearValue'), (UINT32, 'NumCastableFormats'), (Array(D3D12_CASTABLE_FORMAT, 'NumCastableFormats'), 'pCastableFormats'), (REFIID, 'riid'), Out(Pointer(ObjPointer(Void)), 'ppvResource')]),
+    StdMethod(HRESULT, 'CreateReservedResource2', [(Pointer(Const(D3D12_RESOURCE_DESC)), 'pDesc'), (D3D12_BARRIER_LAYOUT, 'InitialLayout'), (Pointer(Const(D3D12_CLEAR_VALUE)), 'pOptimizedClearValue'), (ObjPointer(ID3D12ProtectedResourceSession), 'pProtectedSession'), (UINT32, 'NumCastableFormats'), (Array(D3D12_CASTABLE_FORMAT, 'NumCastableFormats'), 'pCastableFormats'), (REFIID, 'riid'), Out(Pointer(ObjPointer(Void)), 'ppvResource')]),
+]
+
 d3d12 = Module('d3d12')
 d3d12.addInterfaces([
     ID3D12Debug,
@@ -2938,6 +3104,7 @@ d3d12.addInterfaces([
     ID3D12GraphicsCommandList4,
     ID3D12GraphicsCommandList5,
     ID3D12GraphicsCommandList6,
+    ID3D12GraphicsCommandList7,
     ID3D12CommandQueue,
     ID3D12Device1,
     ID3D12Device2,
@@ -2948,6 +3115,7 @@ d3d12.addInterfaces([
     ID3D12Device7,
     ID3D12Device8,
     ID3D12Device9,
+    ID3D12Device10,
     ID3D12Heap1,
     ID3D12Resource1,
     ID3D12Resource2,

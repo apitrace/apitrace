@@ -30,6 +30,8 @@
 #pragma once
 
 
+#include <type_traits>
+
 #include <windows.h>
 
 #include "winsdk_compat.h"
@@ -38,6 +40,22 @@
 
 #ifdef __MINGW32__
 #define D3D12_PIPELINE_STATE_FLAG_TOOL_DEBUG ((D3D12_PIPELINE_STATE_FLAGS)0x1)
+#define D3D12_BARRIER_SYNC_INDEX_INPUT ((D3D12_BARRIER_SYNC)0x4)
+#define D3D12_BARRIER_SYNC_CLEAR_UNORDERED_ACCESS_VIEW ((D3D12_BARRIER_SYNC)0x8000)
 #endif
+
+/*
+ * The castable formats of ID3D12Device10's methods are const in the Windows SDK,
+ * but not in MinGW's headers, and our wrappers must match.
+ */
+template< class T >
+T
+_getCastableFormat(HRESULT (STDMETHODCALLTYPE ID3D12Device10::*)(
+    const D3D12_RESOURCE_DESC *, D3D12_BARRIER_LAYOUT, const D3D12_CLEAR_VALUE *,
+    ID3D12ProtectedResourceSession *, UINT32, T, REFIID, void **));
+
+typedef std::remove_pointer<
+    decltype(_getCastableFormat(&ID3D12Device10::CreateReservedResource2))
+>::type D3D12_CASTABLE_FORMAT;
 
 #include "dxgiint.h"

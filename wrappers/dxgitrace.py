@@ -49,11 +49,13 @@ createCommittedResourceMethods = (
     'CreateCommittedResource',
     'CreateCommittedResource1',
     'CreateCommittedResource2',
+    'CreateCommittedResource3',
 )
 
 createPlacedResourceMethods = (
     'CreatePlacedResource',
     'CreatePlacedResource1',
+    'CreatePlacedResource2',
 )
 
 class D3DCommonTracer(DllTracer):
