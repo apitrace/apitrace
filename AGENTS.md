@@ -111,6 +111,14 @@ one commit for each, on a branch, and let CI test it:
   from real applications, or truncated ones, are bugs to fix.
 * Tracing must be robust: no non-standard assumptions about the application, and
   care with invalid parameters and multiple threads.
+* To record something that no existing call describes, add a new fake call, such as
+  `trace::fakeVirtualAlloc`.  Don't give another meaning to an existing one, such
+  as `malloc`, neither when tracing nor when replaying.
+* Make new fake calls future proof, as traces outlive the code, and what they lack
+  can't be recovered.  Name them after the real function, with all its parameters,
+  also in the C++ helper, even those that replay doesn't need yet.  Pass actual
+  values, inferred if need be, and a neutral one, such as `NULL`, for what can't be
+  known.  Replay should use the recorded values, or warn when it can't.
 * One concern per commit.  Subjects are `component: Sentence.`, for example
   `retrace: Warn about ...`; the body explains why.
 * Don't edit the sources in `thirdparty/`, other than to update them from upstream.
