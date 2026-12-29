@@ -34,6 +34,9 @@
  *
  * With the "existing_heap" argument, the heap that some buffers share is memory
  * that the application allocates, and writes to without mapping the buffers.
+ *
+ * With the "device10" argument, everything's created with the methods added up to
+ * ID3D12Device10, and uses enhanced barriers.
  */
 
 
@@ -139,6 +142,7 @@ main(int argc, char *argv[])
     HRESULT hr;
 
     const bool ExistingHeap = argc > 1 && strcmp(argv[1], "existing_heap") == 0;
+    const bool UseDevice10 = argc > 1 && strcmp(argv[1], "device10") == 0;
 
     HINSTANCE hInstance = GetModuleHandle(NULL);
 
@@ -202,6 +206,19 @@ main(int argc, char *argv[])
 
     pDevice->SetName(L"Device");
 
+    ComPtr<ID3D12Device10> pDevice10;
+    if (UseDevice10) {
+        hr = pDevice->QueryInterface(IID_PPV_ARGS(&pDevice10));
+        if (FAILED(hr)) {
+            return EXIT_SKIP;
+        }
+        D3D12_FEATURE_DATA_D3D12_OPTIONS12 Options12 = {};
+        hr = pDevice->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS12, &Options12, sizeof Options12);
+        if (FAILED(hr) || !Options12.EnhancedBarriersSupported) {
+            return EXIT_SKIP;
+        }
+    }
+
     D3D12_COMMAND_QUEUE_DESC CommandQueueDesc;
     ZeroMemory(&CommandQueueDesc, sizeof CommandQueueDesc);
     CommandQueueDesc.Type = D3D12_COMMAND_LIST_TYPE_DIRECT;
@@ -209,7 +226,12 @@ main(int argc, char *argv[])
     CommandQueueDesc.Flags = D3D12_COMMAND_QUEUE_FLAG_NONE;
 
     ComPtr<ID3D12CommandQueue> pCommandQueue;
-    hr = pDevice->CreateCommandQueue(&CommandQueueDesc, IID_PPV_ARGS(&pCommandQueue));
+    if (UseDevice10) {
+        // Any GUID will do for the creator
+        hr = pDevice10->CreateCommandQueue1(&CommandQueueDesc, IID_ID3D12Device, IID_PPV_ARGS(&pCommandQueue));
+    } else {
+        hr = pDevice->CreateCommandQueue(&CommandQueueDesc, IID_PPV_ARGS(&pCommandQueue));
+    }
     CHECK_HR(hr);
 
     pCommandQueue->SetName(L"CommandQueue");
@@ -391,7 +413,55 @@ main(int argc, char *argv[])
             ResourceDesc.Flags = D3D12_RESOURCE_FLAG_ALLOW_CROSS_ADAPTER;
         }
 
-        if (Buffers[Row].Placed) {
+        D3D12_RESOURCE_DESC1 ResourceDesc1;
+        ZeroMemory(&ResourceDesc1, sizeof ResourceDesc1);
+        ResourceDesc1.Dimension = ResourceDesc.Dimension;
+        ResourceDesc1.Width = ResourceDesc.Width;
+        ResourceDesc1.Height = ResourceDesc.Height;
+        ResourceDesc1.DepthOrArraySize = ResourceDesc.DepthOrArraySize;
+        ResourceDesc1.MipLevels = ResourceDesc.MipLevels;
+        ResourceDesc1.Format = ResourceDesc.Format;
+        ResourceDesc1.SampleDesc = ResourceDesc.SampleDesc;
+        ResourceDesc1.Layout = ResourceDesc.Layout;
+        ResourceDesc1.Flags = ResourceDesc.Flags;
+
+        if (UseDevice10 && Buffers[Row].Placed) {
+            hr = pDevice10->CreatePlacedResource2(pHeap.Get(),
+                                                  HeapOffset,
+                                                  &ResourceDesc1,
+                                                  D3D12_BARRIER_LAYOUT_UNDEFINED,
+                                                  NULL, /* pOptimizedClearValue */
+                                                  0, NULL, /* pCastableFormats */
+                                                  IID_PPV_ARGS(&pBuffers[Row]));
+        } else if (UseDevice10 && Buffers[Row].Remap) {
+            hr = pDevice10->CreateCommittedResource2(&HeapProperties,
+                                                     D3D12_HEAP_FLAG_NONE,
+                                                     &ResourceDesc1,
+                                                     D3D12_RESOURCE_STATE_GENERIC_READ,
+                                                     NULL, /* pOptimizedClearValue */
+                                                     NULL, /* pProtectedSession */
+                                                     IID_PPV_ARGS(&pBuffers[Row]));
+        } else if (UseDevice10) {
+            // Only validate the arguments
+            hr = pDevice10->CreateCommittedResource3(&HeapProperties,
+                                                     D3D12_HEAP_FLAG_NONE,
+                                                     &ResourceDesc1,
+                                                     D3D12_BARRIER_LAYOUT_UNDEFINED,
+                                                     NULL, /* pOptimizedClearValue */
+                                                     NULL, /* pProtectedSession */
+                                                     0, NULL, /* pCastableFormats */
+                                                     IID_ID3D12Resource, NULL);
+            CHECK_HR(hr);
+
+            hr = pDevice10->CreateCommittedResource3(&HeapProperties,
+                                                     D3D12_HEAP_FLAG_NONE,
+                                                     &ResourceDesc1,
+                                                     D3D12_BARRIER_LAYOUT_UNDEFINED,
+                                                     NULL, /* pOptimizedClearValue */
+                                                     NULL, /* pProtectedSession */
+                                                     0, NULL, /* pCastableFormats */
+                                                     IID_PPV_ARGS(&pBuffers[Row]));
+        } else if (Buffers[Row].Placed) {
             hr = pDevice->CreatePlacedResource(pHeap.Get(),
                                                HeapOffset,
                                                &ResourceDesc,
@@ -432,6 +502,60 @@ main(int argc, char *argv[])
     CHECK_HR(hr);
 
     pCommandList->SetName(L"CommandList");
+
+    // Read only, and used in every frame, to test that the tracer doesn't write
+    // to the application's memory
+    struct Barriers {
+        D3D12_TEXTURE_BARRIER Render[NumBuffers];
+        D3D12_TEXTURE_BARRIER Present[NumBuffers];
+        D3D12_BUFFER_BARRIER Vertex[NumRows];
+    };
+    ComPtr<ID3D12GraphicsCommandList7> pCommandList7;
+    Barriers *pBarriers = NULL;
+    if (UseDevice10) {
+        hr = pCommandList->QueryInterface(IID_PPV_ARGS(&pCommandList7));
+        CHECK_HR(hr);
+
+        pBarriers = static_cast<Barriers *>(VirtualAlloc(NULL, sizeof *pBarriers, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+        if (!pBarriers) {
+            return 1;
+        }
+        for (UINT i = 0; i < NumBuffers; ++i) {
+            D3D12_TEXTURE_BARRIER &Render = pBarriers->Render[i];
+            Render.SyncBefore = D3D12_BARRIER_SYNC_NONE;
+            Render.SyncAfter = D3D12_BARRIER_SYNC_RENDER_TARGET;
+            Render.AccessBefore = D3D12_BARRIER_ACCESS_NO_ACCESS;
+            Render.AccessAfter = D3D12_BARRIER_ACCESS_RENDER_TARGET;
+            Render.LayoutBefore = D3D12_BARRIER_LAYOUT_PRESENT;
+            Render.LayoutAfter = D3D12_BARRIER_LAYOUT_RENDER_TARGET;
+            Render.pResource = pBackBuffers[i].Get();
+            Render.Subresources.IndexOrFirstMipLevel = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+            Render.Flags = D3D12_TEXTURE_BARRIER_FLAG_NONE;
+
+            D3D12_TEXTURE_BARRIER &Present = pBarriers->Present[i];
+            Present = Render;
+            Present.SyncBefore = Render.SyncAfter;
+            Present.SyncAfter = Render.SyncBefore;
+            Present.AccessBefore = Render.AccessAfter;
+            Present.AccessAfter = Render.AccessBefore;
+            Present.LayoutBefore = Render.LayoutAfter;
+            Present.LayoutAfter = Render.LayoutBefore;
+        }
+        for (UINT Row = 0; Row < NumRows; ++Row) {
+            D3D12_BUFFER_BARRIER &Vertex = pBarriers->Vertex[Row];
+            Vertex.SyncBefore = D3D12_BARRIER_SYNC_NONE;
+            Vertex.SyncAfter = D3D12_BARRIER_SYNC_DRAW;
+            Vertex.AccessBefore = D3D12_BARRIER_ACCESS_NO_ACCESS;
+            Vertex.AccessAfter = D3D12_BARRIER_ACCESS_VERTEX_BUFFER;
+            Vertex.pResource = pBuffers[Row].Get();
+            Vertex.Offset = 0;
+            Vertex.Size = UINT64_MAX;
+        }
+        DWORD OldProtect;
+        if (!VirtualProtect(pBarriers, sizeof *pBarriers, PAGE_READONLY, &OldProtect)) {
+            return 1;
+        }
+    }
 
     ComPtr<ID3D12Fence> pFence;
     hr = pDevice->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&pFence));
@@ -487,7 +611,18 @@ main(int argc, char *argv[])
         ResourceBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
         ResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_PRESENT;
         ResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;
-        pCommandList->ResourceBarrier(1, &ResourceBarrier);
+        if (UseDevice10) {
+            D3D12_BARRIER_GROUP BarrierGroups[2] = {};
+            BarrierGroups[0].Type = D3D12_BARRIER_TYPE_TEXTURE;
+            BarrierGroups[0].NumBarriers = 1;
+            BarrierGroups[0].pTextureBarriers = &pBarriers->Render[BackBufferIndex];
+            BarrierGroups[1].Type = D3D12_BARRIER_TYPE_BUFFER;
+            BarrierGroups[1].NumBarriers = NumRows;
+            BarrierGroups[1].pBufferBarriers = pBarriers->Vertex;
+            pCommandList7->Barrier(2, BarrierGroups);
+        } else {
+            pCommandList->ResourceBarrier(1, &ResourceBarrier);
+        }
 
         pCommandList->OMSetRenderTargets(1, &RenderTargetViewHandle, FALSE, NULL);
 
@@ -524,7 +659,15 @@ main(int argc, char *argv[])
 
         ResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_RENDER_TARGET;
         ResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PRESENT;
-        pCommandList->ResourceBarrier(1, &ResourceBarrier);
+        if (UseDevice10) {
+            D3D12_BARRIER_GROUP BarrierGroup = {};
+            BarrierGroup.Type = D3D12_BARRIER_TYPE_TEXTURE;
+            BarrierGroup.NumBarriers = 1;
+            BarrierGroup.pTextureBarriers = &pBarriers->Present[BackBufferIndex];
+            pCommandList7->Barrier(1, &BarrierGroup);
+        } else {
+            pCommandList->ResourceBarrier(1, &ResourceBarrier);
+        }
 
         hr = pCommandList->Close();
         CHECK_HR(hr);
@@ -567,6 +710,10 @@ main(int argc, char *argv[])
         hr = pCommandQueue->Signal(pFence.Get(), NumFrames + 1);
         CHECK_HR(hr);
         WaitForSingleObject(hFenceEvent, INFINITE);
+    }
+
+    if (pBarriers) {
+        VirtualFree(pBarriers, 0, MEM_RELEASE);
     }
 
     CloseHandle(hFenceEvent);
