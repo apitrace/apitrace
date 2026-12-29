@@ -63,6 +63,7 @@ ID3D12ProtectedResourceSession1 = Interface('ID3D12ProtectedResourceSession1', I
 ID3D12LifetimeOwner = Interface('ID3D12LifetimeOwner', IUnknown)
 ID3D12SwapChainAssistant = Interface('ID3D12SwapChainAssistant', IUnknown)
 ID3D12LifetimeTracker = Interface('ID3D12LifetimeTracker', ID3D12DeviceChild)
+ID3D12ShaderCacheSession = Interface('ID3D12ShaderCacheSession', ID3D12DeviceChild)
 ID3D12StateObject = Interface('ID3D12StateObject', ID3D12Pageable)
 ID3D12StateObjectProperties = Interface('ID3D12StateObjectProperties', IUnknown)
 ID3D12DeviceRemovedExtendedData = Interface('ID3D12DeviceRemovedExtendedData', IUnknown)
@@ -78,6 +79,7 @@ ID3D12Device5 = Interface('ID3D12Device5', ID3D12Device4)
 ID3D12Device6 = Interface('ID3D12Device6', ID3D12Device5)
 ID3D12Device7 = Interface('ID3D12Device7', ID3D12Device6)
 ID3D12Device8 = Interface('ID3D12Device8', ID3D12Device7)
+ID3D12Device9 = Interface('ID3D12Device9', ID3D12Device8)
 
 D3D12_GPU_VIRTUAL_ADDRESS = Alias('D3D12_GPU_VIRTUAL_ADDRESS', UINT64)
 
@@ -1858,6 +1860,40 @@ D3D12_PROTECTED_RESOURCE_SESSION_DESC1 = Struct('D3D12_PROTECTED_RESOURCE_SESSIO
     (GUID, 'ProtectionType'),
 ])
 
+D3D12_SHADER_CACHE_MODE = Enum('D3D12_SHADER_CACHE_MODE', [
+    'D3D12_SHADER_CACHE_MODE_MEMORY',
+    'D3D12_SHADER_CACHE_MODE_DISK',
+])
+
+D3D12_SHADER_CACHE_FLAGS = EnumFlags('D3D12_SHADER_CACHE_FLAGS', [
+    'D3D12_SHADER_CACHE_FLAG_NONE',
+    'D3D12_SHADER_CACHE_FLAG_DRIVER_VERSIONED',
+    'D3D12_SHADER_CACHE_FLAG_USE_WORKING_DIR',
+])
+
+D3D12_SHADER_CACHE_SESSION_DESC = Struct('D3D12_SHADER_CACHE_SESSION_DESC', [
+    (GUID, 'Identifier'),
+    (D3D12_SHADER_CACHE_MODE, 'Mode'),
+    (D3D12_SHADER_CACHE_FLAGS, 'Flags'),
+    (UINT, 'MaximumInMemoryCacheSizeBytes'),
+    (UINT, 'MaximumInMemoryCacheEntries'),
+    (UINT, 'MaximumValueFileSizeBytes'),
+    (UINT64, 'Version'),
+])
+
+D3D12_SHADER_CACHE_KIND_FLAGS = EnumFlags('D3D12_SHADER_CACHE_KIND_FLAGS', [
+    'D3D12_SHADER_CACHE_KIND_FLAG_IMPLICIT_D3D_CACHE_FOR_DRIVER',
+    'D3D12_SHADER_CACHE_KIND_FLAG_IMPLICIT_D3D_CONVERSIONS',
+    'D3D12_SHADER_CACHE_KIND_FLAG_IMPLICIT_DRIVER_MANAGED',
+    'D3D12_SHADER_CACHE_KIND_FLAG_APPLICATION_MANAGED',
+])
+
+D3D12_SHADER_CACHE_CONTROL_FLAGS = EnumFlags('D3D12_SHADER_CACHE_CONTROL_FLAGS', [
+    'D3D12_SHADER_CACHE_CONTROL_FLAG_DISABLE',
+    'D3D12_SHADER_CACHE_CONTROL_FLAG_ENABLE',
+    'D3D12_SHADER_CACHE_CONTROL_FLAG_CLEAR',
+])
+
 D3D12_LIFETIME_STATE = Enum('D3D12_LIFETIME_STATE', [
     'D3D12_LIFETIME_STATE_IN_USE',
     'D3D12_LIFETIME_STATE_NOT_IN_USE',
@@ -2730,6 +2766,15 @@ ID3D12LifetimeTracker.methods += [
     StdMethod(HRESULT, 'DestroyOwnedObject', [(ObjPointer(ID3D12DeviceChild), 'pObject')]),
 ]
 
+# What applications cache doesn't affect what's rendered, so there's no need to
+# replay it.
+ID3D12ShaderCacheSession.methods += [
+    StdMethod(HRESULT, 'FindValue', [(Blob(Const(Void), 'KeySize'), 'pKey'), (UINT, 'KeySize'), Out(Blob(Void, '*pValueSize'), 'pValue'), InOut(Pointer(UINT), 'pValueSize')], sideeffects=False),
+    StdMethod(HRESULT, 'StoreValue', [(Blob(Const(Void), 'KeySize'), 'pKey'), (UINT, 'KeySize'), (Blob(Const(Void), 'ValueSize'), 'pValue'), (UINT, 'ValueSize')], sideeffects=False),
+    StdMethod(Void, 'SetDeleteOnDestroy', [], sideeffects=False),
+    StdMethod(D3D12_SHADER_CACHE_SESSION_DESC, 'GetDesc', [], sideeffects=False),
+]
+
 ID3D12StateObject.methods += [
 ]
 
@@ -2855,6 +2900,13 @@ ID3D12Device8.methods += [
     StdMethod(Void, 'GetCopyableFootprints1', [(Pointer(Const(D3D12_RESOURCE_DESC1)), 'pResourceDesc'), (UINT, 'FirstSubresource'), (UINT, 'NumSubresources'), (UINT64, 'BaseOffset'), Out(Array(D3D12_PLACED_SUBRESOURCE_FOOTPRINT, 'NumSubresources'), 'pLayouts'), Out(Array(UINT, 'NumSubresources'), 'pNumRows'), Out(Array(UINT64, 'NumSubresources'), 'pRowSizeInBytes'), Out(Pointer(UINT64), 'pTotalBytes')], sideeffects=False),
 ]
 
+ID3D12Device9.methods += [
+    StdMethod(HRESULT, 'CreateShaderCacheSession', [(Pointer(Const(D3D12_SHADER_CACHE_SESSION_DESC)), 'pDesc'), (REFIID, 'riid'), Out(Pointer(ObjPointer(Void)), 'ppvSession')]),
+    # Not replayed, as it changes the caches of the whole system.
+    StdMethod(HRESULT, 'ShaderCacheControl', [(D3D12_SHADER_CACHE_KIND_FLAGS, 'Kinds'), (D3D12_SHADER_CACHE_CONTROL_FLAGS, 'Control')], sideeffects=False),
+    StdMethod(HRESULT, 'CreateCommandQueue1', [(Pointer(Const(D3D12_COMMAND_QUEUE_DESC)), 'pDesc'), (REFIID, 'CreatorID'), (REFIID, 'riid'), Out(Pointer(ObjPointer(Void)), 'ppCommandQueue')]),
+]
+
 d3d12 = Module('d3d12')
 d3d12.addInterfaces([
     ID3D12Debug,
@@ -2875,12 +2927,14 @@ d3d12.addInterfaces([
     ID3D12Device6,
     ID3D12Device7,
     ID3D12Device8,
+    ID3D12Device9,
     ID3D12Heap1,
     ID3D12Resource1,
     ID3D12Resource2,
     ID3D12ProtectedResourceSession1,
     ID3D12Fence1,
     ID3D12StateObject,
+    ID3D12ShaderCacheSession,
 ])
 
 d3d12.addFunctions([

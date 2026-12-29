@@ -648,10 +648,17 @@ class D3DRetracer(Retracer):
                 print(r'    %s = g_D3D12AddressSlabs.LookupSlab(%s);' % (arg.name, arg.name))
 
         if interface.name.startswith('ID3D12'):
-            if method.name == 'CreateCommandQueue':
+            if method.name in ('CreateCommandQueue', 'CreateCommandQueue1'):
                 # Disable GPU timeout
                 print('    D3D12_COMMAND_QUEUE_DESC _desc = *pDesc;')
                 print('    _desc.Flags |= D3D12_COMMAND_QUEUE_FLAG_DISABLE_GPU_TIMEOUT;')
+                print('    pDesc = &_desc;')
+
+            if method.name == 'CreateShaderCacheSession':
+                # Don't touch the application's cache on disk
+                print('    D3D12_SHADER_CACHE_SESSION_DESC _desc = *pDesc;')
+                print('    _desc.Mode = D3D12_SHADER_CACHE_MODE_MEMORY;')
+                print('    _desc.Flags = D3D12_SHADER_CACHE_FLAG_NONE;')
                 print('    pDesc = &_desc;')
 
             if method.name == 'SetEventOnCompletion':
