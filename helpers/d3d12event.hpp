@@ -40,6 +40,33 @@ namespace trace
 extern std::mutex g_D3D12FenceEventSetMutex;
 extern std::set<HANDLE> g_D3D12FenceEventSet;
 
+// Whether a fence was going to signal this event, in which case forget it, as the
+// wait is about to be traced.
+static inline bool
+_takeFenceEvent(HANDLE hHandle)
+{
+    std::unique_lock<std::mutex> lock{ g_D3D12FenceEventSetMutex };
+    return g_D3D12FenceEventSet.erase(hHandle) != 0;
+}
+
+// Same for several handles.  Copies the events found, and returns how many.
+static inline DWORD
+_takeFenceEvents(DWORD nCount, const HANDLE* lpHandles, HANDLE (&fenceEvents)[MAXIMUM_WAIT_OBJECTS])
+{
+    // Let the wait fail
+    if (nCount > MAXIMUM_WAIT_OBJECTS)
+        return 0;
+
+    DWORD fenceCount = 0;
+    std::unique_lock<std::mutex> lock{ g_D3D12FenceEventSetMutex };
+    for (DWORD i = 0; i < nCount; i++)
+    {
+        if (g_D3D12FenceEventSet.erase(lpHandles[i]))
+            fenceEvents[fenceCount++] = lpHandles[i];
+    }
+    return fenceCount;
+}
+
 #ifdef _WIN64
 
 using _ZwWaitForSingleObject = NTSTATUS(NTAPI *)(HANDLE hHandle, BOOL bAlertable, PLARGE_INTEGER Timeout);
@@ -52,18 +79,7 @@ namespace D3D12EventHooks
 {
     NTSTATUS D3D12ZwWaitForSingleObject(HANDLE hHandle, BOOL bAlertable, PLARGE_INTEGER Timeout)
     {
-
-        bool shouldFake = false;
-        {
-            std::unique_lock<std::mutex> lock{ g_D3D12FenceEventSetMutex };
-            auto elem = g_D3D12FenceEventSet.find(hHandle);
-            if (elem != g_D3D12FenceEventSet.end()) {
-                shouldFake = true;
-                g_D3D12FenceEventSet.erase(elem);
-            }
-        }
-
-        if (shouldFake)
+        if (_takeFenceEvent(hHandle))
             return trace::fakeWaitForSingleObject(hHandle, bAlertable, Timeout);
         else
             return TrueZwWaitForSingleObject(hHandle, bAlertable, Timeout);
@@ -72,21 +88,7 @@ namespace D3D12EventHooks
     DWORD D3D12ZwWaitForMultipleObjects(DWORD nCount, const HANDLE* lpHandles, BOOL bWaitAny, BOOL bAlertable, PLARGE_INTEGER Timeout)
     {
         HANDLE fakeHandles[MAXIMUM_WAIT_OBJECTS];
-        assert(nCount < MAXIMUM_WAIT_OBJECTS);
-
-        DWORD fakeCount = 0;
-        {
-            std::unique_lock<std::mutex> lock{ g_D3D12FenceEventSetMutex };
-            for (DWORD i = 0; i < nCount; i++)
-            {
-                auto elem = g_D3D12FenceEventSet.find(lpHandles[i]);
-                if (elem != g_D3D12FenceEventSet.end()) {
-                    fakeHandles[fakeCount++] = lpHandles[i];
-                    g_D3D12FenceEventSet.erase(elem);
-                }
-            }
-        }
-
+        DWORD fakeCount = _takeFenceEvents(nCount, lpHandles, fakeHandles);
         if (fakeCount != 0)
             return trace::fakeWaitForMultipleObjects(nCount, lpHandles, fakeCount, fakeHandles, bWaitAny, bAlertable, Timeout);
         else
@@ -147,17 +149,7 @@ namespace D3D12EventHooks
 {
     DWORD WINAPI D3D12WaitForSingleObject(HANDLE hHandle, DWORD dwMilliseconds)
     {
-        bool shouldFake = false;
-        {
-            std::unique_lock<std::mutex> lock{ g_D3D12FenceEventSetMutex };
-            auto elem = g_D3D12FenceEventSet.find(hHandle);
-            if (elem != g_D3D12FenceEventSet.end()) {
-                shouldFake = true;
-                g_D3D12FenceEventSet.erase(elem);
-            }
-        }
-
-        if (!shouldFake)
+        if (!_takeFenceEvent(hHandle))
             return TrueWaitForSingleObject(hHandle, dwMilliseconds);
 
         LARGE_INTEGER timeout;
@@ -168,21 +160,7 @@ namespace D3D12EventHooks
     DWORD WINAPI D3D12WaitForMultipleObjects(DWORD nCount, const HANDLE* lpHandles, BOOL bWaitAll, DWORD dwMilliseconds)
     {
         HANDLE fakeHandles[MAXIMUM_WAIT_OBJECTS];
-        assert(nCount < MAXIMUM_WAIT_OBJECTS);
-
-        DWORD fakeCount = 0;
-        {
-            std::unique_lock<std::mutex> lock{ g_D3D12FenceEventSetMutex };
-            for (DWORD i = 0; i < nCount; i++)
-            {
-                auto elem = g_D3D12FenceEventSet.find(lpHandles[i]);
-                if (elem != g_D3D12FenceEventSet.end()) {
-                    fakeHandles[fakeCount++] = lpHandles[i];
-                    g_D3D12FenceEventSet.erase(elem);
-                }
-            }
-        }
-
+        DWORD fakeCount = _takeFenceEvents(nCount, lpHandles, fakeHandles);
         if (fakeCount == 0)
             return TrueWaitForMultipleObjects(nCount, lpHandles, bWaitAll, dwMilliseconds);
 
