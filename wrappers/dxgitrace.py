@@ -31,6 +31,7 @@ from dlltrace import DllTracer
 from trace import getWrapperInterfaceName
 from specs import stdapi
 from specs.stdapi import API
+from specs.winapi import REFIID
 from specs import dxgi
 from specs import d3d10
 from specs import d3d11
@@ -457,6 +458,20 @@ class D3DCommonTracer(DllTracer):
 
         DllTracer.invokeFunction(self, function)
 
+        if function.name == 'D3D12CreateDevice':
+            self.hideUnsupportedInterfaces(function, function.name)
+
+    def hideUnsupportedInterfaces(self, function, name):
+        # The same arguments as Tracer.wrapArg() picks
+        riids = [arg for arg in function.args if not arg.output and arg.type is REFIID]
+        outs = [arg for arg in function.args if arg.output and isinstance(arg.type, stdapi.Pointer) and isinstance(arg.type.type, stdapi.ObjPointer)]
+        if not riids or not outs:
+            return
+        assert str(function.type) == 'HRESULT'
+        print(r'    if (SUCCEEDED(_result) && _hideUnsupportedInterface("%s", %s, %s)) {' % (name, riids[-1].name, outs[-1].name))
+        print(r'        _result = E_NOINTERFACE;')
+        print(r'    }')
+
     def lookupDescriptor(self, arg, _type, handler):
         if arg.type is _type:
             print(r'    %s = g_D3D12DescriptorSlabs.%s(%s);' % (arg.name, handler, arg.name))
@@ -570,6 +585,9 @@ class D3DCommonTracer(DllTracer):
         if method.name != 'WriteBufferImmediate':
             DllTracer.invokeMethod(self, interface, base, method)
 
+        if interface.name.startswith(('ID3D12', 'IDXGISwapChain')):
+            self.hideUnsupportedInterfaces(method, interface.name + '::' + method.name)
+
         if interface.name.startswith('ID3D12'):
             if method.name == 'GetHeapProperties':
                 # Hide write watch from the application
@@ -621,8 +639,45 @@ class D3DCommonTracer(DllTracer):
             print(r'    }')
 
 
+# Newest versions of the Direct3D 12 interfaces which have new versions often.
+# Those missing from the specs are hidden from the application.
+newestInterfaces = [
+    ('ID3D12CommandQueue', 1),
+    ('ID3D12Device', 17),
+    ('ID3D12GraphicsCommandList', 13),
+    ('ID3D12Resource', 3),
+]
+
+
+def defineHideUnsupportedInterface(api):
+    supported = [interface.name for interface in api.getAllInterfaces()]
+    names = [name + str(version) for name, newest in newestInterfaces for version in range(1, newest + 1)]
+    names = [name for name in names if name not in supported]
+
+    # The application would get the real object, instead of our wrapper.  Its
+    # calls would be missing from the trace, and mixing its objects with
+    # wrapped ones would crash.  Applications must cope with runtimes that
+    # lack the newest interfaces, so pretend this is one.
+    print(r'static bool')
+    print(r'_hideUnsupportedInterface(const char *entryName, REFIID riid, void **ppvObj)')
+    print(r'{')
+    print(r'    if (!ppvObj || !*ppvObj) {')
+    print(r'        return false;')
+    print(r'    }')
+    print(r'    if (%s) {' % ' && '.join('riid != IID_%s' % name for name in names))
+    print(r'        return false;')
+    print(r'    }')
+    print(r'    static_cast<IUnknown *>(*ppvObj)->Release();')
+    print(r'    *ppvObj = nullptr;')
+    print(r'    os::log("apitrace: warning: %s: hiding unsupported %s interface\n", entryName, getGuidName(riid));')
+    print(r'    return true;')
+    print(r'}')
+    print()
+
+
 if __name__ == '__main__':
     print(r'#include "guids_defs.hpp"')
+    print(r'#include "guids.hpp"')
     print()
     print(r'#include "trace_writer_local.hpp"')
     print(r'#include "os.hpp"')
@@ -654,6 +709,8 @@ if __name__ == '__main__':
     api.addModule(d3d12.d3d12)
     api.addModule(dcomp.dcomp)
     api.addModule(d3d9.d3dperf)
+
+    defineHideUnsupportedInterface(api)
 
     tracer = D3DCommonTracer()
     tracer.traceApi(api)
