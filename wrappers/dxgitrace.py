@@ -347,7 +347,8 @@ class D3DCommonTracer(DllTracer):
                 print('            _resource_wrap->m_FakeAddress = g_D3D12AddressSlabs.RegisterSlab(_resource_wrap->m_pInstance->GetGPUVirtualAddress());')
                 print('        }')
                 # Map ahead of time to avoid suballocation/zero-ing and stuff breaking our write watch
-                print('        if (_get_heap_flags(_resource_wrap->m_pInstance) & D3D12_HEAP_FLAG_ALLOW_WRITE_WATCH) {') 
+                print('        if ((_get_heap_flags(_resource_wrap->m_pInstance) & D3D12_HEAP_FLAG_ALLOW_WRITE_WATCH) &&')
+                print('            _has_mappable_layout(%s->Layout)) {' % descArg.name)
                 print('            UINT _subresource_count = _getSubresourceCount(_resource_wrap->m_pInstance);')
                 print('            for (UINT i = 0; i < _subresource_count; i++) {')
                 print('                void* _pData = NULL;')
@@ -580,25 +581,16 @@ class D3DCommonTracer(DllTracer):
                 print('    }')
 
             if method.name in createCommittedResourceMethods:
-                print('    D3D12_HEAP_PROPERTIES _heap_properties = *pHeapProperties;')
-                print('    if (pHeapProperties->Type == D3D12_HEAP_TYPE_UPLOAD)')
-                print('        HeapFlags |= D3D12_HEAP_FLAG_ALLOW_WRITE_WATCH;')
-                print('    if (pHeapProperties->Type == D3D12_HEAP_TYPE_CUSTOM) {')
                 # Enable WRITE_WATCH for the resource
-                print('        if (pHeapProperties->CPUPageProperty == D3D12_CPU_PAGE_PROPERTY_WRITE_COMBINE || pHeapProperties->CPUPageProperty == D3D12_CPU_PAGE_PROPERTY_WRITE_BACK)')
-                print('            HeapFlags |= D3D12_HEAP_FLAG_ALLOW_WRITE_WATCH;')
-                print('    }')
-                print('    pHeapProperties = &_heap_properties;')
+                descArg = method.getArgByName('pResourceDesc') or method.getArgByName('pDesc')
+                print('    if (_needs_write_watch(*pHeapProperties) && _has_mappable_layout(%s->Layout))' % descArg.name)
+                print('        HeapFlags |= D3D12_HEAP_FLAG_ALLOW_WRITE_WATCH;')
 
             if method.name in ('CreateHeap', 'CreateHeap1'):
                 print('    D3D12_HEAP_DESC _heap_desc = *pDesc;')
-                print('    if (_heap_desc.Properties.Type == D3D12_HEAP_TYPE_UPLOAD)')
+                # Enable WRITE_WATCH for the resources placed in it
+                print('    if (_needs_write_watch(_heap_desc.Properties))')
                 print('        _heap_desc.Flags |= D3D12_HEAP_FLAG_ALLOW_WRITE_WATCH;')
-                print('    if (_heap_desc.Properties.Type == D3D12_HEAP_TYPE_CUSTOM) {')
-                # Enable WRITE_WATCH for the resource
-                print('        if (_heap_desc.Properties.CPUPageProperty == D3D12_CPU_PAGE_PROPERTY_WRITE_COMBINE || _heap_desc.Properties.CPUPageProperty == D3D12_CPU_PAGE_PROPERTY_WRITE_BACK)')
-                print('            _heap_desc.Flags |= D3D12_HEAP_FLAG_ALLOW_WRITE_WATCH;')
-                print('    }')
                 print('    pDesc = &_heap_desc;')
 
         if method.name != 'WriteBufferImmediate':

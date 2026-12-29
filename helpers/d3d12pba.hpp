@@ -155,6 +155,34 @@ _reset_writewatch(_D3D12_MAP_DESC& mapping)
     }
 }
 
+// Whether the application can write to the heap's memory through pointers
+static inline bool
+_needs_write_watch(const D3D12_HEAP_PROPERTIES& Properties)
+{
+    switch (Properties.Type) {
+    case D3D12_HEAP_TYPE_UPLOAD:
+        return true;
+    case D3D12_HEAP_TYPE_CUSTOM:
+        return Properties.CPUPageProperty == D3D12_CPU_PAGE_PROPERTY_WRITE_COMBINE ||
+               Properties.CPUPageProperty == D3D12_CPU_PAGE_PROPERTY_WRITE_BACK;
+    default:
+        // Windows might keep these in system memory because of the write watches,
+        // which is slower, but there's no other way to know what's written.
+        // Not a case, as MinGW's enum lacks it.
+        return Properties.Type == D3D12_HEAP_TYPE_GPU_UPLOAD;
+    }
+}
+
+// Whether Map can return a pointer.  It can't for textures with an opaque layout,
+// which are only written with WriteToSubresource.
+static inline bool
+_has_mappable_layout(D3D12_TEXTURE_LAYOUT Layout)
+{
+    // Buffers are always row major
+    return Layout == D3D12_TEXTURE_LAYOUT_ROW_MAJOR ||
+           Layout == D3D12_TEXTURE_LAYOUT_64KB_STANDARD_SWIZZLE;
+}
+
 static inline D3D12_HEAP_FLAGS
 _get_heap_flags(ID3D12Resource* pResource)
 {
@@ -172,6 +200,10 @@ _get_heap_flags(ID3D12Resource* pResource)
 static inline void
 _map_subresource(ID3D12Resource* pResource, UINT Subresource, void* pData)
 {
+    // Without a pointer there's nothing to track
+    if (!pData)
+        return;
+
     D3D12_HEAP_FLAGS flags = _get_heap_flags(pResource);
 
     if (!(flags & D3D12_HEAP_FLAG_ALLOW_WRITE_WATCH))
