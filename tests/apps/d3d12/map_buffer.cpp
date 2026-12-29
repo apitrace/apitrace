@@ -37,6 +37,9 @@
  *
  * With the "device10" argument, everything's created with the methods added up to
  * ID3D12Device10, and uses enhanced barriers.
+ *
+ * With the "gpu_upload" argument, the buffers are in GPU upload heaps, and so is a
+ * texture, which such heaps also allow, that can't be mapped to a pointer.
  */
 
 
@@ -65,6 +68,10 @@ using Microsoft::WRL::ComPtr;
 
 
 #define EXIT_SKIP 125
+
+#ifdef __MINGW32__
+#define D3D12_HEAP_TYPE_GPU_UPLOAD ((D3D12_HEAP_TYPE)5)
+#endif
 
 struct Vertex {
     float position[4];
@@ -143,6 +150,7 @@ main(int argc, char *argv[])
 
     const bool ExistingHeap = argc > 1 && strcmp(argv[1], "existing_heap") == 0;
     const bool UseDevice10 = argc > 1 && strcmp(argv[1], "device10") == 0;
+    const bool GPUUpload = argc > 1 && strcmp(argv[1], "gpu_upload") == 0;
 
     HINSTANCE hInstance = GetModuleHandle(NULL);
 
@@ -350,9 +358,17 @@ main(int argc, char *argv[])
 
     pPipelineState->SetName(L"PipelineState");
 
+    if (GPUUpload) {
+        D3D12_FEATURE_DATA_D3D12_OPTIONS16 Options16 = {};
+        hr = pDevice->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS16, &Options16, sizeof Options16);
+        if (FAILED(hr) || !Options16.GPUUploadHeapSupported) {
+            return EXIT_SKIP;
+        }
+    }
+
     D3D12_HEAP_PROPERTIES HeapProperties;
     ZeroMemory(&HeapProperties, sizeof HeapProperties);
-    HeapProperties.Type = D3D12_HEAP_TYPE_UPLOAD;
+    HeapProperties.Type = GPUUpload ? D3D12_HEAP_TYPE_GPU_UPLOAD : D3D12_HEAP_TYPE_UPLOAD;
     HeapProperties.CPUPageProperty = D3D12_CPU_PAGE_PROPERTY_UNKNOWN;
     HeapProperties.MemoryPoolPreference = D3D12_MEMORY_POOL_UNKNOWN;
 
@@ -487,6 +503,40 @@ main(int argc, char *argv[])
             hr = pBuffers[Row]->Map(0, &EmptyRange, &pMappedData[Row]);
             CHECK_HR(hr);
         }
+    }
+
+    ComPtr<ID3D12Resource> pTexture;
+    if (GPUUpload) {
+        D3D12_RESOURCE_DESC TextureDesc;
+        ZeroMemory(&TextureDesc, sizeof TextureDesc);
+        TextureDesc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+        TextureDesc.Width = 4;
+        TextureDesc.Height = 4;
+        TextureDesc.DepthOrArraySize = 1;
+        TextureDesc.MipLevels = 1;
+        TextureDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        TextureDesc.SampleDesc.Count = 1;
+        TextureDesc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
+        TextureDesc.Flags = D3D12_RESOURCE_FLAG_NONE;
+
+        hr = pDevice->CreateCommittedResource(&HeapProperties,
+                                              D3D12_HEAP_FLAG_NONE,
+                                              &TextureDesc,
+                                              D3D12_RESOURCE_STATE_COMMON,
+                                              NULL, /* pOptimizedClearValue */
+                                              IID_PPV_ARGS(&pTexture));
+        CHECK_HR(hr);
+
+        pTexture->SetName(L"Texture");
+
+        hr = pTexture->Map(0, &EmptyRange, NULL);
+        CHECK_HR(hr);
+
+        const UINT32 Texels[4][4] = {};
+        hr = pTexture->WriteToSubresource(0, NULL, Texels, sizeof Texels[0], sizeof Texels);
+        CHECK_HR(hr);
+
+        pTexture->Unmap(0, NULL);
     }
 
     ComPtr<ID3D12CommandAllocator> pCommandAllocator;
