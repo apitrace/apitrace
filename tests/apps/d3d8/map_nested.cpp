@@ -229,8 +229,8 @@ main(int argc, char *argv[])
     pIndexBuffer->Unlock();
     pDevice->SetIndices(pIndexBuffer.Get(), 0);
 
-    // Textures can't be locked twice, but can be locked again after a read-only
-    // lock, whose data isn't recorded
+    // Textures can't be locked twice, but what is written to the first lock must
+    // be recorded regardless, unlike with read-only locks
     ComPtr<IDirect3DTexture8> pTexture;
     hr = pDevice->CreateTexture(1, 1, 1, 0, D3DFMT_X8R8G8B8, D3DPOOL_MANAGED, &pTexture);
     CHECK_HR(hr);
@@ -238,7 +238,7 @@ main(int argc, char *argv[])
     D3DLOCKED_RECT NestedRect;
     hr = pTexture->LockRect(0, &LockedRect, NULL, 0);
     CHECK_HR(hr);
-    *static_cast<DWORD *>(LockedRect.pBits) = D3DCOLOR_XRGB(0, 0, 0);
+    *static_cast<DWORD *>(LockedRect.pBits) = D3DCOLOR_XRGB(255, 255, 255);
     if (SUCCEEDED(pTexture->LockRect(0, &NestedRect, NULL, D3DLOCK_READONLY))) {
         fprintf(stderr, "error: nested LockRect succeeded\n");
         return 1;
@@ -246,10 +246,6 @@ main(int argc, char *argv[])
     pTexture->UnlockRect(0);
     hr = pTexture->LockRect(0, &LockedRect, NULL, D3DLOCK_READONLY);
     CHECK_HR(hr);
-    pTexture->UnlockRect(0);
-    hr = pTexture->LockRect(0, &LockedRect, NULL, 0);
-    CHECK_HR(hr);
-    *static_cast<DWORD *>(LockedRect.pBits) = D3DCOLOR_XRGB(255, 255, 255);
     pTexture->UnlockRect(0);
 
     // Modulates the vertices' color

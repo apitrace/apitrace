@@ -67,6 +67,7 @@ class D3D8Tracer(DllTracer):
         if method.name in ('UnlockRect', 'UnlockBox'):
             print('    if (_MappedSize && m_pbData) {')
             self.emit_memcpy('(LPBYTE)m_pbData', '_MappedSize')
+            print('        _MappedSize = 0;')
             print('    }')
 
         DllTracer.implementWrapperInterfaceMethodBody(self, interface, base, method)
@@ -96,9 +97,10 @@ class D3D8Tracer(DllTracer):
             print('    }')
 
         if method.name in ('LockRect', 'LockBox'):
+            # Keep the previous lock, if any, when this one fails
             print('    if (SUCCEEDED(_result) && !(Flags & D3DLOCK_READONLY)) {')
             print('        _getMapInfo(_this, %s, m_pbData, _MappedSize);' % ', '.join(method.argNames()[:-1]))
-            print('    } else {')
+            print('    } else if (SUCCEEDED(_result)) {')
             print('        m_pbData = NULL;')
             print('        _MappedSize = 0;')
             print('    }')

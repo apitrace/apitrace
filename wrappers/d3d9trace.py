@@ -101,6 +101,7 @@ class D3D9Tracer(DllTracer):
                 assert method.getArgByName('Level') is None
                 print('    if (_MappedSize && m_pbData) {')
                 self.emit_memcpy('(LPBYTE)m_pbData', '_MappedSize')
+                print('        _MappedSize = 0;')
                 print('    }')
 
         if interface.name == 'IDirectXVideoDecoder' and method.name == 'ReleaseBuffer':
@@ -139,6 +140,7 @@ class D3D9Tracer(DllTracer):
             print('    }')
 
         if method.name in ('LockRect', 'LockBox'):
+            # Keep the previous lock, if any, when this one fails
             if interface.base.name == 'IDirect3DBaseTexture9':
                 assert method.getArgByName('Level') is not None
                 if method.getArgByName('FaceType'):
@@ -150,14 +152,14 @@ class D3D9Tracer(DllTracer):
                 print('        VOID * pbData;')
                 print('        _getMapInfo(_this, %s, pbData, mappedSize);' % ', '.join(method.argNames()[:-1]))
                 print('        _MappedData[_Key] = std::make_pair(mappedSize, pbData);')
-                print('    } else {')
+                print('    } else if (SUCCEEDED(_result)) {')
                 print('        _MappedData.erase(_Key);')
                 print('    }')
             else:
                 assert method.getArgByName('Level') is None
                 print('    if (SUCCEEDED(_result) && !(Flags & D3DLOCK_READONLY)) {')
                 print('        _getMapInfo(_this, %s, m_pbData, _MappedSize);' % ', '.join(method.argNames()[:-1]))
-                print('    } else {')
+                print('    } else if (SUCCEEDED(_result)) {')
                 print('        m_pbData = NULL;')
                 print('        _MappedSize = 0;')
                 print('    }')

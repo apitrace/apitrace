@@ -41,13 +41,11 @@ memcpy(dest = <pMap3>, src = blob(6), n = 6)
 IDirect3DIndexBuffer8::Unlock(this = <pIndexBuffer>) = D3D_OK
 IDirect3DDevice8::SetIndices(this = <pDevice>, pIndexData = <pIndexBuffer>, BaseVertexIndex = 0) = D3D_OK
 IDirect3DDevice8::CreateTexture(this = <pDevice>, Width = 1, Height = 1, Levels = 1, Usage = 0x0, Format = D3DFMT_X8R8G8B8, Pool = D3DPOOL_MANAGED, ppTexture = &<pTexture>) = D3D_OK
-IDirect3DTexture8::LockRect(this = <pTexture>, Level = 0, pLockedRect = &{Pitch = <>, pBits = <>}, pRect = NULL, Flags = 0x0) = D3D_OK
+IDirect3DTexture8::LockRect(this = <pTexture>, Level = 0, pLockedRect = &{Pitch = <>, pBits = <pBits>}, pRect = NULL, Flags = 0x0) = D3D_OK
 IDirect3DTexture8::LockRect(this = <pTexture>, Level = 0, pLockedRect = <>, pRect = NULL, Flags = D3DLOCK_READONLY) = D3DERR_INVALIDCALL
+memcpy(dest = <pBits>, src = blob(4), n = 4)
 IDirect3DTexture8::UnlockRect(this = <pTexture>, Level = 0) = D3D_OK
 IDirect3DTexture8::LockRect(this = <pTexture>, Level = 0, pLockedRect = &{Pitch = <>, pBits = <>}, pRect = NULL, Flags = D3DLOCK_READONLY) = D3D_OK
-IDirect3DTexture8::UnlockRect(this = <pTexture>, Level = 0) = D3D_OK
-IDirect3DTexture8::LockRect(this = <pTexture>, Level = 0, pLockedRect = &{Pitch = <>, pBits = <pBits>}, pRect = NULL, Flags = 0x0) = D3D_OK
-memcpy(dest = <pBits>, src = blob(4), n = 4)
 IDirect3DTexture8::UnlockRect(this = <pTexture>, Level = 0) = D3D_OK
 IDirect3DDevice8::SetTexture(this = <pDevice>, Stage = 0, pTexture = <pTexture>) = D3D_OK
 IDirect3DDevice8::SetStreamSource(this = <pDevice>, StreamNumber = 0, pStreamData = <pVertexBuffer0>, Stride = 16) = D3D_OK
