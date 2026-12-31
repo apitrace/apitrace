@@ -12,6 +12,7 @@ set (targets
     freelibrary
     fvf
     map_cubemap
+    map_nested
     map_readonly
     subprocess
     tri
