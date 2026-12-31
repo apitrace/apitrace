@@ -43,7 +43,7 @@ ID3D12GraphicsCommandList::IASetPrimitiveTopology(this = <pCommandList>, Primiti
 ID3D12GraphicsCommandList::DrawInstanced(this = <pCommandList>, VertexCountPerInstance = 3, InstanceCount = 1, StartVertexLocation = 0, StartInstanceLocation = 0)
 ID3D12GraphicsCommandList::ResourceBarrier(this = <pCommandList>, NumBarriers = 1, pBarriers = &{Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION, Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE, Transition = {pResource = <pBackBuffer0>, Subresource = 4294967295, StateBefore = D3D12_RESOURCE_STATE_RENDER_TARGET, StateAfter = D3D12_RESOURCE_STATE_COMMON}})
 ID3D12GraphicsCommandList::Close(this = <pCommandList>) = S_OK
-ID3D12CommandQueue::ExecuteCommandLists(this = <pCommandQueue>, NumCommandLists = 1, ppCommandLists = &<pCommandList>)
+<execute> ID3D12CommandQueue::ExecuteCommandLists(this = <pCommandQueue>, NumCommandLists = 1, ppCommandLists = &<pCommandList>)
 <present> IDXGISwapChain1::Present(this = <pSwapChain>, SyncInterval = 0, Flags = 0x0) = <>
 ID3D12Device::CreateFence(this = <pDevice>, InitialValue = 0, Flags = D3D12_FENCE_FLAG_NONE, riid = IID_ID3D12Fence, ppFence = &<pFence>) = S_OK
 ID3D12Fence::SetEventOnCompletion(this = <pFence>, Value = 1, hEvent = <>) = S_OK

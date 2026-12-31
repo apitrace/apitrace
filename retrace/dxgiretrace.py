@@ -875,7 +875,21 @@ class D3DRetracer(Retracer):
             print(r'    }')
             return
 
-        return Retracer.checkResult(self, interface, methodOrFunction)
+        Retracer.checkResult(self, interface, methodOrFunction)
+
+        # D3D12 state can only be dumped through a swapchain, so bind it now
+        # rather than on the first Present.  D3D10 and D3D11 bind their devices.
+        if interface is not None and \
+           interface.name.startswith('IDXGIFactory') and \
+           interface.name != 'IDXGIFactoryDWM' and \
+           methodOrFunction.name.startswith('CreateSwapChain'):
+            print(r'    {')
+            print(r'        ComPtr<ID3D12CommandQueue> _pCommandQueue;')
+            print(r'        if (SUCCEEDED(pDevice->QueryInterface(IID_ID3D12CommandQueue, (void **)&_pCommandQueue))) {')
+            print(r'            d3dstate::bindCommandQueue(_pCommandQueue.Get());')
+            print(r'            dxgiDumper.bindDevice(*ppSwapChain);')
+            print(r'        }')
+            print(r'    }')
 
     def extractArg(self, function, arg, arg_type, lvalue, rvalue):
         # Set object names
