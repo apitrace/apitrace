@@ -1,6 +1,5 @@
 install (
     PROGRAMS
-        convert.py
         jsondiff.py
         jsonextractimages.py
         leaks.py
@@ -14,11 +13,6 @@ install (
 )
 install (
     FILES
-        apitrace.PIXExp
         highlight.py
-    DESTINATION ${SCRIPTS_INSTALL_DIR}
-)
-install (
-    FILES apitrace.PIXExp
     DESTINATION ${SCRIPTS_INSTALL_DIR}
 )
