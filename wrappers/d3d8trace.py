@@ -49,20 +49,53 @@ class D3D8Tracer(DllTracer):
             variables += [
                 ('size_t', '_MappedSize', '0'),
                 ('VOID *', 'm_pbData', '0'),
+                ('unsigned', '_LockCount', '0'),
+                ('BYTE *', 'm_pbBase', '0'),
             ]
 
         return variables
 
     def implementWrapperInterfaceMethodBody(self, interface, base, method):
-        if method.name in ('Unlock', 'UnlockRect', 'UnlockBox'):
+        if method.name == 'Unlock':
+            print('    if (_MappedSize && m_pbData) {')
+            self.emit_memcpy('(LPBYTE)m_pbData', '_MappedSize')
+            print('    }')
+            print('    if (_LockCount && --_LockCount == 0) {')
+            print('        _MappedSize = 0;')
+            print('    }')
+
+        if method.name in ('UnlockRect', 'UnlockBox'):
             print('    if (_MappedSize && m_pbData) {')
             self.emit_memcpy('(LPBYTE)m_pbData', '_MappedSize')
             print('    }')
 
         DllTracer.implementWrapperInterfaceMethodBody(self, interface, base, method)
 
-        if method.name in ('Lock', 'LockRect', 'LockBox'):
-            # FIXME: handle recursive locks
+        if method.name == 'Lock':
+            # Buffers can be locked again while locked, and it's impossible to
+            # tell which lock each unlock refers to, so join their ranges.
+            print('    if (SUCCEEDED(_result)) {')
+            print('        ++_LockCount;')
+            print('    }')
+            print('    if (SUCCEEDED(_result) && !(Flags & D3DLOCK_READONLY)) {')
+            print('        VOID *pbData;')
+            print('        size_t mappedSize;')
+            print('        _getMapInfo(_this, %s, pbData, mappedSize);' % ', '.join(method.argNames()[:-1]))
+            print('        BYTE *pbBegin = static_cast<BYTE *>(pbData);')
+            print('        BYTE *pbEnd = pbBegin + mappedSize;')
+            print('        BYTE *pbBase = pbBegin - OffsetToLock;')
+            print('        // The driver can return other memory, e.g., with D3DLOCK_DISCARD')
+            print('        if (_MappedSize && pbBase == m_pbBase) {')
+            print('            BYTE *pbPrevious = static_cast<BYTE *>(m_pbData);')
+            print('            pbEnd = std::max(pbEnd, pbPrevious + _MappedSize);')
+            print('            pbBegin = std::min(pbBegin, pbPrevious);')
+            print('        }')
+            print('        m_pbBase = pbBase;')
+            print('        m_pbData = pbBegin;')
+            print('        _MappedSize = pbEnd - pbBegin;')
+            print('    }')
+
+        if method.name in ('LockRect', 'LockBox'):
             print('    if (SUCCEEDED(_result) && !(Flags & D3DLOCK_READONLY)) {')
             print('        _getMapInfo(_this, %s, m_pbData, _MappedSize);' % ', '.join(method.argNames()[:-1]))
             print('    } else {')
@@ -73,6 +106,8 @@ class D3D8Tracer(DllTracer):
 
 if __name__ == '__main__':
     print('#define INITGUID')
+    print()
+    print('#include <algorithm>')
     print()
     print('#include "trace_writer_local.hpp"')
     print('#include "os.hpp"')

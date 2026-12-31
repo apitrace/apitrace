@@ -182,14 +182,12 @@ main(int argc, char *argv[])
     pVertexBuffers[1]->Unlock();
     pVertexBuffers[1]->Unlock();
 
-    // Lock two separate ranges.
-    //
-    // XXX: The tracer only records the last range (see
-    // https://github.com/apitrace/apitrace/issues/697), so fill the buffer
-    // before, for the replay to be right regardless.
+    // Lock two separate ranges, and write to both, after filling the vertex
+    // between them
     hr = pVertexBuffers[2]->Lock(0, 0, &pOuter, 0);
     CHECK_HR(hr);
-    memcpy(pOuter, vertices[2], Size);
+    ZeroMemory(pOuter, Size);
+    static_cast<Vertex *>(pOuter)[1] = vertices[2][1];
     pVertexBuffers[2]->Unlock();
     hr = pVertexBuffers[2]->Lock(0, Stride, &pOuter, 0);
     CHECK_HR(hr);
@@ -200,16 +198,16 @@ main(int argc, char *argv[])
     pVertexBuffers[2]->Unlock();
     pVertexBuffers[2]->Unlock();
 
-    // Index buffers too
+    // Lock an index buffer, then a range inside it, and write to the whole
     static const WORD indices[] = { 0, 1, 2 };
     ComPtr<IDirect3DIndexBuffer9> pIndexBuffer;
     hr = pDevice->CreateIndexBuffer(sizeof indices, 0, D3DFMT_INDEX16, D3DPOOL_MANAGED, &pIndexBuffer, NULL);
     CHECK_HR(hr);
     hr = pIndexBuffer->Lock(0, 0, &pOuter, 0);
     CHECK_HR(hr);
-    hr = pIndexBuffer->Lock(0, 0, &pInner, 0);
+    hr = pIndexBuffer->Lock(sizeof indices[0], sizeof indices[0], &pInner, 0);
     CHECK_HR(hr);
-    memcpy(pInner, indices, sizeof indices);
+    memcpy(pOuter, indices, sizeof indices);
     pIndexBuffer->Unlock();
     pIndexBuffer->Unlock();
     pDevice->SetIndices(pIndexBuffer.Get());

@@ -28,11 +28,13 @@ memcpy(dest = <pMap2>, src = blob(48), n = 48)
 IDirect3DVertexBuffer8::Unlock(this = <pVertexBuffer2>) = D3D_OK
 IDirect3DVertexBuffer8::Lock(this = <pVertexBuffer2>, OffsetToLock = 0, SizeToLock = 16, ppbData = &<pMap2>, Flags = 0x0) = D3D_OK
 IDirect3DVertexBuffer8::Lock(this = <pVertexBuffer2>, OffsetToLock = 32, SizeToLock = 16, ppbData = &<pPartial2>, Flags = 0x0) = D3D_OK
+memcpy(dest = <pMap2>, src = blob(48), n = 48)
 IDirect3DVertexBuffer8::Unlock(this = <pVertexBuffer2>) = D3D_OK
+memcpy(dest = <pMap2>, src = blob(48), n = 48)
 IDirect3DVertexBuffer8::Unlock(this = <pVertexBuffer2>) = D3D_OK
 IDirect3DDevice8::CreateIndexBuffer(this = <pDevice>, Length = 6, Usage = 0x0, Format = D3DFMT_INDEX16, Pool = D3DPOOL_MANAGED, ppIndexBuffer = &<pIndexBuffer>) = D3D_OK
 IDirect3DIndexBuffer8::Lock(this = <pIndexBuffer>, OffsetToLock = 0, SizeToLock = 0, ppbData = &<pMap3>, Flags = 0x0) = D3D_OK
-IDirect3DIndexBuffer8::Lock(this = <pIndexBuffer>, OffsetToLock = 0, SizeToLock = 0, ppbData = &<pMap3>, Flags = 0x0) = D3D_OK
+IDirect3DIndexBuffer8::Lock(this = <pIndexBuffer>, OffsetToLock = 2, SizeToLock = 2, ppbData = &<pPartial3>, Flags = 0x0) = D3D_OK
 memcpy(dest = <pMap3>, src = blob(6), n = 6)
 IDirect3DIndexBuffer8::Unlock(this = <pIndexBuffer>) = D3D_OK
 memcpy(dest = <pMap3>, src = blob(6), n = 6)
