@@ -120,22 +120,31 @@ main(int argc, char *argv[])
     CHECK_HR(hr);
 
     const UINT TextureSize = 32;
+    const UINT Levels = 2;
     ComPtr<IDirect3DCubeTexture9> pTexture;
-    hr = pDevice->CreateCubeTexture(TextureSize, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &pTexture, nullptr);
+    hr = pDevice->CreateCubeTexture(TextureSize, Levels, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &pTexture, nullptr);
     CHECK_HR(hr);
 
-    D3DLOCKED_RECT LockedRect[6];
+    // Lock all faces and levels at once
+    D3DLOCKED_RECT LockedRect[Levels][6];
 
-    for (UINT Face = 0; Face < 6; ++Face) {
-        pTexture->LockRect(static_cast<D3DCUBEMAP_FACES>(Face), 0, &LockedRect[Face], nullptr, 0);
+    for (UINT Level = 0; Level < Levels; ++Level) {
+        for (UINT Face = 0; Face < 6; ++Face) {
+            hr = pTexture->LockRect(static_cast<D3DCUBEMAP_FACES>(Face), Level, &LockedRect[Level][Face], nullptr, 0);
+            CHECK_HR(hr);
+        }
     }
 
-    for (UINT Face = 0; Face < 6; ++Face) {
-        memset(LockedRect[Face].pBits, 0xf0 | Face, LockedRect[Face].Pitch * TextureSize);
+    for (UINT Level = 0; Level < Levels; ++Level) {
+        for (UINT Face = 0; Face < 6; ++Face) {
+            memset(LockedRect[Level][Face].pBits, 0xf0 | Face, LockedRect[Level][Face].Pitch * (TextureSize >> Level));
+        }
     }
 
-    for (UINT Face = 0; Face < 6; ++Face) {
-        pTexture->UnlockRect(static_cast<D3DCUBEMAP_FACES>(Face), 0);
+    for (UINT Level = 0; Level < Levels; ++Level) {
+        for (UINT Face = 0; Face < 6; ++Face) {
+            pTexture->UnlockRect(static_cast<D3DCUBEMAP_FACES>(Face), Level);
+        }
     }
 
     DestroyWindow(hWnd);
