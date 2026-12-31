@@ -17,6 +17,7 @@ set (targets
     subprocess
     tri
     tri_pp
+    tex_readonly
     tex_sysmem
 )
 

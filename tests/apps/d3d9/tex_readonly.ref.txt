@@ -1,0 +1,29 @@
+//!tex_readonly
+Direct3DCreate9(SDKVersion = 32) = <pD3D>
+IDirect3D9::CreateDevice(this = <pD3D>, Adapter = D3DADAPTER_DEFAULT, DeviceType = D3DDEVTYPE_HAL, hFocusWindow = <hWnd>, BehaviorFlags = D3DCREATE_HARDWARE_VERTEXPROCESSING, pPresentationParameters = &{BackBufferWidth = 256, BackBufferHeight = 256, BackBufferFormat = D3DFMT_X8R8G8B8, BackBufferCount = 1, MultiSampleType = D3DMULTISAMPLE_NONE, MultiSampleQuality = 0, SwapEffect = D3DSWAPEFFECT_DISCARD, hDeviceWindow = <hWnd>, Windowed = TRUE, EnableAutoDepthStencil = FALSE, AutoDepthStencilFormat = D3DFMT_UNKNOWN, Flags = 0x0, FullScreen_RefreshRateInHz = 0, PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE}, ppReturnedDeviceInterface = &<pDevice>) = D3D_OK
+IDirect3DDevice9::CreateTexture(this = <pDevice>, Width = 16, Height = 16, Levels = 2, Usage = 0x0, Format = D3DFMT_X8R8G8B8, Pool = D3DPOOL_MANAGED, ppTexture = &<pTexture>, pSharedHandle = NULL) = D3D_OK
+IDirect3DTexture9::LockRect(this = <pTexture>, Level = 0, pLockedRect = &{Pitch = <>, pBits = <pBits0>}, pRect = NULL, Flags = D3DLOCK_READONLY) = D3D_OK
+memcpy(dest = <pBits0>, src = blob(1024), n = 1024)
+IDirect3DTexture9::UnlockRect(this = <pTexture>, Level = 0) = D3D_OK
+IDirect3DTexture9::LockRect(this = <pTexture>, Level = 1, pLockedRect = &{Pitch = <>, pBits = <pBits1>}, pRect = NULL, Flags = D3DLOCK_READONLY) = D3D_OK
+memcpy(dest = <pBits1>, src = blob(256), n = 256)
+IDirect3DTexture9::UnlockRect(this = <pTexture>, Level = 1) = D3D_OK
+IDirect3DTexture9::LockRect(this = <pTexture>, Level = 0, pLockedRect = &{Pitch = <>, pBits = <>}, pRect = NULL, Flags = D3DLOCK_READONLY) = D3D_OK
+IDirect3DTexture9::UnlockRect(this = <pTexture>, Level = 0) = D3D_OK
+IDirect3DDevice9::Clear(this = <pDevice>, Count = 0, pRects = NULL, Flags = D3DCLEAR_TARGET, Color = 4278190335, Z = 1, Stencil = 0) = D3D_OK
+IDirect3DDevice9::BeginScene(this = <pDevice>) = D3D_OK
+IDirect3DDevice9::SetRenderState(this = <pDevice>, State = D3DRS_LIGHTING, Value = FALSE) = D3D_OK
+IDirect3DDevice9::SetRenderState(this = <pDevice>, State = D3DRS_CULLMODE, Value = D3DCULL_NONE) = D3D_OK
+IDirect3DDevice9::SetFVF(this = <pDevice>, FVF = D3DFVF_XYZRHW | D3DFVF_TEX1) = D3D_OK
+IDirect3DDevice9::SetTexture(this = <pDevice>, Stage = 0, pTexture = <pTexture>) = D3D_OK
+IDirect3DDevice9::SetSamplerState(this = <pDevice>, Sampler = 0, Type = D3DSAMP_MIPFILTER, Value = D3DTEXF_POINT) = D3D_OK
+IDirect3DDevice9::SetSamplerState(this = <pDevice>, Sampler = 0, Type = D3DSAMP_MAXMIPLEVEL, Value = 0) = D3D_OK
+IDirect3DDevice9::DrawPrimitiveUP(this = <pDevice>, PrimitiveType = D3DPT_TRIANGLESTRIP, PrimitiveCount = 2, pVertexStreamZeroData = blob(96), VertexStreamZeroStride = 24) = D3D_OK
+IDirect3DDevice9::SetSamplerState(this = <pDevice>, Sampler = 0, Type = D3DSAMP_MAXMIPLEVEL, Value = 1) = D3D_OK
+IDirect3DDevice9::DrawPrimitiveUP(this = <pDevice>, PrimitiveType = D3DPT_TRIANGLESTRIP, PrimitiveCount = 2, pVertexStreamZeroData = blob(96), VertexStreamZeroStride = 24) = D3D_OK
+IDirect3DDevice9::EndScene(this = <pDevice>) = D3D_OK
+<present> IDirect3DDevice9::Present(this = <pDevice>, pSourceRect = NULL, pDestRect = NULL, hDestWindowOverride = NULL, pDirtyRegion = NULL) = D3D_OK
+
+IDirect3DTexture9::Release(this = <pTexture>) = 0
+IDirect3DDevice9::Release(this = <pDevice>) = 0
+IDirect3D9::Release(this = <pD3D>) = 0

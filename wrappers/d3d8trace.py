@@ -49,6 +49,7 @@ class D3D8Tracer(DllTracer):
             if interface.base.name == 'IDirect3DBaseTexture8':
                 variables += [
                     ('std::map<UINT, std::pair<size_t, VOID *> >', '_MappedData', 'std::map<UINT, std::pair<size_t, VOID *> >()'),
+                    ('std::set<UINT>', '_LockedKeys', 'std::set<UINT>()'),
                 ]
             else:
                 variables += [
@@ -122,7 +123,13 @@ class D3D8Tracer(DllTracer):
                     print(r'   UINT _Key = static_cast<UINT>(FaceType) + Level*6;')
                 else:
                     print(r'   UINT _Key = Level;')
-                print('    if (SUCCEEDED(_result) && !(Flags & D3DLOCK_READONLY)) {')
+                # Some applications fill textures with D3DLOCK_READONLY locks,
+                # which works because textures are uploaded before their first
+                # use regardless.  So ignore it the first time, but not after,
+                # to avoid recording what applications merely read.
+                # https://github.com/apitrace/apitrace/issues/692
+                print('    bool _firstLock = SUCCEEDED(_result) && _LockedKeys.insert(_Key).second;')
+                print('    if (SUCCEEDED(_result) && (_firstLock || !(Flags & D3DLOCK_READONLY))) {')
                 print('        size_t mappedSize;')
                 print('        VOID * pbData;')
                 print('        _getMapInfo(_this, %s, pbData, mappedSize);' % ', '.join(method.argNames()[:-1]))
@@ -144,6 +151,7 @@ if __name__ == '__main__':
     print('#define INITGUID')
     print()
     print('#include <algorithm>')
+    print('#include <set>')
     print()
     print('#include "trace_writer_local.hpp"')
     print('#include "os.hpp"')
