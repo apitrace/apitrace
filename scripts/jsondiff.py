@@ -26,11 +26,15 @@
 ##########################################################################/
 
 
+import itertools
 import json
 import optparse
 import re
 import difflib
 import sys
+
+
+_missing = object()
 
 
 def strip_object_hook(obj):
@@ -133,7 +137,10 @@ class Dumper(Visitor):
         self._write(']')
 
     def visitValue(self, node):
-        self._write(json.dumps(node, allow_nan=True))
+        if node is _missing:
+            self._write('<missing>')
+        else:
+            self._write(json.dumps(node, allow_nan=True))
 
 
 
@@ -214,8 +221,8 @@ class Differ(Visitor):
 
             for i in range(len(names)):
                 name = names[i]
-                ae = a.get(name, None)
-                be = b.get(name, None)
+                ae = a.get(name, _missing)
+                be = b.get(name, _missing)
                 if not self.comparer.visit(ae, be):
                     self.dumper.enter_member(name)
                     self.visit(ae, be)
@@ -229,15 +236,8 @@ class Differ(Visitor):
         else:
             self.dumper.enter_array()
             max_len = max(len(a), len(b))
-            for i in range(max_len):
-                try:
-                    ae = a[i]
-                except IndexError:
-                    ae = None
-                try:
-                    be = b[i]
-                except IndexError:
-                    be = None
+            pairs = itertools.zip_longest(a, b, fillvalue=_missing)
+            for i, (ae, be) in enumerate(pairs):
                 self.dumper._indent()
                 if self.comparer.visit(ae, be):
                     self.dumper.visit(ae)
@@ -255,8 +255,8 @@ class Differ(Visitor):
 
     def replace(self, a, b):
         if self.isMultilineString(a) or self.isMultilineString(b):
-            a = str(a)
-            b = str(b)
+            a = '' if a is _missing else str(a)
+            b = '' if b is _missing else str(b)
             a = a.splitlines()
             b = b.splitlines()
             differ = difflib.Differ()
