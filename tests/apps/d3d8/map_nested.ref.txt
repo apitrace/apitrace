@@ -1,0 +1,66 @@
+//!map_nested
+Direct3DCreate8(SDKVersion = 220) = <pD3D>
+IDirect3D8::GetDeviceCaps(this = <pD3D>, Adapter = D3DADAPTER_DEFAULT, DeviceType = D3DDEVTYPE_HAL, pCaps = &<>) = D3D_OK
+IDirect3D8::GetAdapterDisplayMode(this = <pD3D>, Adapter = D3DADAPTER_DEFAULT, pMode = &{Width = <>, Height = <>, RefreshRate = <>, Format = <Format>}) = D3D_OK
+IDirect3D8::CreateDevice(this = <pD3D>, Adapter = D3DADAPTER_DEFAULT, DeviceType = D3DDEVTYPE_HAL, hFocusWindow = <hWnd>, BehaviorFlags = D3DCREATE_HARDWARE_VERTEXPROCESSING, pPresentationParameters = &{BackBufferWidth = 250, BackBufferHeight = 250, BackBufferFormat = <Format>, BackBufferCount = 1, MultiSampleType = D3DMULTISAMPLE_NONE, SwapEffect = D3DSWAPEFFECT_DISCARD, hDeviceWindow = <hWnd>, Windowed = TRUE, EnableAutoDepthStencil = FALSE, AutoDepthStencilFormat = D3DFMT_UNKNOWN, Flags = 0x0, FullScreen_RefreshRateInHz = 0, FullScreen_PresentationInterval = D3DPRESENT_INTERVAL_DEFAULT}, ppReturnedDeviceInterface = &<pDevice>) = D3D_OK
+IDirect3DDevice8::Clear(this = <pDevice>, Count = 0, pRects = NULL, Flags = D3DCLEAR_TARGET, Color = 0xff4c194c, Z = 1, Stencil = 0) = D3D_OK
+IDirect3DDevice8::BeginScene(this = <pDevice>) = D3D_OK
+IDirect3DDevice8::SetRenderState(this = <pDevice>, State = D3DRS_LIGHTING, Value = FALSE) = D3D_OK
+IDirect3DDevice8::SetRenderState(this = <pDevice>, State = D3DRS_CULLMODE, Value = D3DCULL_NONE) = D3D_OK
+IDirect3DDevice8::SetVertexShader(this = <pDevice>, Handle = D3DFVF_XYZ | D3DFVF_DIFFUSE) = D3D_OK
+IDirect3DDevice8::CreateVertexBuffer(this = <pDevice>, Length = 48, Usage = 0x0, FVF = D3DFVF_XYZ | D3DFVF_DIFFUSE, Pool = D3DPOOL_MANAGED, ppVertexBuffer = &<pVertexBuffer0>) = D3D_OK
+IDirect3DDevice8::CreateVertexBuffer(this = <pDevice>, Length = 48, Usage = 0x0, FVF = D3DFVF_XYZ | D3DFVF_DIFFUSE, Pool = D3DPOOL_MANAGED, ppVertexBuffer = &<pVertexBuffer1>) = D3D_OK
+IDirect3DDevice8::CreateVertexBuffer(this = <pDevice>, Length = 48, Usage = 0x0, FVF = D3DFVF_XYZ | D3DFVF_DIFFUSE, Pool = D3DPOOL_MANAGED, ppVertexBuffer = &<pVertexBuffer2>) = D3D_OK
+IDirect3DVertexBuffer8::Lock(this = <pVertexBuffer0>, OffsetToLock = 0, SizeToLock = 0, ppbData = &<pMap0>, Flags = 0x0) = D3D_OK
+IDirect3DVertexBuffer8::Lock(this = <pVertexBuffer0>, OffsetToLock = 0, SizeToLock = 0, ppbData = &<pMap0>, Flags = 0x0) = D3D_OK
+memcpy(dest = <pMap0>, src = blob(48), n = 48)
+IDirect3DVertexBuffer8::Unlock(this = <pVertexBuffer0>) = D3D_OK
+memcpy(dest = <pMap0>, src = blob(48), n = 48)
+IDirect3DVertexBuffer8::Unlock(this = <pVertexBuffer0>) = D3D_OK
+IDirect3DVertexBuffer8::Lock(this = <pVertexBuffer1>, OffsetToLock = 16, SizeToLock = 16, ppbData = &<pPartial1>, Flags = 0x0) = D3D_OK
+IDirect3DVertexBuffer8::Lock(this = <pVertexBuffer1>, OffsetToLock = 0, SizeToLock = 0, ppbData = &<pMap1>, Flags = 0x0) = D3D_OK
+memcpy(dest = <pMap1>, src = blob(48), n = 48)
+IDirect3DVertexBuffer8::Unlock(this = <pVertexBuffer1>) = D3D_OK
+memcpy(dest = <pMap1>, src = blob(48), n = 48)
+IDirect3DVertexBuffer8::Unlock(this = <pVertexBuffer1>) = D3D_OK
+IDirect3DVertexBuffer8::Lock(this = <pVertexBuffer2>, OffsetToLock = 0, SizeToLock = 0, ppbData = &<pMap2>, Flags = 0x0) = D3D_OK
+memcpy(dest = <pMap2>, src = blob(48), n = 48)
+IDirect3DVertexBuffer8::Unlock(this = <pVertexBuffer2>) = D3D_OK
+IDirect3DVertexBuffer8::Lock(this = <pVertexBuffer2>, OffsetToLock = 0, SizeToLock = 16, ppbData = &<pMap2>, Flags = 0x0) = D3D_OK
+IDirect3DVertexBuffer8::Lock(this = <pVertexBuffer2>, OffsetToLock = 32, SizeToLock = 16, ppbData = &<pPartial2>, Flags = 0x0) = D3D_OK
+IDirect3DVertexBuffer8::Unlock(this = <pVertexBuffer2>) = D3D_OK
+IDirect3DVertexBuffer8::Unlock(this = <pVertexBuffer2>) = D3D_OK
+IDirect3DDevice8::CreateIndexBuffer(this = <pDevice>, Length = 6, Usage = 0x0, Format = D3DFMT_INDEX16, Pool = D3DPOOL_MANAGED, ppIndexBuffer = &<pIndexBuffer>) = D3D_OK
+IDirect3DIndexBuffer8::Lock(this = <pIndexBuffer>, OffsetToLock = 0, SizeToLock = 0, ppbData = &<pMap3>, Flags = 0x0) = D3D_OK
+IDirect3DIndexBuffer8::Lock(this = <pIndexBuffer>, OffsetToLock = 0, SizeToLock = 0, ppbData = &<pMap3>, Flags = 0x0) = D3D_OK
+memcpy(dest = <pMap3>, src = blob(6), n = 6)
+IDirect3DIndexBuffer8::Unlock(this = <pIndexBuffer>) = D3D_OK
+memcpy(dest = <pMap3>, src = blob(6), n = 6)
+IDirect3DIndexBuffer8::Unlock(this = <pIndexBuffer>) = D3D_OK
+IDirect3DDevice8::SetIndices(this = <pDevice>, pIndexData = <pIndexBuffer>, BaseVertexIndex = 0) = D3D_OK
+IDirect3DDevice8::CreateTexture(this = <pDevice>, Width = 1, Height = 1, Levels = 1, Usage = 0x0, Format = D3DFMT_X8R8G8B8, Pool = D3DPOOL_MANAGED, ppTexture = &<pTexture>) = D3D_OK
+IDirect3DTexture8::LockRect(this = <pTexture>, Level = 0, pLockedRect = &{Pitch = <>, pBits = <>}, pRect = NULL, Flags = 0x0) = D3D_OK
+IDirect3DTexture8::LockRect(this = <pTexture>, Level = 0, pLockedRect = <>, pRect = NULL, Flags = D3DLOCK_READONLY) = D3DERR_INVALIDCALL
+IDirect3DTexture8::UnlockRect(this = <pTexture>, Level = 0) = D3D_OK
+IDirect3DTexture8::LockRect(this = <pTexture>, Level = 0, pLockedRect = &{Pitch = <>, pBits = <>}, pRect = NULL, Flags = D3DLOCK_READONLY) = D3D_OK
+IDirect3DTexture8::UnlockRect(this = <pTexture>, Level = 0) = D3D_OK
+IDirect3DTexture8::LockRect(this = <pTexture>, Level = 0, pLockedRect = &{Pitch = <>, pBits = <pBits>}, pRect = NULL, Flags = 0x0) = D3D_OK
+memcpy(dest = <pBits>, src = blob(4), n = 4)
+IDirect3DTexture8::UnlockRect(this = <pTexture>, Level = 0) = D3D_OK
+IDirect3DDevice8::SetTexture(this = <pDevice>, Stage = 0, pTexture = <pTexture>) = D3D_OK
+IDirect3DDevice8::SetStreamSource(this = <pDevice>, StreamNumber = 0, pStreamData = <pVertexBuffer0>, Stride = 16) = D3D_OK
+IDirect3DDevice8::DrawIndexedPrimitive(this = <pDevice>, PrimitiveType = D3DPT_TRIANGLELIST, minIndex = 0, NumVertices = 3, startIndex = 0, primCount = 1) = D3D_OK
+IDirect3DDevice8::SetStreamSource(this = <pDevice>, StreamNumber = 0, pStreamData = <pVertexBuffer1>, Stride = 16) = D3D_OK
+IDirect3DDevice8::DrawIndexedPrimitive(this = <pDevice>, PrimitiveType = D3DPT_TRIANGLELIST, minIndex = 0, NumVertices = 3, startIndex = 0, primCount = 1) = D3D_OK
+IDirect3DDevice8::SetStreamSource(this = <pDevice>, StreamNumber = 0, pStreamData = <pVertexBuffer2>, Stride = 16) = D3D_OK
+IDirect3DDevice8::DrawIndexedPrimitive(this = <pDevice>, PrimitiveType = D3DPT_TRIANGLELIST, minIndex = 0, NumVertices = 3, startIndex = 0, primCount = 1) = D3D_OK
+IDirect3DDevice8::EndScene(this = <pDevice>) = D3D_OK
+<present> IDirect3DDevice8::Present(this = <pDevice>, pSourceRect = NULL, pDestRect = NULL, hDestWindowOverride = NULL, pDirtyRegion = NULL) = <>
+
+IDirect3DTexture8::Release(this = <pTexture>) = 0
+IDirect3DIndexBuffer8::Release(this = <pIndexBuffer>) = 0
+IDirect3DVertexBuffer8::Release(this = <pVertexBuffer2>) = 0
+IDirect3DVertexBuffer8::Release(this = <pVertexBuffer1>) = 0
+IDirect3DVertexBuffer8::Release(this = <pVertexBuffer0>) = 0
+IDirect3DDevice8::Release(this = <pDevice>) = 0
+IDirect3D8::Release(this = <pD3D>) = 0
