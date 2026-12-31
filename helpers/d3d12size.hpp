@@ -35,8 +35,13 @@
 
 #include <algorithm>
 
+#include <wrl/client.h>
+
 #include "dxgisize.hpp"
-#include "com_ptr.hpp"
+
+
+using Microsoft::WRL::ComPtr;
+
 
 template<typename T, typename U = T>
 constexpr T align(T what, U to) {
@@ -87,7 +92,7 @@ _getMapSize(ID3D12Resource* pResource, UINT Subresource)
     if (Desc.Dimension == D3D12_RESOURCE_DIMENSION_BUFFER)
         return Desc.Width;
 
-    com_ptr<ID3D12Device> pDevice;
+    ComPtr<ID3D12Device> pDevice;
     pResource->GetDevice(IID_ID3D12Device, (void **) &pDevice);
 
     UINT64 TotalBytes = 0;
@@ -109,7 +114,7 @@ _getSubresourceCount(ID3D12Resource* pResource)
 
     UINT planeCount = 1;
     if (desc.Dimension != D3D12_RESOURCE_DIMENSION_BUFFER) {
-        com_ptr<ID3D12Device> pDevice;
+        ComPtr<ID3D12Device> pDevice;
         pResource->GetDevice(IID_ID3D12Device, (void**)&pDevice);
 
         D3D12_FEATURE_DATA_FORMAT_INFO formatInfo{};

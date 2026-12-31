@@ -724,8 +724,8 @@ class D3DRetracer(Retracer):
 
         if method.name in ('GetCPUDescriptorHandleForHeapStart', 'GetGPUDescriptorHandleForHeapStart'):
             print('    D3D12_DESCRIPTOR_HEAP_DESC _desc = _this->GetDesc();')
-            print('    com_ptr<ID3D12Device> _device = nullptr;')
-            print('    _this->GetDevice(IID_ID3D12Device, reinterpret_cast<void**>(&_device));')
+            print('    ComPtr<ID3D12Device> _device;')
+            print('    _this->GetDevice(IID_ID3D12Device, (void **)&_device);')
             print('    g_D3D12DescriptorSlabs.RegisterSlabPartialIncrement(_fake_descriptor_ptr, _device->GetDescriptorHandleIncrementSize(_desc.Type));')
 
         if method.name == 'GetGPUVirtualAddress':

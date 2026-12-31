@@ -29,14 +29,18 @@
 #include <d3d12.h>
 #include <atomic>
 
-#include "com_ptr.hpp"
+#include <wrl/client.h>
+
+
+using Microsoft::WRL::ComPtr;
+
 
 class _D3D12FakePipelineLibrary : public ID3D12PipelineLibrary1
 {
 public:
     _D3D12FakePipelineLibrary(ID3D12Device* pDevice)
     {
-        HRESULT hr = pDevice->QueryInterface(__uuidof(ID3D12Device2), reinterpret_cast<void**>(&m_pDevice));
+        HRESULT hr = pDevice->QueryInterface(__uuidof(ID3D12Device2), (void **)&m_pDevice);
         assert(hr == S_OK);
     }
 
@@ -161,6 +165,6 @@ public:
     }
 
 private:
-    com_ptr<ID3D12Device2> m_pDevice;
+    ComPtr<ID3D12Device2> m_pDevice;
     std::atomic<ULONG> m_refcount;
 };
