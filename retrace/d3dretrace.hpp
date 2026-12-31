@@ -27,6 +27,7 @@
 
 
 #include <windows.h>
+#include <wrl/client.h>
 
 #include "retrace.hpp"
 #include "d3dstate.hpp"
@@ -83,6 +84,38 @@ public:
     unbindDevice(IUnknown *pDevice) {
         if (pLastDevice == pDevice) {
             pLastDevice = NULL;
+        }
+    }
+};
+
+
+/**
+ * Dumper for objects that their device keeps alive even when they have no
+ * references left, such as Direct3D 11 immediate contexts and Direct3D 9
+ * implicit swapchains, and so must only be forgotten with the device.
+ */
+template< class Child, class Parent >
+class D3DChildDumper : public D3DDumper< Child > {
+private:
+    // Only to compare, as it might no longer exist.
+    IUnknown *pLastParent = nullptr;
+
+public:
+    inline void
+    bindDevice(Child *pChild) {
+        if (pChild != this->pLastDevice) {
+            Microsoft::WRL::ComPtr<Parent> pParent;
+            pChild->GetDevice(&pParent);
+            pLastParent = pParent.Get();
+        }
+        D3DDumper< Child >::bindDevice(pChild);
+    }
+
+    inline void
+    unbindParent(IUnknown *pParent) {
+        if (pLastParent == pParent) {
+            this->pLastDevice = NULL;
+            pLastParent = nullptr;
         }
     }
 };

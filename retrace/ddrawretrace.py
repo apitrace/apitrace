@@ -49,12 +49,15 @@ class D3DRetracer(Retracer):
     def invokeInterfaceMethod(self, interface, method):
         # keep track of the last used device for state dumping
         if interface.name in ('IDirect3DDevice7',):
-            if method.name == 'Release':
-                print(r'    if (call.ret->toUInt() == 0) {')
-                print(r'        d3d7Dumper.unbindDevice(_this);')
-                print(r'    }')
-            else:
-                print(r'    d3d7Dumper.bindDevice(_this);')
+            print(r'    d3d7Dumper.bindDevice(_this);')
+
+        # Forget devices once destroyed.  Inherited methods are only generated
+        # for the interface that declares them, so this is IUnknown::Release,
+        # and _this can be any object.
+        if method.name == 'Release':
+            print(r'    if (call.ret->toUInt() == 0) {')
+            print(r'        d3d7Dumper.unbindDevice(_this);')
+            print(r'    }')
 
         # create windows as necessary
         hWndArg = method.getArgByType(HWND)

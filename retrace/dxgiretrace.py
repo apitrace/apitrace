@@ -455,30 +455,27 @@ class D3DRetracer(Retracer):
     def invokeInterfaceMethod(self, interface, method):
         # keep track of the last used device for state dumping
         if interface.name in ('ID3D10Device', 'ID3D10Device1'):
-            if method.name == 'Release':
-                print(r'    if (call.ret->toUInt() == 0) {')
-                print(r'        d3d10Dumper.unbindDevice(_this);')
-                print(r'    }')
-            else:
-                print(r'    d3d10Dumper.bindDevice(_this);')
+            print(r'    d3d10Dumper.bindDevice(_this);')
         if interface.name.startswith('ID3D11DeviceContext'):
-            if method.name == 'Release':
-                print(r'    if (call.ret->toUInt() == 0) {')
-                print(r'        d3d11Dumper.unbindDevice(_this);')
-                print(r'    }')
-            else:
-                print(r'    d3d11Dumper.bindDevice(_this);')
+            print(r'    d3d11Dumper.bindDevice(_this);')
         # Keep track of the last command queue, so that reading back the
         # swapchain can be ordered against the work that drew it.
         if interface.name.startswith('ID3D12CommandQueue'):
             print(r'    d3dstate::bindCommandQueue(_this);')
 
-        # Forget swapchains and command queues once destroyed.  Inherited
+        # Forget devices, swapchains, etc, once destroyed.  Inherited
         # methods are only generated for the interface that declares them, so
         # this is IUnknown::Release, and _this can be any object.
         if method.name == 'Release':
             print(r'    if (call.ret->toUInt() == 0) {')
             print(r'        dxgiDumper.unbindDevice(_this);')
+            print(r'        d3d10Dumper.unbindDevice(_this);')
+            print(r'        d3d11Dumper.unbindParent(_this);')
+            # Devices don't keep deferred contexts alive, unlike immediate ones
+            print(r'        if (_this == d3d11Dumper.pLastDevice &&')
+            print(r'            d3d11Dumper.pLastDevice->GetType() == D3D11_DEVICE_CONTEXT_DEFERRED) {')
+            print(r'            d3d11Dumper.unbindDevice(_this);')
+            print(r'        }')
             print(r'        d3dstate::unbindCommandQueue(_this);')
             print(r'    }')
 
@@ -943,7 +940,7 @@ def main():
     print()
     print('''static d3dretrace::D3DDumper<IDXGISwapChain> dxgiDumper;''')
     print('''static d3dretrace::D3DDumper<ID3D10Device> d3d10Dumper;''')
-    print('''static d3dretrace::D3DDumper<ID3D11DeviceContext> d3d11Dumper;''')
+    print('''static d3dretrace::D3DChildDumper<ID3D11DeviceContext, ID3D11Device> d3d11Dumper;''')
     print()
     print('_D3D12_DESCRIPTOR_RESOLVER g_D3D12DescriptorSlabs;')
     print('_D3D12_ADDRESS_SLAB_RESOLVER<D3D12_GPU_VIRTUAL_ADDRESS> g_D3D12AddressSlabs;')

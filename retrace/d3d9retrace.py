@@ -151,19 +151,21 @@ class D3DRetracer(Retracer):
     def invokeInterfaceMethod(self, interface, method):
         # keep track of the last used device for state dumping
         if interface.name in ('IDirect3DDevice9', 'IDirect3DDevice9Ex'):
-            if method.name == 'Release':
-                print(r'    if (call.ret->toUInt() == 0) {')
-                print(r'        d3d9Dumper.unbindDevice(_this);')
-                print(r'    }')
-            else:
-                print(r'    d3d9Dumper.bindDevice(_this);')
+            print(r'    d3d9Dumper.bindDevice(_this);')
         if interface.name in ('IDirect3DDevice8', 'IDirect3DDevice8Ex'):
-            if method.name == 'Release':
-                print(r'    if (call.ret->toUInt() == 0) {')
-                print(r'        d3d8Dumper.unbindDevice(_this);')
-                print(r'    }')
+            print(r'    d3d8Dumper.bindDevice(_this);')
+
+        # Forget devices once destroyed.  Inherited methods are only generated
+        # for the interface that declares them, so this is IUnknown::Release,
+        # and _this can be any object.
+        if method.name == 'Release':
+            print(r'    if (call.ret->toUInt() == 0) {')
+            if self.table_name == 'd3dretrace::d3d9_callbacks':
+                print(r'        d3d9Dumper.unbindDevice(_this);')
+                print(r'        d3d9scDumper.unbindParent(_this);')
             else:
-                print(r'    d3d8Dumper.bindDevice(_this);')
+                print(r'        d3d8Dumper.unbindDevice(_this);')
+            print(r'    }')
 
         if method.name in self.createDeviceMethodNames:
             # override the device type
@@ -431,7 +433,7 @@ def main():
             api.addModule(dxva2)
             print()
             print('''static d3dretrace::D3DDumper<IDirect3DDevice9> d3d9Dumper;''')
-            print('''static d3dretrace::D3DDumper<IDirect3DSwapChain9> d3d9scDumper;''')
+            print('''static d3dretrace::D3DChildDumper<IDirect3DSwapChain9, IDirect3DDevice9> d3d9scDumper;''')
             print()
         elif moduleName == 'd3d8':
             from specs.d3d8 import d3d8
