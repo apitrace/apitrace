@@ -80,7 +80,7 @@ public:
     }
     
     inline void
-    unbindDevice(Device *pDevice) {
+    unbindDevice(IUnknown *pDevice) {
         if (pLastDevice == pDevice) {
             pLastDevice = NULL;
         }

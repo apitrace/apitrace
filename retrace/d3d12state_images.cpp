@@ -70,7 +70,7 @@ bindCommandQueue(ID3D12CommandQueue *pCommandQueue)
 
 
 void
-unbindCommandQueue(ID3D12CommandQueue *pCommandQueue)
+unbindCommandQueue(IUnknown *pCommandQueue)
 {
     if (g_pLastCommandQueue == pCommandQueue) {
         g_pLastCommandQueue = nullptr;

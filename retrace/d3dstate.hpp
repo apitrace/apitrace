@@ -176,7 +176,7 @@ void
 bindCommandQueue(ID3D12CommandQueue *pCommandQueue);
 
 void
-unbindCommandQueue(ID3D12CommandQueue *pCommandQueue);
+unbindCommandQueue(IUnknown *pCommandQueue);
 
 void
 notifyPresent(IDXGISwapChain *pSwapChain);

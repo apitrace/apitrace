@@ -471,12 +471,16 @@ class D3DRetracer(Retracer):
         # Keep track of the last command queue, so that reading back the
         # swapchain can be ordered against the work that drew it.
         if interface.name.startswith('ID3D12CommandQueue'):
-            if method.name == 'Release':
-                print(r'    if (call.ret->toUInt() == 0) {')
-                print(r'        d3dstate::unbindCommandQueue(_this);')
-                print(r'    }')
-            else:
-                print(r'    d3dstate::bindCommandQueue(_this);')
+            print(r'    d3dstate::bindCommandQueue(_this);')
+
+        # Forget swapchains and command queues once destroyed.  Inherited
+        # methods are only generated for the interface that declares them, so
+        # this is IUnknown::Release, and _this can be any object.
+        if method.name == 'Release':
+            print(r'    if (call.ret->toUInt() == 0) {')
+            print(r'        dxgiDumper.unbindDevice(_this);')
+            print(r'        d3dstate::unbindCommandQueue(_this);')
+            print(r'    }')
 
         # intercept private interfaces
         if method.name == 'QueryInterface':
