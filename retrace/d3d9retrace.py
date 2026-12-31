@@ -379,9 +379,9 @@ class D3DRetracer(Retracer):
         if method.name in ('LockRect', 'LockBox'):
             print('    VOID *_pbData = nullptr;')
             print('    size_t _MappedSize = 0;')
-            print('    if (!(Flags & D3DLOCK_READONLY)) {')
-            print('        _getMapInfo(_this, %s, _pbData, _MappedSize);' % ', '.join(method.argNames()[:-1]))
-            print('    }')
+            # Ignore D3DLOCK_READONLY, as some applications write regardless.
+            # https://github.com/apitrace/apitrace/issues/692
+            print('    _getMapInfo(_this, %s, _pbData, _MappedSize);' % ', '.join(method.argNames()[:-1]))
             print('    if (_MappedSize) {')
             print('        _maps[MappingKey(_this, %s)] = _pbData;' % mapping_subkey())
             self.checkPitchMismatch(method)
