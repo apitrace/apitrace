@@ -119,6 +119,11 @@ one commit for each, on a branch, and let CI test it:
   also in the C++ helper, even those that replay doesn't need yet.  Pass actual
   values, inferred if need be, and a neutral one, such as `NULL`, for what can't be
   known.  Replay should use the recorded values, or warn when it can't.
+* Keep API specific code out of the generators that several APIs share, such as
+  `wrappers/dlltrace.py` and `retrace/dllretrace.py`.
+* `wrappers/d3d8trace.py` and `wrappers/d3d9trace.py` duplicate code on purpose.
+  Make the same change to both, in the same place and with the same text as far as
+  possible, so that they line up when compared side by side.
 * One concern per commit.  Subjects are `component: Sentence.`, for example
   `retrace: Warn about ...`; the body explains why.
 * Don't edit the sources in `thirdparty/`, other than to update them from upstream.
