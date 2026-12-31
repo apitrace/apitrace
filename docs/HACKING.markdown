@@ -48,7 +48,7 @@ illustrated below:
         /------/ | \-----\          |
         |        |       |          |
         |        |       |          |
-    glxtrace wgltrace cgltrace  qapitrace
+    glxtrace wgltrace egltrace  qapitrace
 
 Here is a quick synopsis of what the layers do:
 
@@ -68,8 +68,8 @@ Here is a quick synopsis of what the layers do:
    * `gltrace` -- specialization of the tracing generation for GL API, with extra
      code to generate
 
-   * `glxtrace`,` wgltrace`, `cgltrace` -- specialization of the tracing code for the
-     GLX, WGL, and CGL APIs.
+   * `glxtrace`, `wgltrace`, `egltrace` -- specialization of the tracing code for the
+     GLX, WGL, and EGL APIs.
 
  * `retrace` -- generate C++ code to interpret calls from trace, based on the
    API's spec
@@ -78,7 +78,7 @@ Here is a quick synopsis of what the layers do:
 
  * `glstate` -- code to dump OpenGL state to a JSON file
 
- * `glws` -- abstraction of the window system specific APIs (GXL, WGL, CGL), to
+ * `glws` -- abstraction of the window system specific APIs (GLX, WGL, EGL), to
    enable cross-platform portability of `glretrace`
 
  * `qapitrace` -- the GUI; it reads traces directly, and gets JSON state by

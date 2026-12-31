@@ -324,23 +324,6 @@ jobs:
         path: build/apitrace-*.7z
         if-no-files-found: error
 
-  mac64:
-    runs-on: macos-26-intel
-    steps:
-    - uses: actions/checkout@v7
-      with:
-        fetch-depth: 1
-        persist-credentials: false
-        submodules: recursive
-    - name: Cache Downloads
-      id: cache-downloads
-      uses: actions/cache@v6
-      with:
-        path: "qt/*qtbase-*.7z"
-        key: ${{ runner.os }}-6.8.3-1
-    - name: cmake
-      run: ci/build-macos.sh
-
   # Update https://apitrace.github.io/#download binaries
   downloads:
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}

@@ -130,8 +130,6 @@ findWrapper(const char *wrapperFilename, bool verbose)
     wrapperPath = processDir;
 #if defined(_WIN32)
     wrapperPath.join("..\\lib\\wrappers");
-#elif defined(__APPLE__)
-    wrapperPath.join("../lib/wrappers");
 #else
     wrapperPath.join("../lib/apitrace/wrappers");
 #endif
@@ -186,8 +184,6 @@ findScript(const char *scriptFilename, bool verbose)
     scriptPath = processDir;
 #if defined(_WIN32)
     scriptPath.join("..\\lib\\scripts");
-#elif defined(__APPLE__)
-    scriptPath.join("../lib/scripts");
 #else
     scriptPath.join("../lib/apitrace/scripts");
 #endif

@@ -70,47 +70,6 @@ _getPrivateProcAddress(const char *procName) {
 }
 
 
-#elif defined(__APPLE__)
-
-
-/*
- * Path to the true OpenGL framework
- */
-static const char *libgl_filename = "/System/Library/Frameworks/OpenGL.framework/OpenGL";
-
-
-/*
- * Lookup a libGL symbol
- */
-void * _libgl_sym(const char *symbol)
-{
-    if (!_libGlHandle) {
-        _libGlHandle = dlopen(libgl_filename, RTLD_LOCAL | RTLD_NOW | RTLD_FIRST);
-
-        if (!_libGlHandle) {
-            os::log("apitrace: error: couldn't load %s\n", libgl_filename);
-            os::abort();
-            return NULL;
-        }
-    }
-
-    return dlsym(_libGlHandle, symbol);
-}
-
-
-void *
-_getPublicProcAddress(const char *procName)
-{
-    return _libgl_sym(procName);
-}
-
-void *
-_getPrivateProcAddress(const char *procName)
-{
-    return _libgl_sym(procName);
-}
-
-
 #else
 
 

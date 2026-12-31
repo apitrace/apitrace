@@ -86,9 +86,7 @@ Context::initialize(void)
 
     /* Ensure we got a matching profile.
      *
-     * In particular on MacOSX, there is no way to specify specific versions, so this is all we can do.
-     *
-     * Also, see if OpenGL ES can be handled through ARB_ES*_compatibility.
+     * See if OpenGL ES can be handled through ARB_ES*_compatibility.
      */
     glfeatures::Profile expectedProfile = profile;
     if (retrace::contextCheck && !actualProfile.matches(expectedProfile)) {

@@ -36,7 +36,6 @@ import specs.stdapi as stdapi
 from specs.glapi import glapi
 from specs.glxapi import glxapi
 from specs.wglapi import wglapi
-from specs.cglapi import cglapi
 from specs.eglapi import eglapi
 
 
@@ -493,7 +492,7 @@ public_symbols.update([
 class GlDispatcher(Dispatcher):
 
     def isFunctionPublic(self, module, function):
-        return function.name in public_symbols or function.name.startswith('CGL')
+        return function.name in public_symbols
 
     def getProcAddressName(self, module, function):
         if self.isFunctionPublic(module, function):
@@ -502,22 +501,6 @@ class GlDispatcher(Dispatcher):
             return '_getPrivateProcAddress'
 
     def failFunction(self, function):
-        # Fallback to EXT_debug_label on MacOSX, some enums need to be translated.
-        if function.name in ('glObjectLabel', 'glObjectLabelKHR'):
-            print(r'#ifdef __APPLE__')
-            print(r'    if (translateDebugLabelIdentifier(identifier)) {')
-            print(r'        _glLabelObjectEXT(identifier, name, length < 0 ? 0 : length, length == 0 ? "" : label);')
-            print(r'        return;')
-            print(r'    }')
-            print(r'#endif')
-        if function.name in ('glGetObjectLabel', 'glGetObjectLabelKHR'):
-            print(r'#ifdef __APPLE__')
-            print(r'    if (translateDebugLabelIdentifier(identifier)) {')
-            print(r'        _glGetObjectLabelEXT(identifier, name, bufSize, length, label);')
-            print(r'        return;')
-            print(r'    }')
-            print(r'#endif')
-
         # We fake these when they are not available
         if function.name in (
             # GL_KHR_debug
@@ -611,10 +594,6 @@ if __name__ == '__main__':
     print()
     dispatcher.dispatchModuleDecl(wglapi)
     print()
-    print('#elif defined(__APPLE__)')
-    print()
-    dispatcher.dispatchModuleDecl(cglapi)
-    print()
     print('#elif defined(HAVE_X11)')
     print()
     dispatcher.dispatchModuleDecl(glxapi)
@@ -636,43 +615,6 @@ if __name__ == '__main__':
     print('#if defined(_WIN32)')
     print()
     dispatcher.dispatchModuleImpl(wglapi)
-    print()
-    print('#elif defined(__APPLE__)')
-    print()
-    print('static inline bool')
-    print('translateDebugLabelIdentifier(GLenum & identifier)')
-    print('{')
-    print('    switch (identifier) {')
-    print('    case GL_TEXTURE:')
-    print('    case GL_FRAMEBUFFER:')
-    print('    case GL_RENDERBUFFER:')
-    print('    case GL_SAMPLER:')
-    print('    case GL_TRANSFORM_FEEDBACK:')
-    print('       return true;')
-    print('    case GL_BUFFER:')
-    print('       identifier = GL_BUFFER_OBJECT_EXT;')
-    print('       return true;')
-    print('    case GL_SHADER:')
-    print('       identifier = GL_SHADER_OBJECT_EXT;')
-    print('       return true;')
-    print('    case GL_PROGRAM:')
-    print('       identifier = GL_PROGRAM_OBJECT_EXT;')
-    print('       return true;')
-    print('    case GL_VERTEX_ARRAY:')
-    print('       identifier = GL_VERTEX_ARRAY_OBJECT_EXT;')
-    print('       return true;')
-    print('    case GL_QUERY:')
-    print('       identifier = GL_QUERY_OBJECT_EXT;')
-    print('       return true;')
-    print('    case GL_PROGRAM_PIPELINE:')
-    print('       identifier = GL_PROGRAM_PIPELINE_OBJECT_EXT;')
-    print('       return true;')
-    print('    default:')
-    print('       return false;')
-    print('    }')
-    print('}')
-    print()
-    dispatcher.dispatchModuleImpl(cglapi)
     print()
     print('#elif defined(HAVE_X11)')
     print()

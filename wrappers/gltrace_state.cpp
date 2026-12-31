@@ -177,8 +177,7 @@ void setContext(uintptr_t context_id)
         _glGetIntegerv(GL_SCISSOR_BOX, scissor);
 
         /*
-         * On MacOSX the current context and surface are set independently, and
-         * we might be called before both are set, so ignore empty boxes.
+         * There might be no surface, so ignore empty boxes.
          */
         if (viewport[2] && viewport[3] && scissor[2] && scissor[3]) {
             _fake_glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
@@ -201,7 +200,7 @@ Context *getContext(void)
         static bool warned = false;
         if (!warned) {
             os::log("apitrace: warning: attempt to get GL context information when no GL context creation was intercepted, "
-                    "likely the wrong EGL/GLX/WGL/CGL API is being traced\n");
+                    "likely the wrong EGL/GLX/WGL API is being traced\n");
             warned = true;
         }
     }

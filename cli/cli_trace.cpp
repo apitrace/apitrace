@@ -52,10 +52,7 @@
 #include "cli_resources.hpp"
 
 
-#if defined(__APPLE__)
-#define TRACE_VARIABLE "DYLD_FRAMEWORK_PATH"
-#define GL_TRACE_WRAPPER  "OpenGL.framework/OpenGL"
-#elif defined(_WIN32)
+#if defined(_WIN32)
 #define GL_TRACE_WRAPPER  "opengl32.dll"
 #else
 #define TRACE_VARIABLE "LD_PRELOAD"
@@ -267,13 +264,6 @@ traceProgram(trace::API api,
     (void)preload;
 #endif /* !_WIN32 */
 
-#if defined(__APPLE__)
-    /* On Mac OS X, using DYLD_LIBRARY_PATH, we actually set the
-     * parent directory, not the file. */
-    wrapperPath.trimFilename();
-    wrapperPath.trimFilename();
-#endif
-
     /*
      * Spawn child process.
      */
@@ -296,10 +286,6 @@ traceProgram(trace::API api,
 
         std::string ex;
         if (debug) {
-#if defined(__APPLE__)
-            lldb = true;
-#endif
-
             if (lldb) {
                 /*
                  * Debug with LLDB.
@@ -418,7 +404,7 @@ usage(void)
 #ifdef _WIN32
                                                       "gl, d3d7, d3d8, d3d9, or dxgi (for d3d10 and higher)"
 #else
-                                                      "gl (for glx or cgl) or egl"
+                                                      "gl (for glx) or egl"
 #endif
                                                       ";\n"
         "                        default is `gl`\n"
@@ -426,8 +412,8 @@ usage(void)
         "                        default is `PROGRAM.trace`\n"
         "    -t, --timestamp     append timestamp to output trace filename\n"
 #ifdef TRACE_VARIABLE
-        "    -d,  --debug        run inside debugger (gdb, or lldb on macOS)\n"
-        "         --lldb         run inside lldb\n"
+        "    -d,  --debug        run inside debugger (gdb)\n"
+        "         --lldb         run inside lldb instead of gdb\n"
 #endif
 #ifdef _WIN32
         "    -m,  --mhook        use Detours (instead of IAT patching)\n"

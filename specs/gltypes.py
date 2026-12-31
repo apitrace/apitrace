@@ -99,7 +99,7 @@ GLshader = Handle("shader", GLuint)
 #   GL_ARB_shader_objects programs and glUniformXxxARB calls with core
 #   programs, and therefore, rely on a joint implementation.
 #
-# We use GLhandleARB as program key, since it is wider (void *) on MacOSX.
+# We use GLhandleARB as program key, since it is wider (void *) on macOS.
 #
 GLlocation = Handle("location", GLint, key=('program', GLhandleARB))
 GLlocationARB = Handle("location", GLint, key=('programObj', GLhandleARB))

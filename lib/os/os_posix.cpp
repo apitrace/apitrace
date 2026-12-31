@@ -43,11 +43,6 @@
 #include <linux/limits.h> // PATH_MAX
 #endif
 
-#ifdef __APPLE__
-#include <sys/syslimits.h> // PATH_MAX
-#include <mach-o/dyld.h>
-#endif
-
 #ifndef PATH_MAX
 #warning PATH_MAX undefined
 #define PATH_MAX 4096
@@ -80,15 +75,6 @@ getProcessName(void)
     char *buf = path.buf(size);
 
     // http://stackoverflow.com/questions/1023306/finding-current-executables-path-without-proc-self-exe
-#ifdef __APPLE__
-    uint32_t len = size;
-    if (_NSGetExecutablePath(buf, &len) != 0) {
-        // grow buf and retry
-        buf = path.buf(len);
-        _NSGetExecutablePath(buf, &len);
-    }
-    len = strlen(buf);
-#else
     ssize_t len;
 
     len = readlink("/proc/self/exe", buf, size - 1);
@@ -123,7 +109,6 @@ getProcessName(void)
             len = size - 1;
         }
     }
-#endif
     path.truncate(len);
 
     return path;
@@ -183,15 +168,6 @@ getConfigDir(void)
 {
     String path;
 
-#ifdef __APPLE__
-    // Library/Preferences
-    const char *homeDir = getenv("HOME");
-    assert(homeDir);
-    if (homeDir) {
-        path = homeDir;
-        path.join("Library/Preferences");
-    }
-#else
     // http://standards.freedesktop.org/basedir-spec/basedir-spec-latest.html
     const char *configHomeDir = getenv("XDG_CONFIG_HOME");
     if (configHomeDir) {
@@ -210,7 +186,6 @@ getConfigDir(void)
             path.join(".config");
         }
     }
-#endif
 
     return path;
 }
@@ -292,10 +267,6 @@ log(const char *format, ...)
     logging = false;
 }
 #endif /* !HAVE_EXTERNAL_OS_LOG */
-
-#if defined(__APPLE__)
-long long timeFrequency = 0LL;
-#endif
 
 void
 abort(void)

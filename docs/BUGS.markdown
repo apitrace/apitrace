@@ -57,8 +57,6 @@ if:
   However, this should not be a problem for modern OpenGL applications that
   make an efficient use of VBOs and vertex shaders.
 
-* On MacOSX, the internal OpenGL calls done by GLU are not traced yet.
-
 
 ## Retracing ##
 
@@ -191,22 +189,6 @@ See also more detailed and Distro specific instructions:
 * https://wiki.ubuntu.com/Backtrace
 
 * https://fedoraproject.org/wiki/StackTraces
-
-
-## Mac OS X ##
-
-Before you can debug you must first enable developer mode on the machine if you
-haven't done so before:
-
-    sudo /usr/sbin/DevToolsSecurity --enable
-
-To trace an application inside LLDB and obtain a stack backtrace invoke apitrace as:
-
-    $ apitrace trace --verbose --debug application arg1 ...
-    ...
-    (lldb) bt
-    ...
-    (lldb) quit
 
 
 ## Windows ##

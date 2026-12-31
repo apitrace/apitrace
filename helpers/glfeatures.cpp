@@ -66,14 +66,10 @@ Profile::matches(const Profile expected) const
 
     /*
      * Only check forward-compatible flag prior to 3.2 contexts.
-     *
-     * Note that on MacOSX all 3.2+ context must be forward-compatible.
      */
-#ifndef __APPLE__
     if (forwardCompatible > expected.forwardCompatible) {
         return false;
     }
-#endif
 
     return true;
 }

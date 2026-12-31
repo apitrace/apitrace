@@ -48,10 +48,6 @@ void *_libGlHandle = NULL;
 
 #error Unsupported
 
-#elif defined(__APPLE__)
-
-#error Unsupported
-
 #else
 
 #ifndef RTLD_DEEPBIND

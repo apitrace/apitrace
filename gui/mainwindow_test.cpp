@@ -154,7 +154,7 @@ TEST_F(MainWindowTest, search)
 
 TEST_F(MainWindowTest, state)
 {
-#if defined(Q_OS_UNIX) && !defined(Q_OS_DARWIN)
+#if defined(Q_OS_UNIX)
     if (qEnvironmentVariableIsEmpty("DISPLAY")) {
         GTEST_SKIP() << "no display to replay on";
     }
@@ -166,16 +166,13 @@ TEST_F(MainWindowTest, state)
     child<QAction>("actionLookupState")->trigger();
     ASSERT_TRUE(waitFor([&] { return child<QDockWidget>("stateDock")->isVisible(); }));
     EXPECT_GT(child<QTreeWidget>("stateTreeWidget")->topLevelItemCount(), 0);
-#ifndef Q_OS_DARWIN
-    // The size of glretrace's window isn't available on macOS' CI
     EXPECT_GT(child<QTreeWidget>("surfacesTreeWidget")->topLevelItemCount(), 0);
-#endif
 }
 
 
 TEST_F(MainWindowTest, profile)
 {
-#if defined(Q_OS_UNIX) && !defined(Q_OS_DARWIN)
+#if defined(Q_OS_UNIX)
     if (qEnvironmentVariableIsEmpty("DISPLAY")) {
         GTEST_SKIP() << "no display to replay on";
     }

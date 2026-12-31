@@ -139,9 +139,7 @@ init(void)
 {
     int32_t waffle_platform;;
 
-#if defined(__APPLE__)
-    waffle_platform = WAFFLE_PLATFORM_CGL
-#elif defined(_WIN32)
+#if defined(_WIN32)
     waffle_platform = WAFFLE_PLATFORM_WGL
 #else
     waffle_platform = WAFFLE_PLATFORM_GLX;

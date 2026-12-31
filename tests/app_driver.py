@@ -29,7 +29,6 @@
 
 import io
 import os.path
-import platform
 import re
 import subprocess
 import sys
@@ -315,7 +314,6 @@ class AppDriver(Driver):
         stream = open(refStateFileName, 'rt')
         from jsondiff import load
         state = load(stream, strip_images=False)
-        self.adjustRefState(state)
         return state
 
     def getNamePrefix(self):
@@ -437,20 +435,6 @@ class AppDriver(Driver):
                 if tracematch.isShaderDisassembly(shader):
                     shader = tracematch.normalizeShaderDisassembly(shader)
                     shaders[label] = shader
-
-    def adjustRefState(self, state):
-        # Do some adjustments on reference state to eliminate failures from
-        # bugs/issues outside of apitrace
-
-        try:
-            parameters = state['parameters']
-        except KeyError:
-            return
-
-        if platform.system() == 'Darwin':
-            # Mac OS X drivers fail on GL_COLOR_SUM
-            # XXX: investigate this
-            self.removeState(parameters, 'GL_COLOR_SUM')
 
     def replaceState(self, obj, key, srcValue, dstValue):
         try:

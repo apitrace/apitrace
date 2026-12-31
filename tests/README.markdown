@@ -46,8 +46,3 @@ groups with matching actual GLES versions to cover both probe and query paths.
 Debug EGL builds also register `texture_readback_fault_*`; these require GDB
 with Python support and inject errors inside the real helper, including a
 second-slice failure and a missing depth-readback capability.
-
-Some tests will crash on purpose.  On Mac OS X you can [avoid the application
-quit unexpectedly](http://apple.stackexchange.com/a/105894) doing
-
-    defaults write com.apple.CrashReporter DialogType none

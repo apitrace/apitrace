@@ -67,10 +67,7 @@ endmacro ()
 
 if (OpenGL_FOUND)
     add_subdirectory (gl)
-
-    if (NOT APPLE)
-        add_subdirectory (gles1)
-    endif ()
+    add_subdirectory (gles1)
 endif ()
 
 if (EGL_FOUND)

@@ -150,17 +150,6 @@ If you are an application developer, you can avoid this either by linking with
 See the `ld.so` man page for more information about `LD_PRELOAD` and
 `LD_LIBRARY_PATH` environment flags.
 
-### Mac OS X ###
-
-Run the application you want to trace as
-
-    DYLD_FRAMEWORK_PATH=/path/to/apitrace/wrappers /path/to/application
-
-Note that although Mac OS X has an `LD_PRELOAD` equivalent,
-`DYLD_INSERT_LIBRARIES`, it is mostly useless because it only works with
-`DYLD_FORCE_FLAT_NAMESPACE=1` which breaks most applications.  See the `dyld` man
-page for more details about these environment flags.
-
 ### Windows ###
 
 When tracing third-party applications, you can identify the target
@@ -312,8 +301,6 @@ See also:
 It's now possible to mask some of OpenGL features while tracing via a configuration file:
 
  * `$XDG_CONFIG_HOME/apitrace/gltrace.conf` or `$HOME/.config/apitrace/gltrace.conf` on Linux
-
- * `$HOME/Library/Preferences/apitrace/gltrace.conf` on MacOS X
 
  * `%LOCALAPPDATA%\apitrace\gltrace.conf` on Windows
 

@@ -103,10 +103,7 @@ QSize ApiCallDelegate::sizeHint(const QStyleOptionViewItem &option,
     QVariant var = index.data(ApiTraceModel::EventRole);
     ApiTraceEvent *event = var.value<ApiTraceEvent*>();
 
-#ifndef __APPLE__
-    /* XXX: This fails on MacOSX, but seems safe to ignore */
     Q_ASSERT(index.column() == 0);
-#endif
 
     if (event) {
         QStaticText text = event->staticText();

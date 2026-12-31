@@ -25,5 +25,5 @@ Before opening a pull request:
 * add a test when practical, preferably one that fails without the change;
 * keep each commit to a single concern, and explain why in its message.
 
-The pull request is then built and tested on Linux, Windows and macOS.  For new
+The pull request is then built and tested on Linux and Windows.  For new
 contributors this only starts once the maintainer approves it.

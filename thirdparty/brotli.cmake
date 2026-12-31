@@ -2,8 +2,6 @@ if (${CMAKE_SYSTEM_NAME} MATCHES "Linux")
     set (BROTLI_OS "OS_LINUX")
 elseif (${CMAKE_SYSTEM_NAME} MATCHES "FreeBSD")
     set (BROTLI_OS "OS_FREEBSD")
-elseif (${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
-    set (BROTLI_OS "DOS_MACOSX")
 endif ()
 
 add_convenience_library(brotli_common STATIC EXCLUDE_FROM_ALL

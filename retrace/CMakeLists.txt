@@ -106,15 +106,11 @@ if (WIN32)
     set (glws_os glws_wgl.cpp)
     target_link_libraries (glretrace_common PUBLIC gdi32)
 else ()
-    if (APPLE)
-        set (glws_os glws_cocoa.mm)
-    else ()
-        set (glws_os glws_xlib.cpp glws_glx.cpp)
-    endif ()
+    set (glws_os glws_xlib.cpp glws_glx.cpp)
 endif ()
 
 
-if (WIN32 OR APPLE OR X11_FOUND)
+if (WIN32 OR X11_FOUND)
     add_executable (glretrace
         ${glws_os}
         glproc_gl.cpp
@@ -127,27 +123,9 @@ if (WIN32 OR APPLE OR X11_FOUND)
         glproc
     )
 
-    if (WIN32)
-    else ()
-        if (APPLE)
-            target_link_libraries (glretrace PRIVATE
-                "-framework Cocoa"
-                "-framework ApplicationServices" # CGS*
-                #"-framework OpenGL" # CGL*
-            )
-
-            # Bundle Info.plist
-            target_link_options (glretrace PRIVATE
-                "SHELL:-sectcreate __TEXT __info_plist ${CMAKE_CURRENT_SOURCE_DIR}/Info.plist"
-            )
-            set_target_properties (glretrace PROPERTIES
-                LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Info.plist"
-            )
-        else ()
-            target_link_libraries (glretrace PRIVATE X11::X11)
-        endif ()
-
+    if (NOT WIN32)
         target_link_libraries (glretrace PRIVATE
+            X11::X11
             # gdb doesn't like when pthreads is loaded through dlopen (which happens
             # when dlopen'ing libGL), so link pthreads to avoid this issue.  See also
             # http://stackoverflow.com/questions/2702628/gdb-cannot-find-new-threads-generic-error
@@ -160,7 +138,7 @@ if (WIN32 OR APPLE OR X11_FOUND)
     install_pdb (glretrace TYPE BIN)
 endif ()
 
-if (ENABLE_EGL AND X11_FOUND AND NOT WIN32 AND NOT APPLE AND NOT ENABLE_WAFFLE)
+if (ENABLE_EGL AND X11_FOUND AND NOT WIN32 AND NOT ENABLE_WAFFLE)
     add_executable (eglretrace
         glws_xlib.cpp
         glws_egl_xlib.cpp

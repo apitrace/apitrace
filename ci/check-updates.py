@@ -194,13 +194,13 @@ def checkDownloads(updates):
           max((version for version in versions if '-' not in version), key=versionKey))
 
     # Stay in the same (long term support) series
-    pinned = pinnedVersion(r'^\$?qtVersion *= *\'?([\d.]+)', 'ci/build-macos.sh', 'ci/build-msvc.ps1')
+    pinned = pinnedVersion(r'^\$?qtVersion *= *\'?([\d.]+)', 'ci/build-msvc.ps1')
     series = pinned.rsplit('.', 1)[0]
-    listing = fetch('https://download.qt.io/online/qtsdkrepository/mac_x64/desktop/')
+    listing = fetch('https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/')
     patches = re.findall(r'\bqt6_%s(\d+)/' % series.replace('.', ''), listing)
     if not patches:
         raise RuntimeError('no Qt %s releases found' % series)
-    check('Qt (`ci/build-macos.sh`, `ci/build-msvc.ps1`)', pinned, series + '.' + max(patches, key=int))
+    check('Qt (`ci/build-msvc.ps1`)', pinned, series + '.' + max(patches, key=int))
 
 
 def checkActions(updates):

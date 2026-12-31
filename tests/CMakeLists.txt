@@ -163,11 +163,6 @@ if (MINGW)
     endif ()
 endif ()
 
-if (APPLE)
-    # Silence deprecated function warnings
-    add_definitions (-Wno-deprecated-declarations)
-endif ()
-
 enable_testing()
 
 add_test (NAME texture_state_checker

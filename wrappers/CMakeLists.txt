@@ -50,7 +50,7 @@ function (target_trace_dll_entry target)
     endif ()
 endfunction ()
 
-if (NOT WIN32 AND NOT APPLE)
+if (NOT WIN32)
     # Prevent symbol relocations internal to our wrapper library to be
     # overwritten by the application.  And fail if there are missing
     # symbols.
@@ -402,54 +402,6 @@ if (WIN32)
     install (TARGETS wgltrace LIBRARY DESTINATION ${WRAPPER_INSTALL_DIR})
     install_pdb (wgltrace DESTINATION ${WRAPPER_INSTALL_DIR})
 
-elseif (APPLE)
-    # OpenGL framework
-    add_custom_command (
-        OUTPUT cgltrace.cpp
-        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/cgltrace.py > ${CMAKE_CURRENT_BINARY_DIR}/cgltrace.cpp
-        DEPENDS
-            cgltrace.py
-            gltrace.py
-            trace.py
-            ${PROJECT_SOURCE_DIR}/dispatch/dispatch.py
-            ${PROJECT_SOURCE_DIR}/specs/cglapi.py
-            ${PROJECT_SOURCE_DIR}/specs/glapi.py
-            ${PROJECT_SOURCE_DIR}/specs/glparams.py
-            ${PROJECT_SOURCE_DIR}/specs/gltypes.py
-            ${PROJECT_SOURCE_DIR}/specs/stdapi.py
-    )
-
-    add_library (cgltrace SHARED
-        cgltrace.cpp
-        glproc_gl.cpp
-    )
-
-
-    set_target_properties (cgltrace PROPERTIES
-        # OpenGL framework name
-        OUTPUT_NAME "OpenGL"
-        # Mac framework
-        FRAMEWORK true
-    )
-
-    # Specify the version and reexport GLU symbols
-    #
-    # SHELL: keeps each option and its argument together, as otherwise
-    # target_link_options would de-duplicate/reorder them independently.
-    target_link_options (cgltrace PRIVATE
-        "SHELL:-compatibility_version 1"
-        "SHELL:-current_version 1.0.0"
-        -Wl,-reexport_library,/System/Library/Frameworks/OpenGL.framework/Versions/A/Libraries/libGLU.dylib
-    )
-
-    target_link_libraries (cgltrace PRIVATE
-        gltrace_common
-        glproc
-        ${CMAKE_THREAD_LIBS_INIT}
-        ${CMAKE_DL_LIBS}
-    )
-
-    install (TARGETS cgltrace FRAMEWORK DESTINATION ${WRAPPER_INSTALL_DIR})
 elseif (X11_FOUND)
     # libGL.so
     add_custom_command (
@@ -492,7 +444,7 @@ elseif (X11_FOUND)
 endif ()
 
 
-if (ENABLE_EGL AND NOT WIN32 AND NOT APPLE)
+if (ENABLE_EGL AND NOT WIN32)
     # libEGL.so/libGL.so
     add_custom_command (
         OUTPUT egltrace.cpp

@@ -91,12 +91,6 @@ MetricBackend_opengl::MetricBackend_opengl(glretrace::Context* context,
          timestamp_bits_precision = 0;
     }
 
-    #ifdef __APPLE__
-        // GL_TIMESTAMP doesn't work on Apple.  GL_TIME_ELAPSED still does however.
-        // http://lists.apple.com/archives/mac-opengl/2014/Nov/threads.html#00001
-        supportsTimestamp   = false;
-    #endif
-
     // Add metrics below
     metrics.emplace_back(0, 0, "CPU Start", "", CNT_NUM_INT64, CNT_TYPE_TIMESTAMP);
     metrics.emplace_back(0, 1, "CPU Duration", "", CNT_NUM_INT64, CNT_TYPE_DURATION);

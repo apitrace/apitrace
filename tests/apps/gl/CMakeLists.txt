@@ -85,6 +85,6 @@ if (APITRACE_EXECUTABLE AND APITRACE_SOURCE_DIR)
     endforeach (mode)
 endif ()
 
-if (WIN32 OR APPLE)
+if (WIN32)
     set_tests_properties (app_gl_msaa4 PROPERTIES WILL_FAIL TRUE)
 endif ()

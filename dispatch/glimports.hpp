@@ -35,7 +35,6 @@
 #    define WIN32_LEAN_AND_MEAN 1
 #  endif
 #  include <windows.h>
-#elif defined(__APPLE__)
 #elif defined(HAVE_X11)
 #  include <X11/Xlib.h>
 #endif /* !_WIN32 */
@@ -122,102 +121,6 @@ typedef struct _WGLSWAP
 #define WGL_SWAPMULTIPLE_MAX 16
 
 #endif /* !WGL_SWAPMULTIPLE_MAX */
-
-#elif defined(__APPLE__)
-
-#include <OpenGL/OpenGL.h>
-
-#if MAC_OS_X_VERSION_MIN_REQUIRED >= 1060
-#include <OpenGL/CGLIOSurface.h>
-#include <OpenGL/CGLDevice.h>
-#else
-#define kCGLPFAAcceleratedCompute 97
-#define kCGLRPAcceleratedCompute 130
-typedef void *CGLShareGroupObj;
-typedef struct __IOSurface *IOSurfaceRef;
-#endif
-
-#if MAC_OS_X_VERSION_MIN_REQUIRED < 1070
-#define kCGLPFATripleBuffer 3
-#define kCGLPFAOpenGLProfile  99
-#define kCGLRPVideoMemoryMegabytes 131
-#define kCGLRPTextureMemoryMegabytes 132
-#define kCGLCECrashOnRemovedFunctions 316
-#define kCGLOGLPVersion_Legacy 0x1000
-#define kCGLOGLPVersion_3_2_Core 0x3200
-#define kCGLOGLPVersion_GL3_Core 0x3200
-#endif
-
-#if MAC_OS_X_VERSION_MIN_REQUIRED < 1080
-#define kCGLPFABackingVolatile 77
-#define kCGLPFASupportsAutomaticGraphicsSwitching 101
-#endif
-
-#if MAC_OS_X_VERSION_MIN_REQUIRED < 1090
-#define kCGLOGLPVersion_GL3_Core 0x3200
-#define kCGLOGLPVersion_GL4_Core 0x4100
-#define kCGLRPMajorGLVersion 133
-#endif
-
-// OpenGL/CGLProfiler.h seems to no longer be included with XCode
-#define kCGLCPComment                        ((CGLContextParameter)1232)
-#define kCGLCPDumpState                      ((CGLContextParameter)1233)
-#define kCGLCPEnableForceFlush               ((CGLContextParameter)1234)
-#define kCGLGOComment                        ((CGLGlobalOption)1506)
-#define kCGLGOEnableFunctionTrace            ((CGLGlobalOption)1507)
-#define kCGLGOEnableFunctionStatistics       ((CGLGlobalOption)1508)
-#define kCGLGOResetFunctionTrace             ((CGLGlobalOption)1509)
-#define kCGLGOPageBreak                      ((CGLGlobalOption)1510)
-#define kCGLGOResetFunctionStatistics        ((CGLGlobalOption)1511)
-#define kCGLGOEnableDebugAttach              ((CGLGlobalOption)1512)
-#define kCGLGOHideObjects                    ((CGLGlobalOption)1513)
-#define kCGLGOEnableBreakpoint               ((CGLGlobalOption)1514)
-#define kCGLGOForceSlowRenderingPath         ((CGLGlobalOption)1609)
-#define kCGLGODisableImmediateRenderPath     ((CGLGlobalOption)1610)
-#define kCGLGODisableCVARenderPath           ((CGLGlobalOption)1611)
-#define kCGLGODisableVARRenderPath           ((CGLGlobalOption)1612)
-#define kCGLGOForceWireframeRendering        ((CGLGlobalOption)1613)
-#define kCGLGOSubmitOnImmediateRenderCommand ((CGLGlobalOption)1614)
-#define kCGLGOSubmitOnCVARenderCommand       ((CGLGlobalOption)1615)
-#define kCGLGOSubmitOnVAORenderCommand       ((CGLGlobalOption)1616)
-#define kCGLGOSubmitOnClearCommand           ((CGLGlobalOption)1617)
-#define kCGLGOForceSoftwareTransformLighting ((CGLGlobalOption)1618)
-#define kCGLGOForceSoftwareTexgen            ((CGLGlobalOption)1619)
-#define kCGLGOForceSoftwareTRUFORM_ATI       ((CGLGlobalOption)1620)
-#define kCGLGOForceSoftwareVertexShaders     ((CGLGlobalOption)1621)
-#define kCGLGODisableFragmentShaders_ATI     ((CGLGlobalOption)1622)
-#define kCGLGODisableTexturing               ((CGLGlobalOption)1623)
-#define kCGLGOOutlineTexture                 ((CGLGlobalOption)1624)
-#define kCGLGOOutlineTextureColor            ((CGLGlobalOption)1625)
-#define kCGLGOForceSlowBitmapPath            ((CGLGlobalOption)1626)
-#define kCGLGODisableBitmap                  ((CGLGlobalOption)1627)
-#define kCGLGOForceSlowReadPixelsPath        ((CGLGlobalOption)1630)
-#define kCGLGODisableReadPixels              ((CGLGlobalOption)1631)
-#define kCGLGOOutlineReadPixelsBuffer        ((CGLGlobalOption)1632)
-#define kCGLGOOutlineReadPixelsBufferColor   ((CGLGlobalOption)1633)
-#define kCGLGOForceSlowDrawPixelsPath        ((CGLGlobalOption)1634)
-#define kCGLGODisableDrawPixels              ((CGLGlobalOption)1635)
-#define kCGLGOOutlineDrawPixelsBuffer        ((CGLGlobalOption)1636)
-#define kCGLGOOutlineDrawPixelsBufferColor   ((CGLGlobalOption)1637)
-#define kCGLGOForceSlowCopyPixelsPath        ((CGLGlobalOption)1638)
-#define kCGLGODisableCopyPixels              ((CGLGlobalOption)1639)
-#define kCGLGOOutlineCopyPixelsBuffer        ((CGLGlobalOption)1640)
-#define kCGLGOOutlineCopyPixelsBufferColor   ((CGLGlobalOption)1641)
-#define kCGLGOMakeAllGLObjectsRequireUpdate  ((CGLGlobalOption)1642)
-#define kCGLGOMakeAllGLStateRequireUpdate    ((CGLGlobalOption)1643)
-
-extern "C" {
-
-// From http://www.opensource.apple.com/source/gdb/gdb-954/libcheckpoint/cpcg.c
-typedef void * CGSConnectionID;
-typedef int CGSWindowID;
-typedef int CGSSurfaceID;
-
-CGLError CGLSetSurface(CGLContextObj ctx, CGSConnectionID cid, CGSWindowID wid, CGSSurfaceID sid);
-CGLError CGLGetSurface(CGLContextObj ctx, CGSConnectionID* cid, CGSWindowID* wid, CGSSurfaceID* sid);
-CGLError CGLUpdateContext(CGLContextObj ctx);
-
-}
 
 #else
 

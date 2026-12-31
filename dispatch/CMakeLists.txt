@@ -15,7 +15,6 @@ add_custom_command (
         dispatch.py
         ${PROJECT_SOURCE_DIR}/specs/wglapi.py
         ${PROJECT_SOURCE_DIR}/specs/glxapi.py
-        ${PROJECT_SOURCE_DIR}/specs/cglapi.py
         ${PROJECT_SOURCE_DIR}/specs/eglapi.py
         ${PROJECT_SOURCE_DIR}/specs/glapi.py
         ${PROJECT_SOURCE_DIR}/specs/gltypes.py

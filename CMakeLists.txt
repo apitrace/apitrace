@@ -2,12 +2,11 @@ message (STATUS "Using CMake ${CMAKE_MAJOR_VERSION}.${CMAKE_MINOR_VERSION}.${CMA
 
 cmake_minimum_required (VERSION 3.22...4.0)
 
-if (CMAKE_GENERATOR STREQUAL "Xcode")
-    message (FATAL_ERROR "Xcode generator is not supported. Please build with \"Unix Makefiles\" or \"Ninja\" generators.")
-endif ()
-
-
 project (apitrace)
+
+if (APPLE)
+    message (FATAL_ERROR "macOS is no longer supported, see docs/INSTALL.markdown")
+endif ()
 
 include(GNUInstallDirs)
 
@@ -192,14 +191,6 @@ if (ENABLE_GUI)
     if (NOT (ENABLE_GUI STREQUAL "AUTO"))
         set (REQUIRE_GUI REQUIRED)
     endif ()
-    if (APPLE)
-        # Qt6's FindWrapOpenGL.cmake unconditionally links against the AGL
-        # framework, which is deprecated and no longer linkable with recent
-        # macOS SDKs (even when a stub AGL.framework is present).  We have
-        # no use for it, so pre-seed its lookup result with a harmless
-        # (duplicate) framework.
-        set (WrapOpenGL_AGL "-framework OpenGL" CACHE STRING "Workaround for unlinkable AGL framework" FORCE)
-    endif ()
     find_package (Qt6 COMPONENTS Widgets ${REQUIRE_GUI})
     if (MSVC AND Qt6_FOUND)
         # Qt's DLLs use the shared CRT.  Qt templates allocate in the DLL but
@@ -273,9 +264,6 @@ if (WIN32)
     endif ()
 
     set (ENABLE_EGL false)
-elseif (APPLE)
-    set (ENABLE_EGL false)
-    add_compile_definitions (GL_SILENCE_DEPRECATION)
 elseif (ENABLE_X11)
     find_package (X11)
 
@@ -416,13 +404,6 @@ else ()
 
     # Be nice to Eclipse
     add_compile_options (-fmessage-length=0)
-endif ()
-
-if (APPLE)
-    check_cxx_source_compiles ("#include <AvailabilityMacros.h>\n#if MAC_OS_X_VERSION_MAX_ALLOWED >= 101200\nint main() { return 0; }\n#endif" HAVE_MACOSX_10_12_SDK)
-    if (NOT HAVE_MACOSX_10_12_SDK)
-        message (FATAL_ERROR "macOS 10.12 SDK or newer (i.e. Xcode 8.0 or newer) required")
-    endif ()
 endif ()
 
 if (MINGW)
@@ -570,8 +551,8 @@ if(DEFINED ARCH_SUBDIR)
     )
 endif()
 
-if (WIN32 OR APPLE)
-    # On Windows/MacOSX, applications are usually installed on a directory of
+if (WIN32)
+    # On Windows, applications are usually installed on a directory of
     # their own
     set (DOC_DEFAULT_INSTALL_DIR doc)
     set (LIB_INSTALL_DIR lib CACHE PATH "")
@@ -612,7 +593,7 @@ if (NOT WIN32 AND NOT ENABLE_STATIC_EXE)
     # version), adding its include dirs and libraries, and overwriting ZLIB_FOUND.
     # So if the system's ZLIB was did not meet the our requirements, then there's
     # no safe way to use the system's PNG library.
-    if (NOT APPLE AND ZLIB_FOUND)
+    if (ZLIB_FOUND)
         find_package (PNG)
     endif ()
 
@@ -831,8 +812,6 @@ endif ()
 # See http://www.vtk.org/Wiki/CMake:CPackPackageGenerators
 if (WIN32)
     set (CPACK_GENERATOR "7Z")
-elseif (APPLE)
-    set (CPACK_GENERATOR "DragNDrop")
 else ()
     set (CPACK_GENERATOR "TBZ2")
 endif ()

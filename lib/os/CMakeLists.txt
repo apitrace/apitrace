@@ -18,9 +18,6 @@ if (WIN32)
     )
 else ()
     target_sources (os PRIVATE os_posix.cpp)
-    if (APPLE)
-        target_sources (os PRIVATE os_osx.mm)
-    endif ()
 endif ()
 
 target_link_libraries (os PUBLIC compat Threads::Threads)
@@ -33,11 +30,6 @@ endif ()
 if (WIN32)
     target_link_libraries (os PUBLIC
         shell32
-    )
-endif ()
-if (APPLE)
-    target_link_libraries (os PUBLIC
-        "-framework Foundation"
     )
 endif ()
 

@@ -73,16 +73,12 @@ The `/usr/lib32` refers to the path where the 32-bits shared objects are may
 differ depending on the actual Linux distribution.
 
 
-# Mac OS X #
+# macOS #
 
-First install Qt through [Homebrew](https://brew.sh/) like
-
-    brew install qt@6
-
-Then do:
-
-    cmake -S. -Bbuild -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_PREFIX_PATH=$(brew --prefix qt@6)
-    make -C build
+macOS is no longer supported, but traces captured there can still be replayed on
+the other platforms.  See
+[issue 826](https://github.com/apitrace/apitrace/issues/826) for more
+information.
 
 
 # Android #

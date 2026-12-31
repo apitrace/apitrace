@@ -209,14 +209,6 @@ int main(int argc, char** argv)
     glfwInit();
 
     glfwWindowHint(GLFW_VISIBLE, GL_FALSE);
-#ifdef __APPLE__
-    if (mapMethod == MAP_BUFFER_RANGE) {
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 2);
-        glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
-        glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-    }
-#endif
 
     window = glfwCreateWindow(250, 250, argv[0], NULL, NULL);
     if (!window) {

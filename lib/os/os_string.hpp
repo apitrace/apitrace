@@ -434,7 +434,5 @@ bool copyFile(const String &srcFileName, const String &dstFileName, bool overrid
 
 bool removeFile(const String &fileName);
 
-String getTemporaryDirectoryPath(void);
-
 } /* namespace os */
 
