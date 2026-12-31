@@ -30,6 +30,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <getopt.h>
+#include <limits.h> // for CHAR_MAX
 
 #include <iostream>
 #include <fstream>
@@ -149,6 +150,7 @@ traceProgram(trace::API api,
              const char *output,
              int verbose,
              bool debug,
+             bool lldb,
              bool mhook,
              bool timestamp,
              bool copy,
@@ -295,32 +297,23 @@ traceProgram(trace::API api,
         std::string ex;
         if (debug) {
 #if defined(__APPLE__)
-            bool lldb = true;
-#else
-            bool lldb = false;
+            lldb = true;
 #endif
 
             if (lldb) {
                 /*
                  * Debug with LLDB.
                  *
-                 * See also http://lldb.llvm.org/lldb-gdb.html
+                 * See also https://lldb.llvm.org/use/map.html
                  */
 
-                char scriptFileName[] = "/tmp/apitrace.XXXXXX";
-                int scriptFD = mkstemp(scriptFileName);
-                if (scriptFD < 0) {
-                    std::cerr << "error: failed to create temporary lldb script file\n";
-                    exit(1);
-                }
-
-                FILE *scriptStream = fdopen(scriptFD, "w");
-                fprintf(scriptStream, "env " TRACE_VARIABLE "='%s'\n", wrapperPath.str());
-                fclose(scriptStream);
+                ex = "env " TRACE_VARIABLE "='";
+                ex.append(wrapperPath.str());
+                ex.append("'");
 
                 args.push_back("lldb");
-                args.push_back("-s");
-                args.push_back(scriptFileName);
+                args.push_back("-o");
+                args.push_back(ex.c_str());
                 args.push_back("--");
             } else {
                 /*
@@ -433,7 +426,8 @@ usage(void)
         "                        default is `PROGRAM.trace`\n"
         "    -t, --timestamp     append timestamp to output trace filename\n"
 #ifdef TRACE_VARIABLE
-        "    -d,  --debug        run inside debugger (gdb/lldb)\n"
+        "    -d,  --debug        run inside debugger (gdb, or lldb on macOS)\n"
+        "         --lldb         run inside lldb\n"
 #endif
 #ifdef _WIN32
         "    -m,  --mhook        use Detours (instead of IAT patching)\n"
@@ -446,6 +440,10 @@ usage(void)
     ;
 }
 
+enum {
+    LLDB_OPT = CHAR_MAX + 1,
+};
+
 const static char *
 shortOptions = "+hva:o:dmtcp";
 
@@ -456,6 +454,7 @@ longOptions[] = {
     { "api", required_argument, 0, 'a' },
     { "output", required_argument, 0, 'o' },
     { "debug", no_argument, 0, 'd' },
+    { "lldb", no_argument, 0, LLDB_OPT },
     { "mhook", no_argument, 0, 'm' },
     { "timestamp", no_argument, 0, 't' },
     { "copy", no_argument, 0, 'c' },
@@ -476,6 +475,7 @@ command(int argc, char *argv[])
     ;
     const char *output = NULL;
     bool debug = false;
+    bool lldb = false;
     bool mhook = false;
     bool timestamp = false;
     bool copy = false;
@@ -525,6 +525,15 @@ command(int argc, char *argv[])
         case 'd':
             debug = true;
             break;
+        case LLDB_OPT:
+#ifndef _WIN32
+            debug = true;
+            lldb = true;
+#else
+            std::cerr << "error: --lldb is not supported on Windows\n";
+            return 1;
+#endif
+            break;
         case 'm':
             mhook = true;
             break;
@@ -566,7 +575,7 @@ command(int argc, char *argv[])
     }
 
     assert(argv[argc] == 0);
-    return traceProgram(api, argv + optind, output, verbose, debug, mhook, timestamp, copy, preload);
+    return traceProgram(api, argv + optind, output, verbose, debug, lldb, mhook, timestamp, copy, preload);
 }
 
 const Command trace_command = {

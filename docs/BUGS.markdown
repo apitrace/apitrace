@@ -180,6 +180,10 @@ To trace an application inside GDB invoke apitrace as:
 
     apitrace trace --verbose --debug application arg1 ...
 
+Or, to use LLDB instead:
+
+    apitrace trace --verbose --lldb application arg1 ...
+
 See also more detailed and Distro specific instructions:
 
 * https://wiki.debian.org/HowToGetABacktrace
