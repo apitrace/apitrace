@@ -209,4 +209,4 @@ To trace an application inside LLDB and obtain a stack backtrace invoke apitrace
 
 See:
 
-* <https://developer.mozilla.org/en/how_to_get_a_stacktrace_with_windbg>
+* <https://source.firefox.dev/docs/contributing/debugging/stacktrace_windbg.html>
