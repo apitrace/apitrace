@@ -27,6 +27,7 @@ endif ()
 set (api d3d8)
 
 set (targets
+    map_cubemap
     map_nested
     tri
     tri_pp

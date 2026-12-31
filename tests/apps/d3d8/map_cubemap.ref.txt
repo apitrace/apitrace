@@ -1,0 +1,45 @@
+//!map_cubemap
+Direct3DCreate8(SDKVersion = 220) = <pD3D>
+IDirect3D8::GetDeviceCaps(this = <pD3D>, Adapter = D3DADAPTER_DEFAULT, DeviceType = D3DDEVTYPE_HAL, pCaps = &<>) = D3D_OK
+IDirect3D8::GetAdapterDisplayMode(this = <pD3D>, Adapter = D3DADAPTER_DEFAULT, pMode = &{Width = <>, Height = <>, RefreshRate = <>, Format = <Format>}) = D3D_OK
+IDirect3D8::CreateDevice(this = <pD3D>, Adapter = D3DADAPTER_DEFAULT, DeviceType = D3DDEVTYPE_HAL, hFocusWindow = <hWnd>, BehaviorFlags = D3DCREATE_HARDWARE_VERTEXPROCESSING, pPresentationParameters = &{BackBufferWidth = 250, BackBufferHeight = 250, BackBufferFormat = <Format>, BackBufferCount = 1, MultiSampleType = D3DMULTISAMPLE_NONE, SwapEffect = D3DSWAPEFFECT_DISCARD, hDeviceWindow = <hWnd>, Windowed = TRUE, EnableAutoDepthStencil = FALSE, AutoDepthStencilFormat = D3DFMT_UNKNOWN, Flags = 0x0, FullScreen_RefreshRateInHz = 0, FullScreen_PresentationInterval = D3DPRESENT_INTERVAL_DEFAULT}, ppReturnedDeviceInterface = &<pDevice>) = D3D_OK
+IDirect3DDevice8::CreateCubeTexture(this = <pDevice>, EdgeLength = 32, Levels = 2, Usage = 0x0, Format = D3DFMT_A8R8G8B8, Pool = D3DPOOL_MANAGED, ppCubeTexture = &<pTexture>) = D3D_OK
+IDirect3DCubeTexture8::LockRect(this = <pTexture>, FaceType = D3DCUBEMAP_FACE_POSITIVE_X, Level = 0, pLockedRect = &{Pitch = 128, pBits = <pBits00>}, pRect = NULL, Flags = 0x0) = D3D_OK
+IDirect3DCubeTexture8::LockRect(this = <pTexture>, FaceType = D3DCUBEMAP_FACE_NEGATIVE_X, Level = 0, pLockedRect = &{Pitch = 128, pBits = <pBits01>}, pRect = NULL, Flags = 0x0) = D3D_OK
+IDirect3DCubeTexture8::LockRect(this = <pTexture>, FaceType = D3DCUBEMAP_FACE_POSITIVE_Y, Level = 0, pLockedRect = &{Pitch = 128, pBits = <pBits02>}, pRect = NULL, Flags = 0x0) = D3D_OK
+IDirect3DCubeTexture8::LockRect(this = <pTexture>, FaceType = D3DCUBEMAP_FACE_NEGATIVE_Y, Level = 0, pLockedRect = &{Pitch = 128, pBits = <pBits03>}, pRect = NULL, Flags = 0x0) = D3D_OK
+IDirect3DCubeTexture8::LockRect(this = <pTexture>, FaceType = D3DCUBEMAP_FACE_POSITIVE_Z, Level = 0, pLockedRect = &{Pitch = 128, pBits = <pBits04>}, pRect = NULL, Flags = 0x0) = D3D_OK
+IDirect3DCubeTexture8::LockRect(this = <pTexture>, FaceType = D3DCUBEMAP_FACE_NEGATIVE_Z, Level = 0, pLockedRect = &{Pitch = 128, pBits = <pBits05>}, pRect = NULL, Flags = 0x0) = D3D_OK
+IDirect3DCubeTexture8::LockRect(this = <pTexture>, FaceType = D3DCUBEMAP_FACE_POSITIVE_X, Level = 1, pLockedRect = &{Pitch = 64, pBits = <pBits10>}, pRect = NULL, Flags = 0x0) = D3D_OK
+IDirect3DCubeTexture8::LockRect(this = <pTexture>, FaceType = D3DCUBEMAP_FACE_NEGATIVE_X, Level = 1, pLockedRect = &{Pitch = 64, pBits = <pBits11>}, pRect = NULL, Flags = 0x0) = D3D_OK
+IDirect3DCubeTexture8::LockRect(this = <pTexture>, FaceType = D3DCUBEMAP_FACE_POSITIVE_Y, Level = 1, pLockedRect = &{Pitch = 64, pBits = <pBits12>}, pRect = NULL, Flags = 0x0) = D3D_OK
+IDirect3DCubeTexture8::LockRect(this = <pTexture>, FaceType = D3DCUBEMAP_FACE_NEGATIVE_Y, Level = 1, pLockedRect = &{Pitch = 64, pBits = <pBits13>}, pRect = NULL, Flags = 0x0) = D3D_OK
+IDirect3DCubeTexture8::LockRect(this = <pTexture>, FaceType = D3DCUBEMAP_FACE_POSITIVE_Z, Level = 1, pLockedRect = &{Pitch = 64, pBits = <pBits14>}, pRect = NULL, Flags = 0x0) = D3D_OK
+IDirect3DCubeTexture8::LockRect(this = <pTexture>, FaceType = D3DCUBEMAP_FACE_NEGATIVE_Z, Level = 1, pLockedRect = &{Pitch = 64, pBits = <pBits15>}, pRect = NULL, Flags = 0x0) = D3D_OK
+memcpy(dest = <pBits00>, src = blob(4096), n = 4096)
+IDirect3DCubeTexture8::UnlockRect(this = <pTexture>, FaceType = D3DCUBEMAP_FACE_POSITIVE_X, Level = 0) = D3D_OK
+memcpy(dest = <pBits01>, src = blob(4096), n = 4096)
+IDirect3DCubeTexture8::UnlockRect(this = <pTexture>, FaceType = D3DCUBEMAP_FACE_NEGATIVE_X, Level = 0) = D3D_OK
+memcpy(dest = <pBits02>, src = blob(4096), n = 4096)
+IDirect3DCubeTexture8::UnlockRect(this = <pTexture>, FaceType = D3DCUBEMAP_FACE_POSITIVE_Y, Level = 0) = D3D_OK
+memcpy(dest = <pBits03>, src = blob(4096), n = 4096)
+IDirect3DCubeTexture8::UnlockRect(this = <pTexture>, FaceType = D3DCUBEMAP_FACE_NEGATIVE_Y, Level = 0) = D3D_OK
+memcpy(dest = <pBits04>, src = blob(4096), n = 4096)
+IDirect3DCubeTexture8::UnlockRect(this = <pTexture>, FaceType = D3DCUBEMAP_FACE_POSITIVE_Z, Level = 0) = D3D_OK
+memcpy(dest = <pBits05>, src = blob(4096), n = 4096)
+IDirect3DCubeTexture8::UnlockRect(this = <pTexture>, FaceType = D3DCUBEMAP_FACE_NEGATIVE_Z, Level = 0) = D3D_OK
+memcpy(dest = <pBits10>, src = blob(1024), n = 1024)
+IDirect3DCubeTexture8::UnlockRect(this = <pTexture>, FaceType = D3DCUBEMAP_FACE_POSITIVE_X, Level = 1) = D3D_OK
+memcpy(dest = <pBits11>, src = blob(1024), n = 1024)
+IDirect3DCubeTexture8::UnlockRect(this = <pTexture>, FaceType = D3DCUBEMAP_FACE_NEGATIVE_X, Level = 1) = D3D_OK
+memcpy(dest = <pBits12>, src = blob(1024), n = 1024)
+IDirect3DCubeTexture8::UnlockRect(this = <pTexture>, FaceType = D3DCUBEMAP_FACE_POSITIVE_Y, Level = 1) = D3D_OK
+memcpy(dest = <pBits13>, src = blob(1024), n = 1024)
+IDirect3DCubeTexture8::UnlockRect(this = <pTexture>, FaceType = D3DCUBEMAP_FACE_NEGATIVE_Y, Level = 1) = D3D_OK
+memcpy(dest = <pBits14>, src = blob(1024), n = 1024)
+IDirect3DCubeTexture8::UnlockRect(this = <pTexture>, FaceType = D3DCUBEMAP_FACE_POSITIVE_Z, Level = 1) = D3D_OK
+memcpy(dest = <pBits15>, src = blob(1024), n = 1024)
+IDirect3DCubeTexture8::UnlockRect(this = <pTexture>, FaceType = D3DCUBEMAP_FACE_NEGATIVE_Z, Level = 1) = D3D_OK
+IDirect3DCubeTexture8::Release(this = <pTexture>) = 0
+IDirect3DDevice8::Release(this = <pDevice>) = 0
+IDirect3D8::Release(this = <pD3D>) = 0

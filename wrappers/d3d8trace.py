@@ -46,12 +46,17 @@ class D3D8Tracer(DllTracer):
         if interface.getMethodByName('Lock') is not None or \
            interface.getMethodByName('LockRect') is not None or \
            interface.getMethodByName('LockBox') is not None:
-            variables += [
-                ('size_t', '_MappedSize', '0'),
-                ('VOID *', 'm_pbData', '0'),
-                ('unsigned', '_LockCount', '0'),
-                ('BYTE *', 'm_pbBase', '0'),
-            ]
+            if interface.base.name == 'IDirect3DBaseTexture8':
+                variables += [
+                    ('std::map<UINT, std::pair<size_t, VOID *> >', '_MappedData', 'std::map<UINT, std::pair<size_t, VOID *> >()'),
+                ]
+            else:
+                variables += [
+                    ('size_t', '_MappedSize', '0'),
+                    ('VOID *', 'm_pbData', '0'),
+                    ('unsigned', '_LockCount', '0'),
+                    ('BYTE *', 'm_pbBase', '0'),
+                ]
 
         return variables
 
@@ -65,10 +70,23 @@ class D3D8Tracer(DllTracer):
             print('    }')
 
         if method.name in ('UnlockRect', 'UnlockBox'):
-            print('    if (_MappedSize && m_pbData) {')
-            self.emit_memcpy('(LPBYTE)m_pbData', '_MappedSize')
-            print('        _MappedSize = 0;')
-            print('    }')
+            if interface.base.name == 'IDirect3DBaseTexture8':
+                assert method.getArgByName('Level') is not None
+                if method.getArgByName('FaceType'):
+                    print(r'   UINT _Key = static_cast<UINT>(FaceType) + Level*6;')
+                else:
+                    print(r'   UINT _Key = Level;')
+                print('    std::map<UINT, std::pair<size_t, VOID *> >::iterator it = _MappedData.find(_Key);')
+                print('    if (it != _MappedData.end()) {')
+                self.emit_memcpy('(LPBYTE)it->second.second', 'it->second.first')
+                print('        _MappedData.erase(it);')
+                print('    }')
+            else:
+                assert method.getArgByName('Level') is None
+                print('    if (_MappedSize && m_pbData) {')
+                self.emit_memcpy('(LPBYTE)m_pbData', '_MappedSize')
+                print('        _MappedSize = 0;')
+                print('    }')
 
         DllTracer.implementWrapperInterfaceMethodBody(self, interface, base, method)
 
@@ -98,12 +116,28 @@ class D3D8Tracer(DllTracer):
 
         if method.name in ('LockRect', 'LockBox'):
             # Keep the previous lock, if any, when this one fails
-            print('    if (SUCCEEDED(_result) && !(Flags & D3DLOCK_READONLY)) {')
-            print('        _getMapInfo(_this, %s, m_pbData, _MappedSize);' % ', '.join(method.argNames()[:-1]))
-            print('    } else if (SUCCEEDED(_result)) {')
-            print('        m_pbData = NULL;')
-            print('        _MappedSize = 0;')
-            print('    }')
+            if interface.base.name == 'IDirect3DBaseTexture8':
+                assert method.getArgByName('Level') is not None
+                if method.getArgByName('FaceType'):
+                    print(r'   UINT _Key = static_cast<UINT>(FaceType) + Level*6;')
+                else:
+                    print(r'   UINT _Key = Level;')
+                print('    if (SUCCEEDED(_result) && !(Flags & D3DLOCK_READONLY)) {')
+                print('        size_t mappedSize;')
+                print('        VOID * pbData;')
+                print('        _getMapInfo(_this, %s, pbData, mappedSize);' % ', '.join(method.argNames()[:-1]))
+                print('        _MappedData[_Key] = std::make_pair(mappedSize, pbData);')
+                print('    } else if (SUCCEEDED(_result)) {')
+                print('        _MappedData.erase(_Key);')
+                print('    }')
+            else:
+                assert method.getArgByName('Level') is None
+                print('    if (SUCCEEDED(_result) && !(Flags & D3DLOCK_READONLY)) {')
+                print('        _getMapInfo(_this, %s, m_pbData, _MappedSize);' % ', '.join(method.argNames()[:-1]))
+                print('    } else if (SUCCEEDED(_result)) {')
+                print('        m_pbData = NULL;')
+                print('        _MappedSize = 0;')
+                print('    }')
 
 
 if __name__ == '__main__':
