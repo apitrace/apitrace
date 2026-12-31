@@ -39,6 +39,9 @@ class D3DRetracer(Retracer):
         print('typedef std::pair<void *, UINT> MappingKey;')
         print('static std::map<MappingKey, void *> _maps;')
         print()
+        print('// Buffers can be locked again while locked')
+        print('static std::map<void *, unsigned> _lockCounts;')
+        print()
 
         Retracer.retraceApi(self, api)
 
@@ -165,6 +168,7 @@ class D3DRetracer(Retracer):
                 print(r'        d3d9scDumper.unbindParent(_this);')
             else:
                 print(r'        d3d8Dumper.unbindDevice(_this);')
+            print(r'        _lockCounts.erase(_this);')
             print(r'    }')
 
         if method.name in self.createDeviceMethodNames:
@@ -353,21 +357,41 @@ class D3DRetracer(Retracer):
             else:
                 return ('0',)
 
-        if method.name in ('Lock', 'LockRect', 'LockBox'):
+        if method.name == 'Lock':
+            # Map the whole buffer on the first lock, regardless of the range,
+            # so that it also covers any nested locks.
+            #
+            # Ignore D3DLOCK_READONLY for buffers.
+            # https://github.com/apitrace/apitrace/issues/435
+            ppbData = method.getArgByName('ppbData')
+            print('    const trace::Array *_ppbData = call.arg(%u).toArray();' % ppbData.index)
+            print('    if (_lockCounts[_this]++ == 0 && _ppbData) {')
+            print('        VOID *_pbData = nullptr;')
+            print('        size_t _MappedSize = 0;')
+            print('        _getMapInfo(_this, 0, 0, ppbData, _pbData, _MappedSize);')
+            print('        if (_MappedSize) {')
+            print('            _pbData = static_cast<BYTE *>(_pbData) - OffsetToLock;')
+            print('            _maps[MappingKey(_this, 0)] = _pbData;')
+            print('            retrace::addRegion(call, _ppbData->values[0]->toUIntPtr() - OffsetToLock, _pbData, _MappedSize);')
+            print('        }')
+            print('    }')
+
+        if method.name in ('LockRect', 'LockBox'):
             print('    VOID *_pbData = nullptr;')
             print('    size_t _MappedSize = 0;')
-            if method.name == 'Lock':
-                # Ignore D3DLOCK_READONLY for buffers.
-                # https://github.com/apitrace/apitrace/issues/435
-                print('    if (true) {')
-            else:
-                print('    if (!(Flags & D3DLOCK_READONLY)) {')
+            print('    if (!(Flags & D3DLOCK_READONLY)) {')
             print('        _getMapInfo(_this, %s, _pbData, _MappedSize);' % ', '.join(method.argNames()[:-1]))
             print('    }')
             print('    if (_MappedSize) {')
             print('        _maps[MappingKey(_this, %s)] = _pbData;' % mapping_subkey())
             self.checkPitchMismatch(method)
             print('    } else {')
+            print('        return;')
+            print('    }')
+
+        if method.name == 'Unlock':
+            print('    unsigned &_lockCount = _lockCounts[_this];')
+            print('    if (_lockCount && --_lockCount) {')
             print('        return;')
             print('    }')
 
@@ -392,6 +416,13 @@ class D3DRetracer(Retracer):
                 print('        retrace::delRegionByPointer(_pBuffer);')
                 print('        _maps[_mappingKey] = nullptr;')
                 print('    }')
+
+    def swizzleValues(self, function):
+        # Already done by invokeInterfaceMethod
+        if function.name == 'Lock':
+            return
+
+        Retracer.swizzleValues(self, function)
 
     def handleFailure(self, interface, methodOrFunction):
         if methodOrFunction.name in self.createDeviceMethodNames:
