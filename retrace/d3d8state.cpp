@@ -31,11 +31,15 @@
 #include <sstream>
 #include <memory>
 
+#include <wrl/client.h>
+
 #include "state_writer.hpp"
-#include "com_ptr.hpp"
 #include "d3d8imports.hpp"
 #include "d3dshader.hpp"
 #include "d3dstate.hpp"
+
+
+using Microsoft::WRL::ComPtr;
 
 
 namespace d3dstate {
@@ -89,7 +93,7 @@ dumpShader(StateWriter &writer, IDirect3DDevice8 *pDevice, const char *name) {
         std::unique_ptr<DWORD []> pData(new DWORD[SizeOfData / sizeof(DWORD)]);
         hr = getter.GetShaderFunction(pDevice, dwShader, pData.get(), &SizeOfData);
         if (SUCCEEDED(hr)) {
-            com_ptr<IDisassemblyBuffer> pDisassembly;
+            ComPtr<IDisassemblyBuffer> pDisassembly;
             hr = DisassembleShader(pData.get(), &pDisassembly);
             if (SUCCEEDED(hr)) {
                 writer.beginMember(name);

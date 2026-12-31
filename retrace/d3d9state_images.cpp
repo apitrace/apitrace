@@ -28,14 +28,19 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#include <wrl/client.h>
+
 #include "image.hpp"
 #include "state_writer.hpp"
-#include "com_ptr.hpp"
 #include "d3d9state.hpp"
 #include "d3dstate.hpp"
 #include "d3d9size.hpp"
 
 #include <vector>
+
+
+using Microsoft::WRL::ComPtr;
+
 
 namespace d3dstate {
 
@@ -95,7 +100,7 @@ getRenderTargetImage(IDirect3DDevice9 *pDevice,
         return NULL;
     }
 
-    com_ptr<IDirect3DSurface9> pResolveSurface;
+    ComPtr<IDirect3DSurface9> pResolveSurface;
     if (Desc.MultiSampleType == D3DMULTISAMPLE_NONE) {
         pResolveSurface = pRenderTarget;
     } else {
@@ -104,26 +109,26 @@ getRenderTargetImage(IDirect3DDevice9 *pDevice,
             std::cerr << "warning: failed to create resolve rendertarget\n";
             return nullptr;
         }
-        hr = pDevice->StretchRect(pRenderTarget, nullptr, pResolveSurface, nullptr, D3DTEXF_NONE);
+        hr = pDevice->StretchRect(pRenderTarget, nullptr, pResolveSurface.Get(), nullptr, D3DTEXF_NONE);
         if (FAILED(hr)) {
             std::cerr << "warning: failed to resolve render target\n";
             return nullptr;
         }
     }
 
-    com_ptr<IDirect3DSurface9> pStagingSurface;
+    ComPtr<IDirect3DSurface9> pStagingSurface;
     hr = pDevice->CreateOffscreenPlainSurface(Desc.Width, Desc.Height, Desc.Format, D3DPOOL_SYSTEMMEM, &pStagingSurface, NULL);
     if (FAILED(hr)) {
         return NULL;
     }
 
-    hr = pDevice->GetRenderTargetData(pResolveSurface, pStagingSurface);
+    hr = pDevice->GetRenderTargetData(pResolveSurface.Get(), pStagingSurface.Get());
     if (FAILED(hr)) {
         std::cerr << "warning: GetRenderTargetData failed\n";
         return NULL;
     }
 
-    return getSurfaceImage(pDevice, pStagingSurface, imageDesc);
+    return getSurfaceImage(pDevice, pStagingSurface.Get(), imageDesc);
 }
 
 
@@ -132,14 +137,14 @@ getRenderTargetImage(IDirect3DDevice9 *pDevice) {
     HRESULT hr;
     struct StateWriter::ImageDesc imageDesc;
 
-    com_ptr<IDirect3DSurface9> pRenderTarget;
+    ComPtr<IDirect3DSurface9> pRenderTarget;
     hr = pDevice->GetRenderTarget(0, &pRenderTarget);
     if (FAILED(hr)) {
         return NULL;
     }
     assert(pRenderTarget);
 
-    return getRenderTargetImage(pDevice, pRenderTarget, imageDesc);
+    return getRenderTargetImage(pDevice, pRenderTarget.Get(), imageDesc);
 }
 
 
@@ -148,21 +153,21 @@ getRenderTargetImage(IDirect3DSwapChain9 *pSwapChain) {
     HRESULT hr;
     struct StateWriter::ImageDesc imageDesc;
 
-    com_ptr<IDirect3DDevice9> pDevice;
+    ComPtr<IDirect3DDevice9> pDevice;
     hr = pSwapChain->GetDevice(&pDevice);
     if (FAILED(hr)) {
         return NULL;
     }
 
     // TODO: Use GetFrontBufferData instead??
-    com_ptr<IDirect3DSurface9> pBackBuffer;
+    ComPtr<IDirect3DSurface9> pBackBuffer;
     hr = pSwapChain->GetBackBuffer(0, D3DBACKBUFFER_TYPE_MONO, &pBackBuffer);
     if (FAILED(hr)) {
         return NULL;
     }
     assert(pBackBuffer);
 
-    return getRenderTargetImage(pDevice, pBackBuffer, imageDesc);
+    return getRenderTargetImage(pDevice.Get(), pBackBuffer.Get(), imageDesc);
 }
 
 
@@ -170,13 +175,13 @@ static HRESULT
 getLockableRenderTargetForDepth(IDirect3DDevice9 *pDevice,
                                 int w,
                                 int h,
-                                com_ptr<IDirect3DSurface9> &pRenderTarget)
+                                ComPtr<IDirect3DSurface9> &pRenderTarget)
 {
     HRESULT hr;
 
     std::vector<D3DFORMAT> fmts ({D3DFMT_R32F, D3DFMT_G32R32F, D3DFMT_R16F, D3DFMT_X8R8G8B8});
 
-    pRenderTarget = NULL;
+    pRenderTarget = nullptr;
     for (UINT i = 0; i < fmts.size(); i++) {
         hr = pDevice->CreateRenderTarget(w, h, fmts[i], D3DMULTISAMPLE_NONE,
                  0, TRUE, &pRenderTarget, NULL);
@@ -192,19 +197,19 @@ blitTexturetoRendertarget(IDirect3DDevice9 *pDevice,
                           IDirect3DBaseTexture9 *pSourceTex,
                           IDirect3DSurface9 *pRenderTarget)
 {
-    com_ptr<IDirect3DPixelShader9> pPS;
+    ComPtr<IDirect3DPixelShader9> pPS;
     HRESULT hr;
 
     /* state */
-    com_ptr<IDirect3DSurface9> pOldRenderTarget;
-    com_ptr<IDirect3DSurface9> pOldDepthStencil;
+    ComPtr<IDirect3DSurface9> pOldRenderTarget;
+    ComPtr<IDirect3DSurface9> pOldDepthStencil;
     D3DVIEWPORT9 oldViewport;
     D3DMATRIX oldProj, oldView, oldWorld;
-    com_ptr<IDirect3DPixelShader9> pOldPixelShader;
-    com_ptr<IDirect3DVertexShader9> pOldVertexShader;
+    ComPtr<IDirect3DPixelShader9> pOldPixelShader;
+    ComPtr<IDirect3DVertexShader9> pOldVertexShader;
     DWORD oldFVF;
-    com_ptr<IDirect3DBaseTexture9> pOldTexture;
-    com_ptr<IDirect3DStateBlock9> pState;
+    ComPtr<IDirect3DBaseTexture9> pOldTexture;
+    ComPtr<IDirect3DStateBlock9> pState;
 
     static const DWORD ps_code[] =
     {
@@ -303,7 +308,7 @@ blitTexturetoRendertarget(IDirect3DDevice9 *pDevice,
     pDevice->SetTransform(D3DTS_VIEW, &identity);
     pDevice->SetTransform(D3DTS_WORLD, &identity);
 
-    pDevice->SetPixelShader(pPS);
+    pDevice->SetPixelShader(pPS.Get());
     pDevice->SetVertexShader(NULL);
     pDevice->SetFVF(D3DFVF_XYZ | D3DFVF_TEX1 | D3DFVF_TEXCOORDSIZE4(0));
 
@@ -332,16 +337,16 @@ blitTexturetoRendertarget(IDirect3DDevice9 *pDevice,
     pDevice->SetTransform(D3DTS_VIEW, &oldView);
     pDevice->SetTransform(D3DTS_WORLD, &oldWorld);
 
-    pDevice->SetPixelShader(pOldPixelShader);
-    pDevice->SetVertexShader(pOldVertexShader);
+    pDevice->SetPixelShader(pOldPixelShader.Get());
+    pDevice->SetVertexShader(pOldVertexShader.Get());
 
     pDevice->SetFVF(oldFVF);
     pDevice->SetViewport(&oldViewport);
 
-    pDevice->SetTexture(0, pOldTexture);
-    pDevice->SetRenderTarget(0, pOldRenderTarget);
+    pDevice->SetTexture(0, pOldTexture.Get());
+    pDevice->SetRenderTarget(0, pOldRenderTarget.Get());
 
-    pDevice->SetDepthStencilSurface(pOldDepthStencil);
+    pDevice->SetDepthStencilSurface(pOldDepthStencil.Get());
 
     pState->Apply();
 
@@ -371,7 +376,7 @@ getTextureImage(IDirect3DDevice9 *pDevice,
         return NULL;
     }
 
-    com_ptr<IDirect3DSurface9> pSurface;
+    ComPtr<IDirect3DSurface9> pSurface;
 
     D3DRESOURCETYPE Type = pTexture->GetType();
     switch (Type) {
@@ -399,20 +404,20 @@ getTextureImage(IDirect3DDevice9 *pDevice,
          * Blit to temporary rendertarget and dump it.
          * Finally replace the format string to avoid confusion.
          */
-        com_ptr<IDirect3DSurface9> pTempSurf;
+        ComPtr<IDirect3DSurface9> pTempSurf;
 
         hr = getLockableRenderTargetForDepth(pDevice, Desc.Width, Desc.Height, pTempSurf);
         if (FAILED(hr) || !pTempSurf) {
             return NULL;
         }
 
-        hr = blitTexturetoRendertarget(pDevice, pTexture, pTempSurf);
+        hr = blitTexturetoRendertarget(pDevice, pTexture, pTempSurf.Get());
         if (FAILED(hr)) {
             return NULL;
         }
 
         image::Image *image;
-        image = getRenderTargetImage(pDevice, pTempSurf, imageDesc);
+        image = getRenderTargetImage(pDevice, pTempSurf.Get(), imageDesc);
 
         /* Replace rendertarget format with depth format */
         imageDesc.format = formatToString(Desc.Format);
@@ -421,10 +426,10 @@ getTextureImage(IDirect3DDevice9 *pDevice,
     } else if (Desc.Pool != D3DPOOL_DEFAULT ||
         Desc.Usage & D3DUSAGE_DYNAMIC) {
         // Lockable texture
-        return getSurfaceImage(pDevice, pSurface, imageDesc);
+        return getSurfaceImage(pDevice, pSurface.Get(), imageDesc);
     } else if (Desc.Usage & D3DUSAGE_RENDERTARGET) {
         // Rendertarget texture
-        return getRenderTargetImage(pDevice, pSurface, imageDesc);
+        return getRenderTargetImage(pDevice, pSurface.Get(), imageDesc);
     } else {
         // D3D constraints are such there is not much else that can be done.
         return NULL;
@@ -441,7 +446,7 @@ dumpTextures(StateWriter &writer, IDirect3DDevice9 *pDevice)
     writer.beginObject();
 
     for (DWORD Stage = 0; Stage < 16; ++Stage) {
-        com_ptr<IDirect3DBaseTexture9> pTexture;
+        ComPtr<IDirect3DBaseTexture9> pTexture;
         hr = pDevice->GetTexture(Stage, &pTexture);
         if (FAILED(hr)) {
             continue;
@@ -460,7 +465,7 @@ dumpTextures(StateWriter &writer, IDirect3DDevice9 *pDevice)
             for (DWORD Level = 0; Level < NumLevels; ++Level) {
                 image::Image *image;
                 struct StateWriter::ImageDesc imageDesc;
-                image = getTextureImage(pDevice, pTexture, static_cast<D3DCUBEMAP_FACES>(Face), Level, imageDesc);
+                image = getTextureImage(pDevice, pTexture.Get(), static_cast<D3DCUBEMAP_FACES>(Face), Level, imageDesc);
                 if (image) {
                     char label[128];
                     if (Type == D3DRTYPE_CUBETEXTURE) {
@@ -491,7 +496,7 @@ dumpRenderTargets(StateWriter &writer,
     pDevice->GetDeviceCaps(&Caps);
 
     for (UINT i = 0; i < Caps.NumSimultaneousRTs; ++i) {
-        com_ptr<IDirect3DSurface9> pRenderTarget;
+        ComPtr<IDirect3DSurface9> pRenderTarget;
         hr = pDevice->GetRenderTarget(i, &pRenderTarget);
         if (FAILED(hr)) {
             continue;
@@ -503,7 +508,7 @@ dumpRenderTargets(StateWriter &writer,
 
         image::Image *image;
         struct StateWriter::ImageDesc imageDesc;
-        image = getRenderTargetImage(pDevice, pRenderTarget, imageDesc);
+        image = getRenderTargetImage(pDevice, pRenderTarget.Get(), imageDesc);
         if (image) {
             char label[64];
             _snprintf(label, sizeof label, "RENDER_TARGET_%u", i);
@@ -519,7 +524,7 @@ dumpRenderTargets(StateWriter &writer,
 static void
 dumpDepthStencil(StateWriter &writer,
                  IDirect3DDevice9 *pDevice,
-                 com_ptr<IDirect3DSurface9> &pDepthStencil,
+                 ComPtr<IDirect3DSurface9> &pDepthStencil,
                  D3DFORMAT format)
 {
     image::Image *image;
@@ -533,10 +538,10 @@ dumpDepthStencil(StateWriter &writer,
 
     if (Desc.Usage & D3DUSAGE_RENDERTARGET) {
         /* RESZ hack: depth has been uploaded to rendertarget */
-        image = getRenderTargetImage(pDevice, pDepthStencil, imageDesc);
+        image = getRenderTargetImage(pDevice, pDepthStencil.Get(), imageDesc);
         imageDesc.format = formatToString(format);
     } else {
-        image = getSurfaceImage(pDevice, pDepthStencil, imageDesc);
+        image = getSurfaceImage(pDevice, pDepthStencil.Get(), imageDesc);
     }
 
     if (image) {
@@ -561,7 +566,7 @@ isLockableFormat(D3DFORMAT fmt)
 static bool
 isRESZSupported(IDirect3DDevice9 *pDevice)
 {
-    com_ptr<IDirect3D9> pD3D9;
+    ComPtr<IDirect3D9> pD3D9;
     HRESULT hr;
 
     pDevice->GetDirect3D(&pD3D9);
@@ -574,12 +579,12 @@ isRESZSupported(IDirect3DDevice9 *pDevice)
 
 
 static HRESULT
-blitDepthRESZ(IDirect3DDevice9 *pDevice, com_ptr<IDirect3DTexture9> &pDestTex)
+blitDepthRESZ(IDirect3DDevice9 *pDevice, ComPtr<IDirect3DTexture9> &pDestTex)
 {
     D3DVECTOR vDummyPoint = {0.0f, 0.0f, 0.0f};
     HRESULT hr;
     DWORD oldZEnable, oldZWriteEnable, oldColorWriteEnable, oldPointSize;
-    com_ptr<IDirect3DBaseTexture9> pOldTex;
+    ComPtr<IDirect3DBaseTexture9> pOldTex;
 
     /* Store current state */
     pDevice->GetTexture(0, &pOldTex);
@@ -588,7 +593,7 @@ blitDepthRESZ(IDirect3DDevice9 *pDevice, com_ptr<IDirect3DTexture9> &pDestTex)
     pDevice->GetRenderState(D3DRS_COLORWRITEENABLE, &oldColorWriteEnable);
     pDevice->GetRenderState(D3DRS_POINTSIZE, &oldPointSize);
 
-    pDevice->SetTexture(0, pDestTex);
+    pDevice->SetTexture(0, pDestTex.Get());
 
     pDevice->SetRenderState(D3DRS_ZENABLE, FALSE);
     pDevice->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
@@ -607,14 +612,14 @@ blitDepthRESZ(IDirect3DDevice9 *pDevice, com_ptr<IDirect3DTexture9> &pDestTex)
 
     /* Restore state */
     pDevice->SetRenderState(D3DRS_POINTSIZE, oldPointSize);
-    pDevice->SetTexture(0, pOldTex);
+    pDevice->SetTexture(0, pOldTex.Get());
 
     return hr;
 }
 
 
 static HRESULT
-getTextureforDepthAsTexture(IDirect3DDevice9 *pDevice, int w, int h, com_ptr<IDirect3DTexture9> &pDestTex)
+getTextureforDepthAsTexture(IDirect3DDevice9 *pDevice, int w, int h, ComPtr<IDirect3DTexture9> &pDestTex)
 {
     HRESULT hr;
 
@@ -640,7 +645,7 @@ dumpFramebuffer(StateWriter &writer, IDirect3DDevice9 *pDevice)
 
     dumpRenderTargets(writer, pDevice);
 
-    com_ptr<IDirect3DSurface9> pDepthStencil;
+    ComPtr<IDirect3DSurface9> pDepthStencil;
     hr = pDevice->GetDepthStencilSurface(&pDepthStencil);
     if (SUCCEEDED(hr)) {
         D3DSURFACE_DESC Desc;
@@ -654,18 +659,18 @@ dumpFramebuffer(StateWriter &writer, IDirect3DDevice9 *pDevice)
              * 1. Copy to depth sampling format using RESZ hack.
              * 2. Blit to temporary rendertarget and dump it.
              */
-            com_ptr<IDirect3DTexture9> pTextureDepthSampler;
+            ComPtr<IDirect3DTexture9> pTextureDepthSampler;
 
             hr = getTextureforDepthAsTexture(pDevice, Desc.Width, Desc.Height, pTextureDepthSampler);
             if (SUCCEEDED(hr)) {
                 hr = blitDepthRESZ(pDevice, pTextureDepthSampler);
                 if (SUCCEEDED(hr)) {
-                    com_ptr<IDirect3DSurface9> pTempSurf;
+                    ComPtr<IDirect3DSurface9> pTempSurf;
 
                     hr = getLockableRenderTargetForDepth(pDevice, Desc.Width, Desc.Height, pTempSurf);
 
                     if (SUCCEEDED(hr)) {
-                        hr = blitTexturetoRendertarget(pDevice, pTextureDepthSampler, pTempSurf);
+                        hr = blitTexturetoRendertarget(pDevice, pTextureDepthSampler.Get(), pTempSurf.Get());
 
                         if (SUCCEEDED(hr)) {
                             dumpDepthStencil(writer, pDevice, pTempSurf, Desc.Format);

@@ -27,11 +27,15 @@
 #include <assert.h>
 #include <stdint.h>
 
+#include <wrl/client.h>
+
 #include "image.hpp"
 #include "state_writer.hpp"
-#include "com_ptr.hpp"
 #include "d3dimports.hpp"
 #include "d3dstate.hpp"
+
+
+using Microsoft::WRL::ComPtr;
 
 
 typedef enum _D3DFORMAT
@@ -149,14 +153,14 @@ image::Image *
 getRenderTargetImage(IDirect3DDevice7 *pDevice) {
     HRESULT hr;
 
-    com_ptr<IDirectDrawSurface7> pRenderTarget;
+    ComPtr<IDirectDrawSurface7> pRenderTarget;
     hr = pDevice->GetRenderTarget(&pRenderTarget);
     if (FAILED(hr)) {
         return NULL;
     }
     assert(pRenderTarget);
 
-    return getSurfaceImage(pDevice, pRenderTarget);
+    return getSurfaceImage(pDevice, pRenderTarget.Get());
 }
 
 
@@ -178,11 +182,11 @@ dumpFramebuffer(StateWriter &writer, IDirect3DDevice7 *pDevice)
     writer.beginMember("framebuffer");
     writer.beginObject();
 
-    com_ptr<IDirectDrawSurface7> pRenderTarget;
+    ComPtr<IDirectDrawSurface7> pRenderTarget;
     hr = pDevice->GetRenderTarget(&pRenderTarget);
     if (SUCCEEDED(hr) && pRenderTarget) {
         image::Image *image;
-        image = getSurfaceImage(pDevice, pRenderTarget);
+        image = getSurfaceImage(pDevice, pRenderTarget.Get());
         if (image) {
             writer.beginMember("RENDER_TARGET_0");
             writer.writeImage(image);
@@ -194,11 +198,11 @@ dumpFramebuffer(StateWriter &writer, IDirect3DDevice7 *pDevice)
         DDSCAPS2 ddsCaps;
         ZeroMemory(&ddsCaps, sizeof ddsCaps);
         ddsCaps.dwCaps = DDSCAPS_ZBUFFER;
-        com_ptr<IDirectDrawSurface7> pDepthStencil;
+        ComPtr<IDirectDrawSurface7> pDepthStencil;
         hr = pRenderTarget->GetAttachedSurface(&ddsCaps, &pDepthStencil);
         if (SUCCEEDED(hr) && pDepthStencil) {
             std::cerr << "found ZS!!\n";
-            image = getSurfaceImage(pDevice, pDepthStencil);
+            image = getSurfaceImage(pDevice, pDepthStencil.Get());
             if (image) {
                 writer.beginMember("DEPTH_STENCIL");
                 writer.writeImage(image);

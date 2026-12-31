@@ -31,11 +31,15 @@
 #include <sstream>
 #include <memory>
 
+#include <wrl/client.h>
+
 #include "state_writer.hpp"
-#include "com_ptr.hpp"
 #include "d3d9imports.hpp"
 #include "d3dshader.hpp"
 #include "d3dstate.hpp"
+
+
+using Microsoft::WRL::ComPtr;
 
 
 namespace d3dstate {
@@ -58,7 +62,7 @@ dumpShader(StateWriter &writer, const char *name, T *pShader) {
         std::unique_ptr<DWORD []> pData(new DWORD[SizeOfData / sizeof(DWORD)]);
         hr = pShader->GetFunction(pData.get(), &SizeOfData);
         if (SUCCEEDED(hr)) {
-            com_ptr<IDisassemblyBuffer> pDisassembly;
+            ComPtr<IDisassemblyBuffer> pDisassembly;
             hr = DisassembleShader(pData.get(), &pDisassembly);
             if (SUCCEEDED(hr)) {
                 writer.beginMember(name);
@@ -77,16 +81,16 @@ dumpShaders(StateWriter &writer, IDirect3DDevice9 *pDevice)
     HRESULT hr;
     writer.beginObject();
 
-    com_ptr<IDirect3DVertexShader9> pVertexShader;
+    ComPtr<IDirect3DVertexShader9> pVertexShader;
     hr = pDevice->GetVertexShader(&pVertexShader);
     if (SUCCEEDED(hr)) {
-        dumpShader<IDirect3DVertexShader9>(writer, "vertex", pVertexShader);
+        dumpShader<IDirect3DVertexShader9>(writer, "vertex", pVertexShader.Get());
     }
 
-    com_ptr<IDirect3DPixelShader9> pPixelShader;
+    ComPtr<IDirect3DPixelShader9> pPixelShader;
     hr = pDevice->GetPixelShader(&pPixelShader);
     if (SUCCEEDED(hr)) {
-        dumpShader<IDirect3DPixelShader9>(writer, "pixel", pPixelShader);
+        dumpShader<IDirect3DPixelShader9>(writer, "pixel", pPixelShader.Get());
     }
 
     writer.endObject();
@@ -309,10 +313,10 @@ dumpDevice(StateWriter &writer, IDirect3DDevice9 *pDevice)
 void
 dumpDevice(StateWriter &writer, IDirect3DSwapChain9 *pSwapChain)
 {
-    com_ptr<IDirect3DDevice9> pDevice;
+    ComPtr<IDirect3DDevice9> pDevice;
     HRESULT hr = pSwapChain->GetDevice(&pDevice);
     if (SUCCEEDED(hr)) {
-        dumpDevice(writer, pDevice);
+        dumpDevice(writer, pDevice.Get());
     }
 }
 

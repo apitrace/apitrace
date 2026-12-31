@@ -28,11 +28,15 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#include <wrl/client.h>
+
 #include "image.hpp"
 #include "state_writer.hpp"
-#include "com_ptr.hpp"
 #include "d3d8imports.hpp"
 #include "d3dstate.hpp"
+
+
+using Microsoft::WRL::ComPtr;
 
 
 namespace d3dstate {
@@ -96,19 +100,19 @@ getRenderTargetImage(IDirect3DDevice8 *pDevice,
         return NULL;
     }
 
-    com_ptr<IDirect3DSurface8> pStagingSurface;
+    ComPtr<IDirect3DSurface8> pStagingSurface;
     hr = pDevice->CreateImageSurface(Desc.Width, Desc.Height, Desc.Format, &pStagingSurface);
     if (FAILED(hr)) {
         return NULL;
     }
 
-    hr = pDevice->CopyRects(pRenderTarget, NULL, 0, pStagingSurface, NULL);
+    hr = pDevice->CopyRects(pRenderTarget, NULL, 0, pStagingSurface.Get(), NULL);
     if (FAILED(hr)) {
         std::cerr << "warning: GetRenderTargetData failed\n";
         return NULL;
     }
 
-    return getSurfaceImage(pDevice, pStagingSurface);
+    return getSurfaceImage(pDevice, pStagingSurface.Get());
 }
 
 
@@ -116,14 +120,14 @@ image::Image *
 getRenderTargetImage(IDirect3DDevice8 *pDevice) {
     HRESULT hr;
 
-    com_ptr<IDirect3DSurface8> pRenderTarget;
+    ComPtr<IDirect3DSurface8> pRenderTarget;
     hr = pDevice->GetRenderTarget(&pRenderTarget);
     if (FAILED(hr)) {
         return NULL;
     }
     assert(pRenderTarget);
 
-    return getRenderTargetImage(pDevice, pRenderTarget);
+    return getRenderTargetImage(pDevice, pRenderTarget.Get());
 }
 
 
@@ -139,7 +143,7 @@ getTextureImage(IDirect3DDevice8 *pDevice,
         return NULL;
     }
 
-    com_ptr<IDirect3DSurface8> pSurface;
+    ComPtr<IDirect3DSurface8> pSurface;
 
     D3DRESOURCETYPE Type = pTexture->GetType();
     switch (Type) {
@@ -165,10 +169,10 @@ getTextureImage(IDirect3DDevice8 *pDevice,
     if (Desc.Pool != D3DPOOL_DEFAULT ||
         Desc.Usage & D3DUSAGE_DYNAMIC) {
         // Lockable texture
-        return getSurfaceImage(pDevice, pSurface);
+        return getSurfaceImage(pDevice, pSurface.Get());
     } else if (Desc.Usage & D3DUSAGE_RENDERTARGET) {
         // Rendertarget texture
-        return getRenderTargetImage(pDevice, pSurface);
+        return getRenderTargetImage(pDevice, pSurface.Get());
     } else {
         // D3D constraints are such there is not much else that can be done.
         return NULL;
@@ -185,7 +189,7 @@ dumpTextures(StateWriter &writer, IDirect3DDevice8 *pDevice)
     writer.beginObject();
 
     for (DWORD Stage = 0; Stage < 8; ++Stage) {
-        com_ptr<IDirect3DBaseTexture8> pTexture;
+        ComPtr<IDirect3DBaseTexture8> pTexture;
         hr = pDevice->GetTexture(Stage, &pTexture);
         if (FAILED(hr)) {
             continue;
@@ -203,7 +207,7 @@ dumpTextures(StateWriter &writer, IDirect3DDevice8 *pDevice)
         for (DWORD Face = 0; Face < NumFaces; ++Face) {
             for (DWORD Level = 0; Level < NumLevels; ++Level) {
                 image::Image *image;
-                image = getTextureImage(pDevice, pTexture, static_cast<D3DCUBEMAP_FACES>(Face), Level);
+                image = getTextureImage(pDevice, pTexture.Get(), static_cast<D3DCUBEMAP_FACES>(Face), Level);
                 if (image) {
                     char label[128];
                     if (Type == D3DRTYPE_CUBETEXTURE) {
@@ -233,11 +237,11 @@ dumpFramebuffer(StateWriter &writer, IDirect3DDevice8 *pDevice)
     writer.beginMember("framebuffer");
     writer.beginObject();
 
-    com_ptr<IDirect3DSurface8> pRenderTarget;
+    ComPtr<IDirect3DSurface8> pRenderTarget;
     hr = pDevice->GetRenderTarget(&pRenderTarget);
     if (SUCCEEDED(hr) && pRenderTarget) {
         image::Image *image;
-        image = getRenderTargetImage(pDevice, pRenderTarget);
+        image = getRenderTargetImage(pDevice, pRenderTarget.Get());
         if (image) {
             writer.beginMember("RENDER_TARGET_0");
             writer.writeImage(image);
@@ -246,11 +250,11 @@ dumpFramebuffer(StateWriter &writer, IDirect3DDevice8 *pDevice)
         }
     }
 
-    com_ptr<IDirect3DSurface8> pDepthStencil;
+    ComPtr<IDirect3DSurface8> pDepthStencil;
     hr = pDevice->GetDepthStencilSurface(&pDepthStencil);
     if (SUCCEEDED(hr) && pDepthStencil) {
         image::Image *image;
-        image = getSurfaceImage(pDevice, pDepthStencil);
+        image = getSurfaceImage(pDevice, pDepthStencil.Get());
         if (image) {
             writer.beginMember("DEPTH_STENCIL");
             writer.writeImage(image);
