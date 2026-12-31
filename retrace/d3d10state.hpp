@@ -33,12 +33,16 @@
 #include <vector>
 #include <string>
 
+#include <wrl/client.h>
+
 #include "state_writer.hpp"
-#include "com_ptr.hpp"
 #include "d3dshader.hpp"
 #include "d3dstate.hpp"
 
 #include "d3d10imports.hpp"
+
+
+using Microsoft::WRL::ComPtr;
 
 
 namespace d3dstate {
@@ -92,7 +96,7 @@ dumpShader(StateWriter &writer, const char *name, T *pShader) {
         return;
     }
 
-    com_ptr<IDisassemblyBuffer> pDisassembly;
+    ComPtr<IDisassemblyBuffer> pDisassembly;
     HRESULT hr;
     hr = DisassembleShader(&ShaderBytecode[0], ShaderBytecode.size(), &pDisassembly);
     if (SUCCEEDED(hr)) {

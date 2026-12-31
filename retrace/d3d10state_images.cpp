@@ -30,14 +30,18 @@
 #include <iostream>
 #include <algorithm>
 
+#include <wrl/client.h>
+
 #include "os.hpp"
 #include "state_writer.hpp"
 #include "image.hpp"
-#include "com_ptr.hpp"
 #include "d3d10imports.hpp"
 #include "d3dstate.hpp"
 #include "d3d10state.hpp"
 #include "dxgistate.hpp"
+
+
+using Microsoft::WRL::ComPtr;
 
 
 namespace d3dstate {
@@ -294,7 +298,7 @@ getSubResourceImage(ID3D10Device *pDevice,
     ResolvedDesc.CPUAccessFlags = 0;
     ResolvedDesc.MiscFlags = 0;
 
-    com_ptr<ID3D10Resource> pResolvedResource;
+    ComPtr<ID3D10Resource> pResolvedResource;
     if (Desc.SampleDesc.Count == 1) {
         pResolvedResource = pResource;
     } else {
@@ -303,7 +307,7 @@ getSubResourceImage(ID3D10Device *pDevice,
             return NULL;
         }
 
-        pDevice->ResolveSubresource(pResolvedResource, 0, pResource, SubResource, Format);
+        pDevice->ResolveSubresource(pResolvedResource.Get(), 0, pResource, SubResource, Format);
         SubResource = 0;
     }
 
@@ -315,19 +319,19 @@ getSubResourceImage(ID3D10Device *pDevice,
     StagingDesc.Usage = D3D10_USAGE_STAGING;
     StagingDesc.CPUAccessFlags = D3D10_CPU_ACCESS_READ;
 
-    com_ptr<ID3D10Resource> pStagingResource;
+    ComPtr<ID3D10Resource> pStagingResource;
     hr = createResource(pDevice, &StagingDesc, &pStagingResource);
     if (FAILED(hr)) {
         return NULL;
     }
 
-    pDevice->CopySubresourceRegion(pStagingResource, 0, 0, 0, 0, pResolvedResource, SubResource, NULL);
+    pDevice->CopySubresourceRegion(pStagingResource.Get(), 0, 0, 0, 0, pResolvedResource.Get(), SubResource, NULL);
 
     /*
      * Map and read the subresource.
      */
 
-    hr = mapResource(pStagingResource, 0, D3D10_MAP_READ, 0, &MappedSubResource);
+    hr = mapResource(pStagingResource.Get(), 0, D3D10_MAP_READ, 0, &MappedSubResource);
     if (FAILED(hr)) {
         goto no_map;
     }
@@ -338,7 +342,7 @@ getSubResourceImage(ID3D10Device *pDevice,
                          StagingDesc.Width, StagingDesc.Height,
                          Desc.BindFlags & D3D10_BIND_DEPTH_STENCIL);
 
-    unmapResource(pStagingResource, 0);
+    unmapResource(pStagingResource.Get(), 0);
 
     if (image) {
         image->label = getObjectName(pResource);
@@ -362,12 +366,12 @@ dumpShaderResourceViewImage(StateWriter &writer,
         return;
     }
 
-    com_ptr<ID3D10Resource> pResource;
+    ComPtr<ID3D10Resource> pResource;
     pShaderResourceView->GetResource(&pResource);
     assert(pResource);
 
     D3D10_SHADER_RESOURCE_VIEW_DESC1 Desc;
-    com_ptr<ID3D10ShaderResourceView1> pShaderResourceView1;
+    ComPtr<ID3D10ShaderResourceView1> pShaderResourceView1;
     hr = pShaderResourceView->QueryInterface(IID_ID3D10ShaderResourceView1, (void **)&pShaderResourceView1);
     if (SUCCEEDED(hr)) {
         pShaderResourceView1->GetDesc1(&Desc);
@@ -426,7 +430,7 @@ dumpShaderResourceViewImage(StateWriter &writer,
     for (UINT ArraySlice = FirstArraySlice; ArraySlice < FirstArraySlice + ArraySize; ++ArraySlice) {
 
         image::Image *image;
-        image = getSubResourceImage(pDevice, pResource, Desc.Format, ArraySlice, MipSlice);
+        image = getSubResourceImage(pDevice, pResource.Get(), Desc.Format, ArraySlice, MipSlice);
         if (image) {
             char label[64];
             _snprintf(label, sizeof label,
@@ -454,7 +458,7 @@ getRenderTargetViewImage(ID3D10Device *pDevice,
         return NULL;
     }
 
-    com_ptr<ID3D10Resource> pResource;
+    ComPtr<ID3D10Resource> pResource;
     pRenderTargetView->GetResource(&pResource);
     assert(pResource);
 
@@ -498,7 +502,7 @@ getRenderTargetViewImage(ID3D10Device *pDevice,
         return NULL;
     }
 
-    return getSubResourceImage(pDevice, pResource, Desc.Format, 0, MipSlice);
+    return getSubResourceImage(pDevice, pResource.Get(), Desc.Format, 0, MipSlice);
 }
 
 
@@ -511,7 +515,7 @@ getDepthStencilViewImage(ID3D10Device *pDevice,
         return NULL;
     }
 
-    com_ptr<ID3D10Resource> pResource;
+    ComPtr<ID3D10Resource> pResource;
     pDepthStencilView->GetResource(&pResource);
     assert(pResource);
 
@@ -549,7 +553,7 @@ getDepthStencilViewImage(ID3D10Device *pDevice,
         return NULL;
     }
 
-    return getSubResourceImage(pDevice, pResource, Desc.Format, 0, MipSlice);
+    return getSubResourceImage(pDevice, pResource.Get(), Desc.Format, 0, MipSlice);
 }
 
 
@@ -595,12 +599,12 @@ dumpTextures(StateWriter &writer, ID3D10Device *pDevice)
 image::Image *
 getRenderTargetImage(ID3D10Device *pDevice,
                      DXGI_FORMAT *dxgiFormat) {
-    com_ptr<ID3D10RenderTargetView> pRenderTargetView;
+    ComPtr<ID3D10RenderTargetView> pRenderTargetView;
     pDevice->OMGetRenderTargets(1, &pRenderTargetView, NULL);
 
     image::Image *image = NULL;
     if (pRenderTargetView) {
-        image = getRenderTargetViewImage(pDevice, pRenderTargetView, dxgiFormat);
+        image = getRenderTargetViewImage(pDevice, pRenderTargetView.Get(), dxgiFormat);
     }
 
     return image;

@@ -28,9 +28,10 @@
 
 #include <iostream>
 
+#include <wrl/client.h>
+
 #include "image.hpp"
 #include "state_writer.hpp"
-#include "com_ptr.hpp"
 
 #include "dxgistate.hpp"
 #include "d3d10state.hpp"
@@ -40,6 +41,9 @@
 #include "d3dstate.hpp"
 
 #include "DirectXTex.h"
+
+
+using Microsoft::WRL::ComPtr;
 
 
 namespace d3dstate {
@@ -368,13 +372,13 @@ getRenderTargetImage(IDXGISwapChain *pSwapChain)
      * regardless of the interface asked for, so the D3D11 paths below would
      * otherwise claim a D3D12 swapchain and then fail to read it.
      */
-    com_ptr<ID3D12Device> pD3D12Device;
+    ComPtr<ID3D12Device> pD3D12Device;
     hr = pSwapChain->GetDevice(IID_ID3D12Device, (void **)&pD3D12Device);
     if (SUCCEEDED(hr)) {
-        return getRenderTargetImage(pSwapChain, pD3D12Device);
+        return getRenderTargetImage(pSwapChain, pD3D12Device.Get());
     }
 
-    com_ptr<ID3D11Device1> pD3D11Device1;
+    ComPtr<ID3D11Device1> pD3D11Device1;
     hr = pSwapChain->GetDevice(IID_ID3D11Device1, (void **)&pD3D11Device1);
     if (SUCCEEDED(hr)) {
         /*
@@ -390,14 +394,14 @@ getRenderTargetImage(IDXGISwapChain *pSwapChain)
          * - https://msdn.microsoft.com/en-us/library/windows/desktop/hh404583.aspx
          * - https://social.msdn.microsoft.com/Forums/en-US/c482bcec-b094-4df0-9253-9c496b115beb/d3d11-runtime-assertion-when-using-graphics-debugger-and-other-applications-may-be-intercepting?forum=wingameswithdirectx
          */
-        com_ptr<ID3D11Resource> pD3D11Resource;
+        ComPtr<ID3D11Resource> pD3D11Resource;
         hr = pSwapChain->GetBuffer(0, IID_ID3D11Resource, (void **)&pD3D11Resource);
         assert(SUCCEEDED(hr));
         if (FAILED(hr)) {
             return NULL;
         }
 
-        com_ptr<ID3D11DeviceContext1> pD3D11DeviceContext;
+        ComPtr<ID3D11DeviceContext1> pD3D11DeviceContext;
         pD3D11Device1->GetImmediateContext1(&pD3D11DeviceContext);
 
         UINT Flags = 0;
@@ -407,48 +411,48 @@ getRenderTargetImage(IDXGISwapChain *pSwapChain)
         }
         D3D_FEATURE_LEVEL FeatureLevel = pD3D11Device1->GetFeatureLevel();
 
-        com_ptr<ID3DDeviceContextState> pState;
+        ComPtr<ID3DDeviceContextState> pState;
         hr = pD3D11Device1->CreateDeviceContextState(Flags, &FeatureLevel, 1, D3D11_SDK_VERSION, IID_ID3D11Device1, NULL, &pState);
         if (SUCCEEDED(hr)) {
-            com_ptr<ID3DDeviceContextState> pPreviousState;
-            pD3D11DeviceContext->SwapDeviceContextState(pState, &pPreviousState);
+            ComPtr<ID3DDeviceContextState> pPreviousState;
+            pD3D11DeviceContext->SwapDeviceContextState(pState.Get(), &pPreviousState);
 
             image::Image *image;
-            image = getSubResourceImage(pD3D11DeviceContext, pD3D11Resource, Format, 0, 0);
+            image = getSubResourceImage(pD3D11DeviceContext.Get(), pD3D11Resource.Get(), Format, 0, 0);
 
-            pD3D11DeviceContext->SwapDeviceContextState(pPreviousState, NULL);
+            pD3D11DeviceContext->SwapDeviceContextState(pPreviousState.Get(), NULL);
 
             return image;
         }
     }
 
-    com_ptr<ID3D11Device> pD3D11Device;
+    ComPtr<ID3D11Device> pD3D11Device;
     hr = pSwapChain->GetDevice(IID_ID3D11Device, (void **)&pD3D11Device);
     if (SUCCEEDED(hr)) {
-        com_ptr<ID3D11Resource> pD3D11Resource;
+        ComPtr<ID3D11Resource> pD3D11Resource;
         hr = pSwapChain->GetBuffer(0, IID_ID3D11Resource, (void **)&pD3D11Resource);
         assert(SUCCEEDED(hr));
         if (FAILED(hr)) {
             return NULL;
         }
 
-        com_ptr<ID3D11DeviceContext> pD3D11DeviceContext;
+        ComPtr<ID3D11DeviceContext> pD3D11DeviceContext;
         pD3D11Device->GetImmediateContext(&pD3D11DeviceContext);
 
-        return getSubResourceImage(pD3D11DeviceContext, pD3D11Resource, Format, 0, 0);
+        return getSubResourceImage(pD3D11DeviceContext.Get(), pD3D11Resource.Get(), Format, 0, 0);
     }
 
-    com_ptr<ID3D10Device> pD3D10Device;
+    ComPtr<ID3D10Device> pD3D10Device;
     hr = pSwapChain->GetDevice(IID_ID3D10Device, (void **)&pD3D10Device);
     if (SUCCEEDED(hr)) {
-        com_ptr<ID3D10Resource> pD3D10Resource;
+        ComPtr<ID3D10Resource> pD3D10Resource;
         hr = pSwapChain->GetBuffer(0, IID_ID3D10Resource, (void **)&pD3D10Resource);
         assert(SUCCEEDED(hr));
         if (FAILED(hr)) {
             return NULL;
         }
 
-        return getSubResourceImage(pD3D10Device, pD3D10Resource, Format, 0, 0);
+        return getSubResourceImage(pD3D10Device.Get(), pD3D10Resource.Get(), Format, 0, 0);
     }
 
     return NULL;
@@ -462,26 +466,26 @@ dumpDevice(StateWriter &writer, IDXGISwapChain *pSwapChain)
 
     if (pSwapChain) {
         // As in getRenderTargetImage above, D3D12 must be probed first.
-        com_ptr<ID3D12Device> pD3D12Device;
+        ComPtr<ID3D12Device> pD3D12Device;
         hr = pSwapChain->GetDevice(IID_ID3D12Device, (void **)&pD3D12Device);
         if (SUCCEEDED(hr)) {
-            dumpDevice(writer, pSwapChain, pD3D12Device);
+            dumpDevice(writer, pSwapChain, pD3D12Device.Get());
             return;
         }
 
-        com_ptr<ID3D10Device> pD3D10Device;
+        ComPtr<ID3D10Device> pD3D10Device;
         hr = pSwapChain->GetDevice(IID_ID3D10Device, (void **)&pD3D10Device);
         if (SUCCEEDED(hr)) {
-             dumpDevice(writer, pD3D10Device);
+             dumpDevice(writer, pD3D10Device.Get());
              return;
         }
 
-        com_ptr<ID3D11Device> pD3D11Device;
+        ComPtr<ID3D11Device> pD3D11Device;
         hr = pSwapChain->GetDevice(IID_ID3D11Device, (void **)&pD3D11Device);
         if (SUCCEEDED(hr)) {
-            com_ptr<ID3D11DeviceContext> pD3D11DeviceContext;
+            ComPtr<ID3D11DeviceContext> pD3D11DeviceContext;
             pD3D11Device->GetImmediateContext(&pD3D11DeviceContext);
-            dumpDevice(writer, pD3D11DeviceContext);
+            dumpDevice(writer, pD3D11DeviceContext.Get());
             return;
         }
     }

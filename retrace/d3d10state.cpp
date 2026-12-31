@@ -28,10 +28,14 @@
 
 #include <iostream>
 
-#include "com_ptr.hpp"
+#include <wrl/client.h>
+
 #include "d3d10imports.hpp"
 #include "d3d10state.hpp"
 #include "dxgistate_so.hpp"
+
+
+using Microsoft::WRL::ComPtr;
 
 
 namespace d3dstate {
@@ -44,11 +48,11 @@ GUID_D3DSTATE = {0x7D71CAC9,0x7F58,0x432C,{0xA9,0x75,0xA1,0x9F,0xCF,0xCE,0xFD,0x
 static void
 dumpRasterizerState(StateWriter &writer, ID3D10Device *pDevice)
 {
-    com_ptr<ID3D10RasterizerState> pRasterizerState;
+    ComPtr<ID3D10RasterizerState> pRasterizerState;
 
     pDevice->RSGetState(&pRasterizerState);
     writer.beginMember("RasterizerState");
-    dumpStateObjectDesc(writer, pRasterizerState);
+    dumpStateObjectDesc(writer, pRasterizerState.Get());
     writer.endMember(); // RasterizerState
 }
 
@@ -56,14 +60,14 @@ dumpRasterizerState(StateWriter &writer, ID3D10Device *pDevice)
 static void
 dumpBlendState(StateWriter &writer, ID3D10Device *pDevice)
 {
-    com_ptr<ID3D10BlendState> pBlendState;
+    ComPtr<ID3D10BlendState> pBlendState;
     FLOAT BlendFactor[4];
     UINT SampleMask;
 
     pDevice->OMGetBlendState(&pBlendState, BlendFactor, &SampleMask);
 
     writer.beginMember("BlendState");
-    dumpStateObjectDesc(writer, pBlendState);
+    dumpStateObjectDesc(writer, pBlendState.Get());
     writer.endMember(); // BlendState
 
     writer.beginMember("BlendFactor");
@@ -82,12 +86,12 @@ dumpBlendState(StateWriter &writer, ID3D10Device *pDevice)
 static void
 dumpDepthStencilState(StateWriter &writer, ID3D10Device *pDevice)
 {
-    com_ptr<ID3D10DepthStencilState> pDepthStencilState;
+    ComPtr<ID3D10DepthStencilState> pDepthStencilState;
     UINT stencilRef;
 
     pDevice->OMGetDepthStencilState(&pDepthStencilState, &stencilRef);
     writer.beginMember("DepthStencilState");
-    dumpStateObjectDesc(writer, pDepthStencilState);
+    dumpStateObjectDesc(writer, pDepthStencilState.Get());
     writer.endMember(); // DepthStencilState
     writer.writeIntMember("StencilRef", stencilRef);
 }
@@ -155,22 +159,22 @@ dumpShaders(StateWriter &writer, ID3D10Device *pDevice)
     writer.beginMember("shaders");
     writer.beginObject();
 
-    com_ptr<ID3D10VertexShader> pVertexShader;
+    ComPtr<ID3D10VertexShader> pVertexShader;
     pDevice->VSGetShader(&pVertexShader);
     if (pVertexShader) {
-        dumpShader<ID3D10DeviceChild>(writer, "VS", pVertexShader);
+        dumpShader<ID3D10DeviceChild>(writer, "VS", pVertexShader.Get());
     }
 
-    com_ptr<ID3D10GeometryShader> pGeometryShader;
+    ComPtr<ID3D10GeometryShader> pGeometryShader;
     pDevice->GSGetShader(&pGeometryShader);
     if (pGeometryShader) {
-        dumpShader<ID3D10DeviceChild>(writer, "GS", pGeometryShader);
+        dumpShader<ID3D10DeviceChild>(writer, "GS", pGeometryShader.Get());
     }
 
-    com_ptr<ID3D10PixelShader> pPixelShader;
+    ComPtr<ID3D10PixelShader> pPixelShader;
     pDevice->PSGetShader(&pPixelShader);
     if (pPixelShader) {
-        dumpShader<ID3D10DeviceChild>(writer, "PS", pPixelShader);
+        dumpShader<ID3D10DeviceChild>(writer, "PS", pPixelShader.Get());
     }
 
     writer.endObject();

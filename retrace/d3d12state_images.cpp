@@ -29,13 +29,17 @@
 
 #include <algorithm>
 
+#include <wrl/client.h>
+
 #include "os.hpp"
 #include "image.hpp"
 #include "state_writer.hpp"
-#include "com_ptr.hpp"
 #include "d3d12imports.hpp"
 #include "dxgistate.hpp"
 #include "d3dstate.hpp"
+
+
+using Microsoft::WRL::ComPtr;
 
 
 namespace d3dstate {
@@ -82,7 +86,7 @@ notifyPresent(IDXGISwapChain *pSwapChain)
         return;
     }
 
-    com_ptr<IDXGISwapChain3> pSwapChain3;
+    ComPtr<IDXGISwapChain3> pSwapChain3;
     if (SUCCEEDED(pSwapChain->QueryInterface(IID_IDXGISwapChain3, (void **)&pSwapChain3))) {
         g_PresentBackBufferIndex = pSwapChain3->GetCurrentBackBufferIndex();
         g_HavePresentBackBufferIndex = true;
@@ -99,13 +103,13 @@ executeAndWait(ID3D12CommandQueue *pCommandQueue, ID3D12GraphicsCommandList *pCo
 {
     HRESULT hr;
 
-    com_ptr<ID3D12Device> pDevice;
+    ComPtr<ID3D12Device> pDevice;
     hr = pCommandQueue->GetDevice(IID_ID3D12Device, (void **)&pDevice);
     if (FAILED(hr)) {
         return false;
     }
 
-    com_ptr<ID3D12Fence> pFence;
+    ComPtr<ID3D12Fence> pFence;
     hr = pDevice->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_ID3D12Fence, (void **)&pFence);
     if (FAILED(hr)) {
         return false;
@@ -114,7 +118,7 @@ executeAndWait(ID3D12CommandQueue *pCommandQueue, ID3D12GraphicsCommandList *pCo
     ID3D12CommandList *pCommandLists[] = { pCommandList };
     pCommandQueue->ExecuteCommandLists(1, pCommandLists);
 
-    hr = pCommandQueue->Signal(pFence, 1);
+    hr = pCommandQueue->Signal(pFence.Get(), 1);
     if (FAILED(hr)) {
         return false;
     }
@@ -181,7 +185,7 @@ getSubResourceImage(ID3D12Device *pDevice,
     BufferDesc.SampleDesc.Count = 1;
     BufferDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
 
-    com_ptr<ID3D12Resource> pStagingResource;
+    ComPtr<ID3D12Resource> pStagingResource;
     hr = pDevice->CreateCommittedResource(&HeapProperties, D3D12_HEAP_FLAG_NONE,
                                           &BufferDesc, D3D12_RESOURCE_STATE_COPY_DEST,
                                           nullptr, IID_ID3D12Resource,
@@ -190,7 +194,7 @@ getSubResourceImage(ID3D12Device *pDevice,
         return nullptr;
     }
 
-    com_ptr<ID3D12CommandAllocator> pCommandAllocator;
+    ComPtr<ID3D12CommandAllocator> pCommandAllocator;
     hr = pDevice->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT,
                                          IID_ID3D12CommandAllocator,
                                          (void **)&pCommandAllocator);
@@ -198,9 +202,9 @@ getSubResourceImage(ID3D12Device *pDevice,
         return nullptr;
     }
 
-    com_ptr<ID3D12GraphicsCommandList> pCommandList;
+    ComPtr<ID3D12GraphicsCommandList> pCommandList;
     hr = pDevice->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT,
-                                    pCommandAllocator, nullptr,
+                                    pCommandAllocator.Get(), nullptr,
                                     IID_ID3D12GraphicsCommandList,
                                     (void **)&pCommandList);
     if (FAILED(hr)) {
@@ -220,7 +224,7 @@ getSubResourceImage(ID3D12Device *pDevice,
     }
 
     D3D12_TEXTURE_COPY_LOCATION DstLocation = {};
-    DstLocation.pResource = pStagingResource;
+    DstLocation.pResource = pStagingResource.Get();
     DstLocation.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
     DstLocation.PlacedFootprint = Footprint;
 
@@ -241,7 +245,7 @@ getSubResourceImage(ID3D12Device *pDevice,
         return nullptr;
     }
 
-    if (!executeAndWait(pCommandQueue, pCommandList)) {
+    if (!executeAndWait(pCommandQueue, pCommandList.Get())) {
         return nullptr;
     }
 
@@ -284,13 +288,13 @@ getRenderTargetImage(IDXGISwapChain *pSwapChain, ID3D12Device *pDevice)
     if (g_HavePresentBackBufferIndex) {
         BufferIndex = g_PresentBackBufferIndex;
     } else {
-        com_ptr<IDXGISwapChain3> pSwapChain3;
+        ComPtr<IDXGISwapChain3> pSwapChain3;
         if (SUCCEEDED(pSwapChain->QueryInterface(IID_IDXGISwapChain3, (void **)&pSwapChain3))) {
             BufferIndex = pSwapChain3->GetCurrentBackBufferIndex();
         }
     }
 
-    com_ptr<ID3D12Resource> pResource;
+    ComPtr<ID3D12Resource> pResource;
     hr = pSwapChain->GetBuffer(BufferIndex, IID_ID3D12Resource, (void **)&pResource);
     if (FAILED(hr)) {
         return nullptr;
@@ -300,7 +304,7 @@ getRenderTargetImage(IDXGISwapChain *pSwapChain, ID3D12Device *pDevice)
      * A back buffer must be in the PRESENT (ie. COMMON) state for Present to
      * be legal, which is where we are.
      */
-    return getSubResourceImage(pDevice, g_pLastCommandQueue, pResource, 0,
+    return getSubResourceImage(pDevice, g_pLastCommandQueue, pResource.Get(), 0,
                                D3D12_RESOURCE_STATE_PRESENT);
 }
 

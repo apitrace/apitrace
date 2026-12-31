@@ -29,7 +29,6 @@
 #include "d3d10imports.hpp"
 #include "d3d11imports.hpp"
 #include "state_writer.hpp"
-#include "com_ptr.hpp"
 
 
 // Template to extract the type of ID3D*::GetDesc methods
@@ -56,13 +55,6 @@ dumpStateObjectDesc(StateWriter &writer, Interface *pObj)
     } else {
         writer.writeNull();
     }
-}
-
-template< typename Interface >
-static inline void
-dumpStateObjectDesc(StateWriter &writer, com_ptr<Interface> & pObj)
-{
-    dumpStateObjectDesc(writer, static_cast<Interface *>(pObj));
 }
 
 

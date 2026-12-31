@@ -29,11 +29,15 @@
 #include <iostream>
 #include <type_traits>
 
-#include "com_ptr.hpp"
+#include <wrl/client.h>
+
 #include "d3d11imports.hpp"
 #include "d3d10state.hpp"
 #include "dxgistate_so.hpp"
 #include "dxgistate.hpp"
+
+
+using Microsoft::WRL::ComPtr;
 
 
 namespace d3dstate {
@@ -46,11 +50,11 @@ static_assert( std::is_same< ExtractDescType< decltype( &ID3D11BlendState::GetDe
 static void
 dumpRasterizerState(StateWriter &writer, ID3D11DeviceContext *pDeviceContext)
 {
-    com_ptr<ID3D11RasterizerState> pRasterizerState;
+    ComPtr<ID3D11RasterizerState> pRasterizerState;
 
     pDeviceContext->RSGetState(&pRasterizerState);
     writer.beginMember("RasterizerState");
-    dumpStateObjectDesc(writer, pRasterizerState);
+    dumpStateObjectDesc(writer, pRasterizerState.Get());
     writer.endMember(); // RasterizerState
 }
 
@@ -58,14 +62,14 @@ dumpRasterizerState(StateWriter &writer, ID3D11DeviceContext *pDeviceContext)
 static void
 dumpBlendState(StateWriter &writer, ID3D11DeviceContext *pDeviceContext)
 {
-    com_ptr<ID3D11BlendState> pBlendState;
+    ComPtr<ID3D11BlendState> pBlendState;
     FLOAT BlendFactor[4];
     UINT SampleMask;
 
     pDeviceContext->OMGetBlendState(&pBlendState, BlendFactor, &SampleMask);
 
     writer.beginMember("BlendState");
-    dumpStateObjectDesc(writer, pBlendState);
+    dumpStateObjectDesc(writer, pBlendState.Get());
     writer.endMember(); // BlendState
 
     writer.beginMember("BlendFactor");
@@ -84,12 +88,12 @@ dumpBlendState(StateWriter &writer, ID3D11DeviceContext *pDeviceContext)
 static void
 dumpDepthStencilState(StateWriter &writer, ID3D11DeviceContext *pDeviceContext)
 {
-    com_ptr<ID3D11DepthStencilState> pDepthStencilState;
+    ComPtr<ID3D11DepthStencilState> pDepthStencilState;
     UINT stencilRef;
 
     pDeviceContext->OMGetDepthStencilState(&pDepthStencilState, &stencilRef);
     writer.beginMember("DepthStencilState");
-    dumpStateObjectDesc(writer, pDepthStencilState);
+    dumpStateObjectDesc(writer, pDepthStencilState.Get());
     writer.endMember(); // DepthStencilState
     writer.writeIntMember("StencilRef", stencilRef);
 }
@@ -175,40 +179,40 @@ dumpShaders(StateWriter &writer, ID3D11DeviceContext *pDeviceContext)
     writer.beginMember("shaders");
     writer.beginObject();
 
-    com_ptr<ID3D11VertexShader> pVertexShader;
+    ComPtr<ID3D11VertexShader> pVertexShader;
     pDeviceContext->VSGetShader(&pVertexShader, NULL, NULL);
     if (pVertexShader) {
-        dumpShader<ID3D11DeviceChild>(writer, "VS", pVertexShader);
+        dumpShader<ID3D11DeviceChild>(writer, "VS", pVertexShader.Get());
     }
 
-    com_ptr<ID3D11HullShader> pHullShader;
+    ComPtr<ID3D11HullShader> pHullShader;
     pDeviceContext->HSGetShader(&pHullShader, NULL, NULL);
     if (pHullShader) {
-        dumpShader<ID3D11DeviceChild>(writer, "HS", pHullShader);
+        dumpShader<ID3D11DeviceChild>(writer, "HS", pHullShader.Get());
     }
 
-    com_ptr<ID3D11DomainShader> pDomainShader;
+    ComPtr<ID3D11DomainShader> pDomainShader;
     pDeviceContext->DSGetShader(&pDomainShader, NULL, NULL);
     if (pDomainShader) {
-        dumpShader<ID3D11DeviceChild>(writer, "DS", pDomainShader);
+        dumpShader<ID3D11DeviceChild>(writer, "DS", pDomainShader.Get());
     }
 
-    com_ptr<ID3D11GeometryShader> pGeometryShader;
+    ComPtr<ID3D11GeometryShader> pGeometryShader;
     pDeviceContext->GSGetShader(&pGeometryShader, NULL, NULL);
     if (pGeometryShader) {
-        dumpShader<ID3D11DeviceChild>(writer, "GS", pGeometryShader);
+        dumpShader<ID3D11DeviceChild>(writer, "GS", pGeometryShader.Get());
     }
 
-    com_ptr<ID3D11PixelShader> pPixelShader;
+    ComPtr<ID3D11PixelShader> pPixelShader;
     pDeviceContext->PSGetShader(&pPixelShader, NULL, NULL);
     if (pPixelShader) {
-        dumpShader<ID3D11DeviceChild>(writer, "PS", pPixelShader);
+        dumpShader<ID3D11DeviceChild>(writer, "PS", pPixelShader.Get());
     }
 
-    com_ptr<ID3D11ComputeShader> pComputeShader;
+    ComPtr<ID3D11ComputeShader> pComputeShader;
     pDeviceContext->CSGetShader(&pComputeShader, NULL, NULL);
     if (pComputeShader) {
-        dumpShader<ID3D11DeviceChild>(writer, "CS", pComputeShader);
+        dumpShader<ID3D11DeviceChild>(writer, "CS", pComputeShader.Get());
     }
 
     writer.endObject();

@@ -30,14 +30,18 @@
 #include <iostream>
 #include <algorithm>
 
+#include <wrl/client.h>
+
 #include "os.hpp"
 #include "state_writer.hpp"
 #include "image.hpp"
-#include "com_ptr.hpp"
 #include "d3d11imports.hpp"
 #include "d3d11state.hpp"
 #include "d3d10state.hpp"
 #include "dxgistate.hpp"
+
+
+using Microsoft::WRL::ComPtr;
 
 
 namespace d3dstate {
@@ -228,7 +232,7 @@ getSubResourceImage(ID3D11DeviceContext *pDeviceContext,
 
     assert(pDeviceContext->GetType() != D3D11_DEVICE_CONTEXT_DEFERRED);
 
-    com_ptr<ID3D11Device> pDevice;
+    ComPtr<ID3D11Device> pDevice;
     pDeviceContext->GetDevice(&pDevice);
 
     ResourceDesc Desc;
@@ -256,16 +260,16 @@ getSubResourceImage(ID3D11DeviceContext *pDeviceContext,
     ResolvedDesc.CPUAccessFlags = 0;
     ResolvedDesc.MiscFlags = 0;
 
-    com_ptr<ID3D11Resource> pResolvedResource;
+    ComPtr<ID3D11Resource> pResolvedResource;
     if (Desc.SampleDesc.Count == 1) {
         pResolvedResource = pResource;
     } else {
-        hr = createResource(pDevice, &ResolvedDesc, &pResolvedResource);
+        hr = createResource(pDevice.Get(), &ResolvedDesc, &pResolvedResource);
         if (FAILED(hr)) {
             return NULL;
         }
 
-        pDeviceContext->ResolveSubresource(pResolvedResource, 0, pResource, SubResource, Format);
+        pDeviceContext->ResolveSubresource(pResolvedResource.Get(), 0, pResource, SubResource, Format);
         SubResource = 0;
     }
 
@@ -277,19 +281,19 @@ getSubResourceImage(ID3D11DeviceContext *pDeviceContext,
     StagingDesc.Usage = D3D11_USAGE_STAGING;
     StagingDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
 
-    com_ptr<ID3D11Resource> pStagingResource;
-    hr = createResource(pDevice, &StagingDesc, &pStagingResource);
+    ComPtr<ID3D11Resource> pStagingResource;
+    hr = createResource(pDevice.Get(), &StagingDesc, &pStagingResource);
     if (FAILED(hr)) {
         return NULL;
     }
 
-    pDeviceContext->CopySubresourceRegion(pStagingResource, 0, 0, 0, 0, pResolvedResource, SubResource, NULL);
+    pDeviceContext->CopySubresourceRegion(pStagingResource.Get(), 0, 0, 0, 0, pResolvedResource.Get(), SubResource, NULL);
 
     /*
      * Map and read the subresource.
      */
 
-    hr = pDeviceContext->Map(pStagingResource, 0, D3D11_MAP_READ, 0, &MappedSubResource);
+    hr = pDeviceContext->Map(pStagingResource.Get(), 0, D3D11_MAP_READ, 0, &MappedSubResource);
     if (FAILED(hr)) {
         return nullptr;
     }
@@ -321,7 +325,7 @@ getSubResourceImage(ID3D11DeviceContext *pDeviceContext,
                          Width, Height,
                          Desc.BindFlags & D3D11_BIND_DEPTH_STENCIL);
 
-    pDeviceContext->Unmap(pStagingResource, 0);
+    pDeviceContext->Unmap(pStagingResource.Get(), 0);
 
     if (image) {
         image->label = getObjectName(pResource);
@@ -342,7 +346,7 @@ dumpShaderResourceViewImage(StateWriter &writer,
         return;
     }
 
-    com_ptr<ID3D11Resource> pResource;
+    ComPtr<ID3D11Resource> pResource;
     pShaderResourceView->GetResource(&pResource);
     assert(pResource);
 
@@ -409,7 +413,7 @@ dumpShaderResourceViewImage(StateWriter &writer,
     for (UINT ArraySlice = FirstArraySlice; ArraySlice < FirstArraySlice + ArraySize; ++ArraySlice) {
 
         image::Image *image;
-        image = getSubResourceImage(pDevice, pResource, Desc.Format, ArraySlice, MipSlice, NumElements);
+        image = getSubResourceImage(pDevice, pResource.Get(), Desc.Format, ArraySlice, MipSlice, NumElements);
         if (image) {
             char label[64];
             _snprintf(label, sizeof label,
@@ -437,7 +441,7 @@ getRenderTargetViewImage(ID3D11DeviceContext *pDevice,
         return NULL;
     }
 
-    com_ptr<ID3D11Resource> pResource;
+    ComPtr<ID3D11Resource> pResource;
     pRenderTargetView->GetResource(&pResource);
     assert(pResource);
 
@@ -481,7 +485,7 @@ getRenderTargetViewImage(ID3D11DeviceContext *pDevice,
         return NULL;
     }
 
-    return getSubResourceImage(pDevice, pResource, Desc.Format, 0, MipSlice);
+    return getSubResourceImage(pDevice, pResource.Get(), Desc.Format, 0, MipSlice);
 }
 
 
@@ -494,7 +498,7 @@ getDepthStencilViewImage(ID3D11DeviceContext *pDevice,
         return NULL;
     }
 
-    com_ptr<ID3D11Resource> pResource;
+    ComPtr<ID3D11Resource> pResource;
     pDepthStencilView->GetResource(&pResource);
     assert(pResource);
 
@@ -532,7 +536,7 @@ getDepthStencilViewImage(ID3D11DeviceContext *pDevice,
         return NULL;
     }
 
-    return getSubResourceImage(pDevice, pResource, Desc.Format, 0, MipSlice);
+    return getSubResourceImage(pDevice, pResource.Get(), Desc.Format, 0, MipSlice);
 }
 
 
@@ -545,7 +549,7 @@ getUnorderedAccessViewImage(ID3D11DeviceContext *pDevice,
         return nullptr;
     }
 
-    com_ptr<ID3D11Resource> pResource;
+    ComPtr<ID3D11Resource> pResource;
     pUAView->GetResource(&pResource);
     assert(pResource);
 
@@ -589,7 +593,7 @@ getUnorderedAccessViewImage(ID3D11DeviceContext *pDevice,
         return nullptr;
     }
 
-    return getSubResourceImage(pDevice, pResource, Desc.Format, 0, MipSlice, NumElements);
+    return getSubResourceImage(pDevice, pResource.Get(), Desc.Format, 0, MipSlice, NumElements);
 }
 
 
@@ -651,11 +655,11 @@ getRenderTargetImage(ID3D11DeviceContext *pDevice,
     image::Image *image = nullptr;
 
     if (pDevice->GetType() != D3D11_DEVICE_CONTEXT_DEFERRED) {
-        com_ptr<ID3D11RenderTargetView> pRenderTargetView;
+        ComPtr<ID3D11RenderTargetView> pRenderTargetView;
         pDevice->OMGetRenderTargets(1, &pRenderTargetView, nullptr);
 
         if (pRenderTargetView) {
-            image = getRenderTargetViewImage(pDevice, pRenderTargetView, dxgiFormat);
+            image = getRenderTargetViewImage(pDevice, pRenderTargetView.Get(), dxgiFormat);
         }
     }
 
