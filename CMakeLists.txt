@@ -180,6 +180,26 @@ find_package (Python3 REQUIRED COMPONENTS Interpreter)
 
 find_package (Threads)
 
+# 64-bit atomics need libatomic on some 32-bit architectures
+set (ATOMIC_TEST_SOURCE "
+    #include <atomic>
+    #include <cstdint>
+    int main(int argc, char **argv) {
+        std::atomic<uint64_t> a(argc);
+        a = a + 1;
+        return a.load() == 0;
+    }
+")
+check_cxx_source_compiles ("${ATOMIC_TEST_SOURCE}" HAVE_CXX_ATOMICS64_WITHOUT_LIB)
+if (NOT HAVE_CXX_ATOMICS64_WITHOUT_LIB)
+    set (CMAKE_REQUIRED_LIBRARIES atomic)
+    check_cxx_source_compiles ("${ATOMIC_TEST_SOURCE}" HAVE_CXX_ATOMICS64_WITH_LIB)
+    unset (CMAKE_REQUIRED_LIBRARIES)
+    if (HAVE_CXX_ATOMICS64_WITH_LIB)
+        set (ATOMIC_LIBRARY atomic)
+    endif ()
+endif ()
+
 if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ENABLE_STATIC_EXE)
     find_package (procps)
     if (PROCPS_FOUND)

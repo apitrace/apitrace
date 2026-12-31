@@ -57,6 +57,7 @@ target_link_libraries (retrace_common PUBLIC
     image
     common
     getopt
+    ${ATOMIC_LIBRARY}
 )
 if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries (retrace_common PUBLIC rt)
