@@ -29,6 +29,7 @@ set (api d3d8)
 set (targets
     map_cubemap
     map_nested
+    map_readonly
     tex_readonly
     tri
     tri_pp

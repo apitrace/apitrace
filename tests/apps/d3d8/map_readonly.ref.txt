@@ -1,0 +1,22 @@
+//!map_readonly
+Direct3DCreate8(SDKVersion = 220) = <pD3D>
+IDirect3D8::GetDeviceCaps(this = <pD3D>, Adapter = D3DADAPTER_DEFAULT, DeviceType = D3DDEVTYPE_HAL, pCaps = &<>) = D3D_OK
+IDirect3D8::GetAdapterDisplayMode(this = <pD3D>, Adapter = D3DADAPTER_DEFAULT, pMode = &{Width = <>, Height = <>, RefreshRate = <>, Format = <Format>}) = D3D_OK
+IDirect3D8::CreateDevice(this = <pD3D>, Adapter = D3DADAPTER_DEFAULT, DeviceType = D3DDEVTYPE_HAL, hFocusWindow = <hWnd>, BehaviorFlags = D3DCREATE_HARDWARE_VERTEXPROCESSING, pPresentationParameters = &{BackBufferWidth = 256, BackBufferHeight = 256, BackBufferFormat = <Format>, BackBufferCount = 1, MultiSampleType = D3DMULTISAMPLE_NONE, SwapEffect = D3DSWAPEFFECT_DISCARD, hDeviceWindow = <hWnd>, Windowed = TRUE, EnableAutoDepthStencil = FALSE, AutoDepthStencilFormat = D3DFMT_UNKNOWN, Flags = 0x0, FullScreen_RefreshRateInHz = 0, FullScreen_PresentationInterval = D3DPRESENT_INTERVAL_DEFAULT}, ppReturnedDeviceInterface = &<pDevice>) = D3D_OK
+IDirect3DDevice8::CreateVertexBuffer(this = <pDevice>, Length = 80, Usage = 0x0, FVF = D3DFVF_XYZRHW | D3DFVF_DIFFUSE, Pool = D3DPOOL_DEFAULT, ppVertexBuffer = &<pVertexBuffer>) = D3D_OK
+IDirect3DVertexBuffer8::Lock(this = <pVertexBuffer>, OffsetToLock = 0, SizeToLock = 0, ppbData = &<pMap>, Flags = D3DLOCK_READONLY) = D3D_OK
+memcpy(dest = <pMap>, src = blob(80), n = 80)
+IDirect3DVertexBuffer8::Unlock(this = <pVertexBuffer>) = D3D_OK
+IDirect3DDevice8::Clear(this = <pDevice>, Count = 0, pRects = NULL, Flags = D3DCLEAR_TARGET, Color = 0xff0000ff, Z = 1, Stencil = 0) = D3D_OK
+IDirect3DDevice8::BeginScene(this = <pDevice>) = D3D_OK
+IDirect3DDevice8::SetRenderState(this = <pDevice>, State = D3DRS_LIGHTING, Value = FALSE) = D3D_OK
+IDirect3DDevice8::SetRenderState(this = <pDevice>, State = D3DRS_CULLMODE, Value = D3DCULL_NONE) = D3D_OK
+IDirect3DDevice8::SetVertexShader(this = <pDevice>, Handle = D3DFVF_XYZRHW | D3DFVF_DIFFUSE) = D3D_OK
+IDirect3DDevice8::SetStreamSource(this = <pDevice>, StreamNumber = 0, pStreamData = <pVertexBuffer>, Stride = 20) = D3D_OK
+IDirect3DDevice8::DrawPrimitive(this = <pDevice>, PrimitiveType = D3DPT_TRIANGLESTRIP, StartVertex = 0, PrimitiveCount = 2) = D3D_OK
+IDirect3DDevice8::EndScene(this = <pDevice>) = D3D_OK
+<present> IDirect3DDevice8::Present(this = <pDevice>, pSourceRect = NULL, pDestRect = NULL, hDestWindowOverride = NULL, pDirtyRegion = NULL) = <>
+
+IDirect3DVertexBuffer8::Release(this = <pVertexBuffer>) = 0
+IDirect3DDevice8::Release(this = <pDevice>) = 0
+IDirect3D8::Release(this = <pD3D>) = 0

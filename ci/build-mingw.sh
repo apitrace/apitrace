@@ -438,10 +438,10 @@ do
         fi
         ;;
     mingw32|i686-w64-mingw32-clang)
-        # The replayed snapshot doesn't match the reference image for x86
-        # binaries under WINE 10 (it does under WINE 9), with GCC and Clang
-        # alike.
-        excluded_tests+=(app_d3d9_map_readonly)
+        # WINE 10 (but not WINE 9) discards what x86 binaries write to buffers
+        # locked with D3DLOCK_READONLY, with or without apitrace, so the
+        # replayed snapshot doesn't match the reference image.
+        excluded_tests+=(app_d3d8_map_readonly app_d3d9_map_readonly)
         ;;
     esac
     # Run below

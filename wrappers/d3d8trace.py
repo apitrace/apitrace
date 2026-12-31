@@ -97,7 +97,9 @@ class D3D8Tracer(DllTracer):
             print('    if (SUCCEEDED(_result)) {')
             print('        ++_LockCount;')
             print('    }')
-            print('    if (SUCCEEDED(_result) && !(Flags & D3DLOCK_READONLY)) {')
+            # Ignore D3DLOCK_READONLY for buffers.
+            # https://github.com/apitrace/apitrace/issues/435
+            print('    if (SUCCEEDED(_result)) {')
             print('        VOID *pbData;')
             print('        size_t mappedSize;')
             print('        _getMapInfo(_this, %s, pbData, mappedSize);' % ', '.join(method.argNames()[:-1]))
