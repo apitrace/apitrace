@@ -469,12 +469,6 @@ if (MINGW)
         endif ()
     endif ()
 
-    # Avoid https://sourceforge.net/p/mingw-w64/bugs/892/
-    #
-    # XXX: This one is deliberately still directory-scoped: tests/ (a project in
-    # its own right, built as a subdirectory) relies on inheriting it.
-    include_directories (${PROJECT_SOURCE_DIR}/thirdparty/wrl)
-
 elseif (ENABLE_STATIC_EXE)
     # Executables only: the wrappers (shared libraries) decide on their own
     # whether linking libstdc++ statically is safe.  See wrappers/CMakeLists.txt
