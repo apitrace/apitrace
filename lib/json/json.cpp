@@ -66,6 +66,11 @@ JSONWriter::separator(void) {
 }
 
 static void
+escapeCodeUnit(std::ostream &os, unsigned c) {
+    os << "\\u" << std::hex << std::setfill('0') << std::setw(4) << c << std::setfill(' ') << std::dec;
+}
+
+static void
 escapeAsciiString(std::ostream &os, const char *str) {
     os << "\"";
 
@@ -76,10 +81,7 @@ escapeAsciiString(std::ostream &os, const char *str) {
             (c == '\\')) {
             // escape character
             os << '\\' << (unsigned char)c;
-        } else if ((c >= 0x20 && c <= 0x7e) ||
-                    c == '\t' ||
-                    c == '\r' ||
-                    c == '\n') {
+        } else if (c >= 0x20 && c <= 0x7e) {
             // pass-through character
             os << (unsigned char)c;
         } else {
@@ -119,15 +121,20 @@ escapeUnicodeString(std::ostream &os, const char *str) {
                    (c == '\\')) {
             // escape character
             os << '\\' << (unsigned char)c;
-        } else if ((c >= 0x20 && c <= 0x7e) ||
-                    c == '\t' ||
-                    c == '\r' ||
-                    c == '\n') {
+        } else if (c >= 0x20 && c <= 0x7e) {
             // pass-through character
             os << (unsigned char)c;
         } else {
-            // unicode
-            os << "\\u" << std::hex << std::setfill('0') << std::setw(4) << (unsigned)c << std::setfill(' ') << std::dec;
+            // control character or unicode
+            unsigned long u = c;
+            if (u > 0xffff) {
+                // wchar_t is UTF-32, but JSON escapes are UTF-16
+                u -= 0x10000;
+                escapeCodeUnit(os, 0xd800 + (u >> 10));
+                escapeCodeUnit(os, 0xdc00 + (u & 0x3ff));
+            } else {
+                escapeCodeUnit(os, u);
+            }
         }
     } while (src);
 
