@@ -32,7 +32,7 @@
 	path = thirdparty/zlib
 	url = https://github.com/madler/zlib
 	shallow = true
-	branch = v1.3.2
+	branch = v1.4
 [submodule "thirdparty/directxmath"]
 	path = thirdparty/directxmath
 	url = https://github.com/microsoft/DirectXMath
