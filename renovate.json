@@ -1,0 +1,92 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": [
+    "Run by .github/workflows/renovate.yml, which prepares full clones of the submodules, hence cloneSubmodules is off.",
+    "There's no limit of PRs per hour, as Renovate only runs monthly, and would silently leave the rest for the next month."
+  ],
+  "enabledManagers": ["git-submodules", "custom.regex"],
+  "git-submodules": {
+    "enabled": true
+  },
+  "cloneSubmodules": false,
+  "prHourlyLimit": 0,
+  "separateMajorMinor": false,
+  "semanticCommits": "disabled",
+  "commitMessageExtra": "to {{{replace '^v' '' newValue}}}.",
+  "packageRules": [
+    {
+      "description": "Only releases, whose tags are like v1.4, v1.6.0 or 1.3.1, and not release candidates",
+      "matchManagers": ["git-submodules"],
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)(\\.(?<patch>\\d+))?$",
+      "commitMessagePrefix": "{{{replace '^thirdparty/' '' depName}}}:",
+      "commitMessageAction": "Upgrade",
+      "commitMessageTopic": ""
+    },
+    {
+      "description": "Don't follow every upstream commit of the submodules without a release tag in .gitmodules",
+      "matchManagers": ["git-submodules"],
+      "matchUpdateTypes": ["digest"],
+      "enabled": false
+    },
+    {
+      "description": "Stay in libpng's stable series, as the others have been in development for years",
+      "matchDepNames": ["thirdparty/libpng"],
+      "allowedVersions": "/^v1\\.6\\./"
+    },
+    {
+      "description": "The downloads in the ci scripts",
+      "matchManagers": ["custom.regex"],
+      "commitMessagePrefix": "ci:",
+      "commitMessageAction": "Update",
+      "commitMessageTopic": "{{{depName}}}"
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "llvm-mingw, whose release tags are dates, for each host architecture",
+      "managerFilePatterns": ["ci/dependencies-clang.sh"],
+      "matchStrings": [
+        "llvm_release=(?<currentValue>\\d{8}) llvm_host=\\w+\\n\\s*llvm_sum=(?<currentDigest>[0-9a-f]{64})"
+      ],
+      "depNameTemplate": "llvm-mingw",
+      "packageNameTemplate": "mstorsjo/llvm-mingw",
+      "datasourceTemplate": "github-release-attachments",
+      "versioningTemplate": "regex:^(?<major>\\d{8})$"
+    },
+    {
+      "customType": "regex",
+      "description": "vkd3d-proton, whose release tags have a v that the script's version doesn't",
+      "managerFilePatterns": ["ci/build-mingw.sh"],
+      "matchStrings": [
+        "vkd3dVersion=(?<version>[\\d.]+)\\n    local vkd3dDigest=(?<currentDigest>[0-9a-f]{64})"
+      ],
+      "depNameTemplate": "vkd3d-proton",
+      "packageNameTemplate": "HansKristian-Work/vkd3d-proton",
+      "currentValueTemplate": "v{{{version}}}",
+      "datasourceTemplate": "github-release-attachments",
+      "versioningTemplate": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)(\\.(?<patch>\\d+))?$",
+      "autoReplaceStringTemplate": "vkd3dVersion={{{replace '^v' '' newValue}}}\n    local vkd3dDigest={{{newDigest}}}"
+    },
+    {
+      "customType": "regex",
+      "description": "Mesa, where the package name is the architecture, plus -pdb for the debug symbols",
+      "managerFilePatterns": ["ci/mesa.txt"],
+      "matchStrings": [
+        "(?<currentValue>\\d[\\d.-]+) (?<packageName>[\\w-]+) (?<currentDigest>[0-9a-f]{64})"
+      ],
+      "depNameTemplate": "Mesa",
+      "datasourceTemplate": "custom.mesa",
+      "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(-(?<build>\\d+))?$"
+    }
+  ],
+  "customDatasources": {
+    "mesa": {
+      "description": "Takes the checksums from GitHub's API, as github-release-attachments expects the whole tag in the file names, and they lack the -N of rebuilds",
+      "defaultRegistryUrlTemplate": "https://api.github.com/repos/apitrace/build-mesa/releases",
+      "transformTemplates": [
+        "{\"releases\": [$.{\"version\": tag_name, \"releaseTimestamp\": published_at, \"digest\": $substringAfter(assets[$replace(name, /-\\d+\\.\\d+\\.\\d+/, \"\") = \"mesa-llvmpipe-{{{packageName}}}.7z\" and digest].digest, \"sha256:\")}[digest]]}"
+      ]
+    }
+  }
+}

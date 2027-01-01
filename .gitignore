@@ -15,6 +15,7 @@
 *.ilk
 *.json
 !/CMakePresets.json
+!/renovate.json
 *.lib
 *.log
 *.moc*

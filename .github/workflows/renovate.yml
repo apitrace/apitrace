@@ -1,0 +1,52 @@
+name: renovate
+
+# Open PRs to update the submodules that follow releases, and some of the
+# downloads in the ci scripts, as configured in renovate.json.  See also
+# "Updating dependencies" in AGENTS.md.
+
+on:
+  schedule:
+  - cron: '0 5 1 * *'
+  workflow_dispatch:
+
+# Renovate uses its own token
+permissions: {}
+
+jobs:
+  renovate:
+    # Scheduled workflows would run in forks too
+    if: github.repository == 'apitrace/apitrace'
+    runs-on: ubuntu-latest
+    container:
+      # Version 45.30.3
+      image: ghcr.io/renovatebot/renovate@sha256:5dacf9cbea381b9861468c9f23198b7067ceef6d15e74c1667f7120b7ec5751f
+      # The runner's files aren't writable by the image's default user
+      options: --user root --tmpfs /tmp:exec
+    steps:
+    # Renovate reuses the clone that it finds in this path of its base directory.
+    # The submodules it clones by itself are shallow, as .gitmodules recommends,
+    # so it then fails to check out the new releases.
+    - uses: actions/checkout@v7
+      with:
+        path: renovate/repos/github/apitrace/apitrace
+        fetch-depth: 0
+        persist-credentials: false
+    - name: Clone submodules in full
+      working-directory: renovate/repos/github/apitrace/apitrace
+      run: git submodule update --init --no-recommend-shallow -- thirdparty
+    - name: Renovate
+      env:
+        LOG_LEVEL: debug
+        RENOVATE_PLATFORM: github
+        # Not GITHUB_TOKEN, as the PRs it opens don't start other workflows.  It's
+        # a fine-grained token, owned by the apitrace organization, for this
+        # repository only, which can read and write commit statuses, contents,
+        # issues and pull requests, and read Dependabot alerts.  Renovate also
+        # documents Workflows and Members, for features that aren't used here.
+        RENOVATE_TOKEN: ${{ secrets.RENOVATE_TOKEN }}
+        RENOVATE_REPOSITORIES: apitrace/apitrace
+        RENOVATE_ONBOARDING: 'false'
+        RENOVATE_GIT_AUTHOR: 'Renovate Bot <renovate@localhost>'
+      run: |
+        export RENOVATE_BASE_DIR="$GITHUB_WORKSPACE/renovate"
+        renovate
