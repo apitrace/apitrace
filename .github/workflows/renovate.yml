@@ -18,6 +18,7 @@ jobs:
     if: github.repository == 'apitrace/apitrace'
     runs-on: ubuntu-latest
     container:
+      # ci/check-updates.py reads the version, and reports when it's old
       # Version 45.30.3
       image: ghcr.io/renovatebot/renovate@sha256:5dacf9cbea381b9861468c9f23198b7067ceef6d15e74c1667f7120b7ec5751f
       # The runner's files aren't writable by the image's default user

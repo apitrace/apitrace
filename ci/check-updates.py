@@ -6,7 +6,8 @@ Renovate and Dependabot can't make:
 
 * DirectXMath, whose release tags (e.g., jun2026) Renovate can't sort;
 * the Windows SDK, whose SHA-256 isn't published;
-* Qt, which has no list of releases in a format that Renovate supports.
+* Qt, which has no list of releases in a format that Renovate supports;
+* Renovate itself, which would need a token that can change the workflows.
 
 It only reports: see "Updating dependencies" in AGENTS.md.
 
@@ -17,6 +18,7 @@ It queries GitHub anonymously, unless GH_TOKEN is set.
 """
 
 import argparse
+import datetime
 import json
 import os
 import re
@@ -177,11 +179,23 @@ def checkDownloads(updates):
     check('Qt (`ci/build-msvc.ps1`)', pinned, series + '.' + max(patches, key=int))
 
 
+def checkRenovate(updates):
+    # There are several releases a day, so only report once the pinned one is old.
+    # Don't wait for it to fail, as its workflow may succeed even if updates fail.
+    pinned = pinnedVersion(r'# Version ([\d.]+)\n *image: ghcr\.io/renovatebot/renovate@', '.github/workflows/renovate.yml')
+    date = github('renovatebot/renovate/releases/tags/' + pinned)['published_at']
+    age = datetime.datetime.now() - datetime.datetime.strptime(date, '%Y-%m-%dT%H:%M:%SZ')
+    if age.days > 180:
+        # Not the latest version, as the issue would then change every month
+        updates.append(('Renovate (`.github/workflows/renovate.yml`)', pinned, '[newer releases](https://github.com/renovatebot/renovate/releases)'))
+
+
 def makeReport():
     updates = []
     advisories = []
     checkSubmodules(updates, advisories)
     checkDownloads(updates)
+    checkRenovate(updates)
 
     lines = []
     if advisories:

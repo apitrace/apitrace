@@ -110,6 +110,8 @@ When updating:
   traces compressed with the previous versions.
 * Closing a Renovate PR without merging skips that version.
 * DXVK, in `ci/build-mingw.sh`, stays at version 2.
+* To update Renovate itself, change its version and digest in `renovate.yml`, and
+  try it as below.  Check its log, as it may succeed even if updates fail.
 
 `renovate.json` has regular expressions that match the versions and checksums in
 `ci/`, so change both together.  To try changes to it, push a branch where:
