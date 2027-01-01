@@ -42,6 +42,7 @@
 #include "cli.hpp"
 #include "cli_pager.hpp"
 
+#include "json.hpp"
 #include "trace_parser.hpp"
 #include "trace_option.hpp"
 
@@ -154,34 +155,63 @@ command(int argc, char *argv[])
             delete call;
         }
 
-        std::cout <<
-            "{" << std::endl <<
-            "  \"FileName\": \"" << argv[i] << "\"," << std::endl <<
-            "  \"ContainerVersion\": " << p.getVersion() << "," << std::endl <<
-            "  \"ContainerType\": \"" << p.containerType() << "\"," << std::endl <<
-            "  \"API\": \"" << getApiName(api) << "\"," << std::endl <<
-            "  \"FramesCount\": " << framesCount << "," << std::endl <<
-            "  \"ActualDataSize\": " << p.dataBytesRead() << "," << std::endl <<
-            "  \"ContainerSize\": " << p.containerSizeInBytes();
+        JSONWriter json(std::cout);
+
+        json.beginMember("FileName");
+        json.writeString(argv[i]);
+        json.endMember();
+
+        json.beginMember("ContainerVersion");
+        json.writeInt(p.getVersion());
+        json.endMember();
+
+        json.beginMember("ContainerType");
+        json.writeString(p.containerType());
+        json.endMember();
+
+        json.beginMember("API");
+        json.writeString(getApiName(api));
+        json.endMember();
+
+        json.beginMember("FramesCount");
+        json.writeInt(framesCount);
+        json.endMember();
+
+        json.beginMember("ActualDataSize");
+        json.writeInt(p.dataBytesRead());
+        json.endMember();
+
+        json.beginMember("ContainerSize");
+        json.writeInt(p.containerSizeInBytes());
+        json.endMember();
+
         if (flagDumpFrames) {
-            std::cout << "," << std::endl;
-            std::cout <<
-                "  \"Frames\": [{" << std::endl;
-            for (auto it = frames.begin(); it != frames.end(); ++it) {
-                std::cout <<
-                    "    \"FirstCallId\": " << it->firstCallId << "," << std::endl <<
-                    "    \"LastCallId\": " << it->lastCallId << "," << std::endl <<
-                    "    \"TotalCalls\": " << it->totalCalls << "," << std::endl <<
-                    "    \"SizeInBytes\": " << it->sizeInBytes << std::endl;
-                if (it != std::prev(frames.end())) {
-                    std::cout << "  }, {" << std::endl;
-                }
+            json.beginMember("Frames");
+            json.beginArray();
+            for (auto &frame : frames) {
+                json.beginObject();
+
+                json.beginMember("FirstCallId");
+                json.writeInt(frame.firstCallId);
+                json.endMember();
+
+                json.beginMember("LastCallId");
+                json.writeInt(frame.lastCallId);
+                json.endMember();
+
+                json.beginMember("TotalCalls");
+                json.writeInt(frame.totalCalls);
+                json.endMember();
+
+                json.beginMember("SizeInBytes");
+                json.writeInt(frame.sizeInBytes);
+                json.endMember();
+
+                json.endObject();
             }
-            std::cout << "  }]" << std::endl;
-        } else {
-            std::cout << std::endl;
+            json.endArray();
+            json.endMember();
         }
-        std::cout << "}" << std::endl;
     }
 
     return 0;

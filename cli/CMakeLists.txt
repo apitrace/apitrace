@@ -44,6 +44,7 @@ target_include_directories (apitrace PRIVATE
 
 target_link_libraries (apitrace PRIVATE
     common
+    json
     PkgConfig::BROTLIDEC
     PkgConfig::BROTLIENC
     getopt
