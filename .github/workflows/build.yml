@@ -56,8 +56,7 @@ jobs:
         submodules: recursive
     - name: apt-install
       run: >
-        sudo apt-get update -qq &&
-        sudo apt-get install -qq -y --no-install-recommends
+        ci/apt-get-install.sh --no-install-recommends
         gcc g++ pkg-config python3 python3-pil ninja-build cmake
         libsnappy-dev zlib1g-dev libpng-dev libbrotli-dev libdwarf-dev libgtest-dev
         qt6-base-dev
@@ -85,8 +84,7 @@ jobs:
         submodules: recursive
     - name: apt-install
       run: >
-        sudo apt-get update -qq &&
-        sudo apt-get install -qq -y --no-install-recommends
+        ci/apt-get-install.sh --no-install-recommends
         gcc g++ pkg-config python3 python3-pil ninja-build cmake
         libsnappy-dev zlib1g-dev libpng-dev libbrotli-dev libdwarf-dev libgtest-dev
         qt6-base-dev
@@ -114,8 +112,7 @@ jobs:
         submodules: recursive
     - name: apt-install
       run: >
-        sudo apt-get update -qq &&
-        sudo apt-get install -qq -y --no-install-recommends
+        ci/apt-get-install.sh --no-install-recommends
         gcc g++ pkg-config python3 python3-pil ninja-build cmake
         libsnappy-dev zlib1g-dev libpng-dev libbrotli-dev libdwarf-dev libgtest-dev
         qt6-base-dev
@@ -162,7 +159,7 @@ jobs:
         persist-credentials: false
         submodules: recursive
     - name: apt-install
-      run: sudo apt-get update -qq && sudo apt-get install -qq -y --no-install-recommends clang libc++-dev libc++abi-dev zlib1g-dev libdwarf-dev qt6-base-dev python3 ninja-build cmake
+      run: ci/apt-get-install.sh --no-install-recommends clang libc++-dev libc++abi-dev zlib1g-dev libdwarf-dev qt6-base-dev python3 ninja-build cmake
     - name: cmake
       run: cmake -S. -Bbuild -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DENABLE_GUI=1
     - name: build
@@ -210,10 +207,9 @@ jobs:
         persist-credentials: false
         submodules: recursive
     - run: sudo dpkg --add-architecture i386
-    - run: sudo apt-get update -qq
     # Tests run through WINE inside a headless session.  WINE's recommended
     # packages include the OpenGL/Vulkan libraries it needs.
-    - run: sudo apt-get install -yqq --install-recommends ${{ matrix.compiler }} ninja-build cmake weston xwayland xwayland-run wine64 wine32:i386 libgl1:i386 libegl1:i386 libgl1-mesa-dri:i386 libglx-mesa0:i386 libegl-mesa0:i386 mesa-vulkan-drivers mesa-vulkan-drivers:i386 7zip zstd python3-pil
+    - run: ci/apt-get-install.sh --install-recommends ${{ matrix.compiler }} ninja-build cmake weston xwayland xwayland-run wine64 wine32:i386 libgl1:i386 libegl1:i386 libgl1-mesa-dri:i386 libglx-mesa0:i386 libegl-mesa0:i386 mesa-vulkan-drivers mesa-vulkan-drivers:i386 7zip zstd python3-pil
     # Mesa's llvmpipe, Microsoft's d3dcompiler_47.dll, vkd3d-proton and DXVK, see
     # ci/build-mingw.sh
     - uses: actions/cache@v6
@@ -244,8 +240,7 @@ jobs:
         fetch-depth: 1
         persist-credentials: false
         submodules: recursive
-    - run: sudo apt-get update -qq
-    - run: sudo apt-get install -yqq --install-recommends ninja-build cmake weston xwayland xwayland-run wine64 mesa-vulkan-drivers 7zip zstd python3-pil
+    - run: ci/apt-get-install.sh --install-recommends ninja-build cmake weston xwayland xwayland-run wine64 mesa-vulkan-drivers 7zip zstd python3-pil
     - uses: actions/cache@v6
       with:
         path: downloads
@@ -269,8 +264,7 @@ jobs:
     - uses: crazy-max/ghaction-github-runtime@v4
     - name: apt-install
       run: >
-        sudo apt-get update -qq &&
-        sudo apt-get install -qq -y --no-install-recommends
+        ci/apt-get-install.sh --no-install-recommends
         ninja-build cmake weston xwayland xwayland-run p7zip-full python3-pil
     - name: Cache Downloads
       uses: actions/cache@v6
@@ -346,8 +340,7 @@ jobs:
         submodules: recursive
     - name: apt-install
       run: >
-        sudo apt-get update -qq &&
-        sudo apt-get install -qq -y --no-install-recommends
+        ci/apt-get-install.sh --no-install-recommends
         gcc g++ pkg-config python3 python3-pil ninja-build cmake
         libx11-dev libgl-dev
     - name: tarball

@@ -22,8 +22,7 @@ jobs:
         fetch-depth: 1
         persist-credentials: false
         submodules: recursive
-    - run: sudo apt-get update -qq
-    - run: sudo apt-get install -yqq --no-install-recommends g++-mingw-w64-x86-64 ninja-build cmake python3
+    - run: ci/apt-get-install.sh --no-install-recommends g++-mingw-w64-x86-64 ninja-build cmake python3
     - name: cmake
       run: cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchain/mingw64.cmake" -DCMAKE_BUILD_TYPE=Debug -DENABLE_GUI=NO
     - uses: github/codeql-action/init@v4
