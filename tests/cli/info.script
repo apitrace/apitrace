@@ -6,3 +6,7 @@ expect_json {"FileName": "../traces/tri.trace", "ProcessName": null, "FramesCoun
 apitrace sed --property=process.name=C:\Games\app.exe -o info.src.trace ../traces/tri.trace
 apitrace info info.src.trace
 expect_json {"FileName": "info.src.trace", "ProcessName": "C:\\Games\\app.exe", "FramesCount": 1}
+
+# Each trace should list only its own frames.
+apitrace info --dump-frames ../traces/tri.trace ../traces/glthreads.trace
+expect "{\n  \"FileName\": \"../traces/tri.trace\",\n  \"ProcessName\": null,\n  \"ContainerVersion\": 4,\n  \"ContainerType\": \"Snappy\",\n  \"API\": \"OpenGL + GLX/WGL/CGL\",\n  \"FramesCount\": 1,\n  \"ActualDataSize\": 81406,\n  \"ContainerSize\": 37646,\n  \"Frames\": [{\n      \"FirstCallId\": 0,\n      \"LastCallId\": 30,\n      \"TotalCalls\": 31,\n      \"SizeInBytes\": 81324\n    }\n  ]\n}\n{\n  \"FileName\": \"../traces/glthreads.trace\",\n  \"ProcessName\": null,\n  \"ContainerVersion\": 4,\n  \"ContainerType\": \"Snappy\",\n  \"API\": \"OpenGL + GLX/WGL/CGL\",\n  \"FramesCount\": 3,\n  \"ActualDataSize\": 85817,\n  \"ContainerSize\": 39420,\n  \"Frames\": [{\n      \"FirstCallId\": 0,\n      \"LastCallId\": 92,\n      \"TotalCalls\": 159,\n      \"SizeInBytes\": 83786\n    },\n    {\n      \"FirstCallId\": 159,\n      \"LastCallId\": 159,\n      \"TotalCalls\": 1,\n      \"SizeInBytes\": 23\n    },\n    {\n      \"FirstCallId\": 160,\n      \"LastCallId\": 239,\n      \"TotalCalls\": 80,\n      \"SizeInBytes\": 2008\n    }\n  ]\n}\n"

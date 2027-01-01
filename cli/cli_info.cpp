@@ -109,9 +109,9 @@ command(int argc, char *argv[])
     }
 
     typedef std::vector<FrameEntry> FrameEntries;
-    FrameEntries frames;
 
     for (int i = optind; i < argc; ++i) {
+        FrameEntries frames;
         unsigned long framesCount = 0;
         trace::API api = trace::API_UNKNOWN;
         trace::Parser p;
