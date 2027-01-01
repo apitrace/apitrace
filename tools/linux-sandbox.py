@@ -14,12 +14,15 @@ The command can only write to the current directory.  Besides that it only
 sees, read-only, the system's programs and libraries, apitrace's build (which
 is in its PATH) and scripts, and whatever --ro adds.  Its home and /tmp are
 empty, and discarded when it ends, which also kills any process left running.
-It has no network.
+
+It has no network, unless --network is given.  Even then it's a separate one,
+without access to what listens only on the host's localhost, but with access to
+the whole local network, as well as to the internet.
 
 It has a display of its own, headless unless --window is given, and never
-access to the real X server, which would let it log keystrokes.  The network
-must stay isolated for this, as X servers also listen on abstract sockets, and
-let in any process of the same user.
+access to the real X server, which would let it log keystrokes.  Sharing the
+host's network would give it that, as X servers also listen on abstract
+sockets, and let in any process of the same user.
 
 It uses the real GPU, unless --no-gpu is given.
 
@@ -29,9 +32,9 @@ something that exploits these, and hanging the GPU affects the whole desktop.
 Traces of untrusted applications should be replayed in the sandbox too.  And to
 debug them, run gdb inside it.
 
-Requires bubblewrap, weston and xwayland (and imagemagick for the screenshot
-above.)  On Ubuntu 24.04 bubblewrap also needs an AppArmor profile, which the
-apparmor-profiles package has but doesn't enable:
+Requires bubblewrap, weston and xwayland, passt for --network, and imagemagick
+for the screenshot above.  On Ubuntu 24.04 bubblewrap also needs an AppArmor
+profile, which the apparmor-profiles package has but doesn't enable:
 
   sudo cp /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/
   sudo systemctl reload apparmor

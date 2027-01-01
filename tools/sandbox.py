@@ -6,7 +6,9 @@ This is also run inside the sandbox, to start the display.
 """
 
 import argparse
+import fcntl
 import glob
+import json
 import os
 import re
 import shutil
@@ -27,6 +29,13 @@ WAYLAND_SOCKET = 'wayland-0'
 PATH = '/usr/bin:/bin:/usr/games'
 
 TIMEOUT = 20
+
+# Address of the DNS server inside the sandbox, which pasta forwards to the
+# host's.  Any otherwise unused one will do.
+DNS_ADDRESS = '169.254.1.1'
+
+# From linux/nsfs.h
+NS_GET_USERNS = 0xb701
 
 # What's needed from /etc, if it exists
 ETC = [
@@ -123,6 +132,58 @@ def inside(renderer, size, *command):
     return status if status >= 0 else 128 - status
 
 
+def start_network(pid):
+    """Connect the network namespace of a process to the host's network.
+
+    It remains separate, as opposed to sharing the host's, which would also
+    give access to the abstract sockets of X servers, and to what listens only
+    on localhost.  Pasta ends by itself, once the namespace is gone.
+    """
+    # Bubblewrap may nest two user namespaces, and pasta needs the one that
+    # owns the network namespace, which might not be the process' own.
+    netns = f'/proc/{pid}/ns/net'
+    with open(netns, 'rb') as stream:
+        userns = fcntl.ioctl(stream, NS_GET_USERNS)
+    try:
+        subprocess.run(
+            [
+                'pasta', '--quiet', '--config-net',
+                # Don't forward any port, in either direction, nor give access
+                # to the host's localhost through the gateway's address
+                '--tcp-ports=none', '--udp-ports=none', '--tcp-ns=none', '--udp-ns=none', '--no-map-gw',
+                f'--dns-forward={DNS_ADDRESS}',
+                f'--userns=/proc/{os.getpid()}/fd/{userns}', f'--netns={netns}',
+            ],
+            check=True, stdin=subprocess.DEVNULL, pass_fds=[userns])
+    except subprocess.CalledProcessError:
+        die('pasta failed to start')
+    finally:
+        os.close(userns)
+
+
+def start_sandbox(cmd, command, network):
+    """Start bwrap, with its network, if any, ready before the command runs."""
+    if not network:
+        return subprocess.Popen([*cmd, '--', *command])
+
+    info_read, info_write = os.pipe()
+    block_read, block_write = os.pipe()
+    with open(info_read, encoding='utf-8') as info, open(block_write, 'wb') as block:
+        sandbox = subprocess.Popen(
+            [*cmd, '--info-fd', str(info_write), '--block-fd', str(block_read), '--', *command],
+            pass_fds=[info_write, block_read])
+        os.close(info_write)
+        os.close(block_read)
+        try:
+            start_network(json.load(info)['child-pid'])
+        except BaseException:
+            # Before unblocking it
+            stop(sandbox)
+            raise
+        block.write(b'x')
+    return sandbox
+
+
 def contains(parent, path):
     return os.path.commonpath([parent, path]) == parent
 
@@ -208,6 +269,8 @@ def add_arguments(parser):
                         help='show the display in a window')
     parser.add_argument('--no-gpu', dest='gpu', action='store_false',
                         help='use software rendering')
+    parser.add_argument('--network', action='store_true',
+                        help='allow access to the internet, and to the local network')
     parser.add_argument('--size', type=size_arg, default='1280x720', metavar='WxH',
                         help='size of the display (default: %(default)s)')
     parser.add_argument('--ro', action='append', default=[], metavar='PATH',
@@ -230,7 +293,7 @@ def run(args, command, read_only, env):
 
     It can write to the current directory, and read the given paths.
     """
-    for program in ['bwrap', 'weston', 'Xwayland']:
+    for program in ['bwrap', 'weston', 'Xwayland', *(['pasta'] if args.network else [])]:
         if not shutil.which(program):
             die(f'{program} not found')
 
@@ -263,8 +326,16 @@ def run(args, command, read_only, env):
             else:
                 renderer = 'gl' if args.gpu else 'pixman'
 
-            sandbox = subprocess.Popen(
-                [*cmd, '--', '/usr/bin/python3', '-I', INSIDE_SCRIPT, '--inside', renderer, args.size, *command])
+            if args.network:
+                resolv_conf = os.path.join(runtime_dir, 'resolv.conf')
+                with open(resolv_conf, 'w', encoding='utf-8') as stream:
+                    stream.write(f'nameserver {DNS_ADDRESS}\n')
+                cmd += ['--ro-bind', resolv_conf, '/etc/resolv.conf',
+                        '--ro-bind-try', '/etc/ssl/certs', '/etc/ssl/certs']
+
+            sandbox = start_sandbox(
+                cmd, ['/usr/bin/python3', '-I', INSIDE_SCRIPT, '--inside', renderer, args.size, *command],
+                args.network)
             return sandbox.wait()
         finally:
             for process in [sandbox, weston]:
