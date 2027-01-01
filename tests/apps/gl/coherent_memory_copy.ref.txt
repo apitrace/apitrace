@@ -1,0 +1,13 @@
+//!coherent_memory_copy
+glCreateBuffers(n = 1, buffers = {<src>})
+glNamedBufferStorage(buffer = <src>, size = 1000, data = NULL, flags = GL_MAP_WRITE_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_COHERENT_BIT)
+glCreateBuffers(n = 1, buffers = {<dst>})
+glNamedBufferStorage(buffer = <dst>, size = 1000, data = NULL, flags = 0x0)
+glMapNamedBufferRange(buffer = <src>, offset = 0, length = 1000, access = GL_MAP_WRITE_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_COHERENT_BIT) = <map>
+glBindBuffer(target = GL_COPY_READ_BUFFER, buffer = <src>)
+glBindBuffer(target = GL_COPY_WRITE_BUFFER, buffer = <dst>)
+memcpy(dest = <map>, src = blob(1000), n = 1000)
+glCopyBufferSubData(readTarget = GL_COPY_READ_BUFFER, writeTarget = GL_COPY_WRITE_BUFFER, readOffset = 0, writeOffset = 0, size = 1000)
+memcpy(dest = <map>, src = blob(1000), n = 1000)
+glCopyNamedBufferSubData(readBuffer = <src>, writeBuffer = <dst>, readOffset = 0, writeOffset = 0, size = 1000)
+glUnmapNamedBuffer(buffer = <src>) = GL_TRUE

@@ -20,6 +20,7 @@ set (api gl)
 set (targets
     child
     config
+    coherent_memory_copy
     coherent_memory_read
     coherent_memory_write
     coherent_memory_write_threaded

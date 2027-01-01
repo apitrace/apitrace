@@ -140,6 +140,9 @@ class GlTracer(Tracer):
         r'Readn?Pixels',
     ]) + r')[0-9A-Z]*$')
 
+    # Names of the functions that copy between buffer objects
+    copy_buffer_function_regex = re.compile(r'^gl(Named)?Copy(Named)?BufferSubData[0-9A-Z]*$')
+
     def header(self, api):
         Tracer.header(self, api)
 
@@ -756,8 +759,11 @@ class GlTracer(Tracer):
             print(r'        os::log("apitrace: warning: GL_INTEL_map_texture not fully supported\n");')
             print(r'    }')
 
-        # Operations on PBO may use coherent buffers so we must commit them first
-        if self.unpack_function_regex.match(function.name) or self.pack_function_regex.match(function.name):
+        # Operations on PBO, and copies between buffers, may use coherent buffers
+        # so we must commit them first
+        if self.unpack_function_regex.match(function.name) or \
+           self.pack_function_regex.match(function.name) or \
+           self.copy_buffer_function_regex.match(function.name):
             print('    gltrace::Context *_ctx = gltrace::getContext();')
             print('    GLMemoryShadow::commitAllWrites(_ctx, trace::fakeMemcpy);')
             print('')
