@@ -61,8 +61,6 @@ Optional dependencies:
 
 * Xlib headers
 
-* libprocps (procps development libraries)
-
 * libdwarf
 
 Build as:

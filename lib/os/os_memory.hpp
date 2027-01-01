@@ -25,32 +25,22 @@
  **************************************************************************/
 
 /*
- * Simple OS time measurement abstraction.
+ * Simple OS memory usage abstraction.
  */
 
 #pragma once
 
-#ifdef HAVE_READPROC_H
-#include <proc/readproc.h>
-#endif
-
 namespace os {
 
-#if defined(HAVE_READPROC_H)
+#if defined(__linux__)
 
-    inline long long
-    getVsize(void) {
-        proc_t proc;
-        look_up_our_self(&proc);
-        return proc.vsize;
-    }
+    /* Virtual memory size of the current process, in bytes, or 0 if unknown. */
+    long long
+    getVsize(void);
 
-    inline long long
-    getRss(void) {
-        proc_t proc;
-        look_up_our_self(&proc);
-        return proc.rss;
-    }
+    /* Resident set size of the current process, in bytes, or 0 if unknown. */
+    long long
+    getRss(void);
 
 #else
 
@@ -67,4 +57,3 @@ namespace os {
 #endif
 
 } /* namespace os */
-

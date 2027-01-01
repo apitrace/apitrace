@@ -180,13 +180,6 @@ find_package (Python3 REQUIRED COMPONENTS Interpreter)
 
 find_package (Threads)
 
-if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ENABLE_STATIC_EXE)
-    find_package (procps)
-    if (PROCPS_FOUND)
-        add_compile_definitions (HAVE_READPROC_H)
-    endif ()
-endif ()
-
 if (ENABLE_GUI)
     if (NOT (ENABLE_GUI STREQUAL "AUTO"))
         set (REQUIRE_GUI REQUIRED)

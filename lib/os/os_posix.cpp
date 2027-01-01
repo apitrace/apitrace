@@ -60,6 +60,7 @@
 #endif
 
 #include "os.hpp"
+#include "os_memory.hpp"
 #include "os_string.hpp"
 #include "os_backtrace.hpp"
 
@@ -145,6 +146,54 @@ getProcessCommandLine(void)
 
     return path;
 }
+
+#if defined(__linux__)
+
+struct MemoryUsage {
+    long long vsize;
+    long long rss;
+};
+
+// This is called around every profiled call, so avoid allocating memory.
+static MemoryUsage
+getMemoryUsage(void)
+{
+    int fd = open("/proc/self/statm", O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        return {0, 0};
+    }
+
+    char buf[256];
+    ssize_t len = read(fd, buf, sizeof buf - 1);
+    close(fd);
+    if (len <= 0) {
+        return {0, 0};
+    }
+    buf[len] = '\0';
+
+    // See proc_pid_statm(5)
+    long long size, resident;
+    if (sscanf(buf, "%lld %lld", &size, &resident) != 2) {
+        return {0, 0};
+    }
+
+    long long pageSize = sysconf(_SC_PAGESIZE);
+    return {size * pageSize, resident * pageSize};
+}
+
+long long
+getVsize(void)
+{
+    return getMemoryUsage().vsize;
+}
+
+long long
+getRss(void)
+{
+    return getMemoryUsage().rss;
+}
+
+#endif /* __linux__ */
 
 String
 getCurrentDir(void)

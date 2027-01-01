@@ -97,9 +97,6 @@ target_link_libraries (glretrace_common PUBLIC
     retrace_common
     glhelpers
 )
-if (PROCPS_FOUND)
-    target_link_libraries (glretrace_common PUBLIC procps::procps)
-endif ()
 
 
 if (WIN32)
