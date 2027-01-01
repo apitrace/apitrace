@@ -100,5 +100,26 @@ if (APITRACE_EXECUTABLE AND APITRACE_SOURCE_DIR)
             TIMEOUT 60
             ENVIRONMENT "${TEST_ENVIRONMENT}"
         )
+
+        # Replay sync objects created from OpenCL events.  GL errors are only
+        # reported as warnings, and waiting for a bad fence might never end.
+        set (CL_EVENT_TRACE ${CMAKE_CURRENT_BINARY_DIR}/cl-event.trace)
+        add_custom_command (
+            OUTPUT ${CL_EVENT_TRACE}
+            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/mkclevent.py ${CL_EVENT_TRACE}
+            DEPENDS mkclevent.py mkfixup.py
+            VERBATIM
+        )
+        add_custom_target (cl_event_trace ALL DEPENDS ${CL_EVENT_TRACE})
+        add_test (
+            NAME replay_cl_event
+            COMMAND
+            ${CMAKE_CROSSCOMPILING_EMULATOR} ${APITRACE_EXECUTABLE} replay --headless ${CL_EVENT_TRACE}
+        )
+        set_tests_properties (replay_cl_event PROPERTIES
+            FAIL_REGULAR_EXPRESSION "warning:"
+            TIMEOUT 60
+            ENVIRONMENT "${TEST_ENVIRONMENT}"
+        )
     endif ()
 endif ()

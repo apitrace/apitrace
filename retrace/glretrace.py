@@ -226,6 +226,16 @@ class GlRetracer(Retracer):
         if is_draw_arrays or is_draw_elements or is_misc_draw:
             print('    assert(call.flags & trace::CALL_FLAG_RENDER);')
 
+    def checkOrigResult(self, function):
+        if function.name == 'glCreateSyncFromCLeventARB':
+            # Don't create a sync object where the original failed
+            print(r'    if (!call.ret || !call.ret->toPointer()) {')
+            print(r'        return;')
+            print(r'    }')
+            return
+
+        Retracer.checkOrigResult(self, function)
+
     def overrideArgs(self, function):
         if not self.pack_function_regex.match(function.name):
             return
@@ -449,6 +459,12 @@ class GlRetracer(Retracer):
         elif function.name == 'glClientWaitSync':
             print(r'    _result = glretrace::clientWaitSync(call, sync, flags, timeout);')
             print(r'    (void)_result;')
+        elif function.name == 'glCreateSyncFromCLeventARB':
+            # OpenCL calls aren't traced, so there's no event to wait for.  Use
+            # a fence instead, and flush it, as applications don't need to
+            # flush OpenGL for an OpenCL event to be signaled.
+            print(r'    _result = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);')
+            print(r'    glFlush();')
         elif function.name in ('glGetSynciv', 'glGetSyncivAPPLE'):
             print(r'    if (pname == GL_SYNC_STATUS &&')
             print(r'        bufSize >= 1 &&')
@@ -616,6 +632,11 @@ class GlRetracer(Retracer):
                     assert False
 
     def extractArg(self, function, arg, arg_type, lvalue, rvalue):
+        # OpenCL objects don't exist when replaying
+        if function.name == 'glCreateSyncFromCLeventARB' and arg.name in ('context', 'event'):
+            print('    %s = nullptr;' % lvalue)
+            return
+
         if function.name in self.array_pointer_function_names and arg.name == 'pointer':
             print('    %s = static_cast<%s>(retrace::toPointer(%s, true));' % (lvalue, arg_type, rvalue))
             return
