@@ -35,6 +35,14 @@ add_executable (apitrace
     cli_resources.cpp
 )
 
+# Use UTF-8 for narrow command-line arguments and paths on Windows 10
+# version 1903 and newer.  Older versions ignore activeCodePage.
+if (MSVC)
+    target_sources (apitrace PRIVATE apitrace.manifest)
+elseif (MINGW)
+    target_sources (apitrace PRIVATE apitrace.rc)
+endif ()
+
 target_compile_definitions (apitrace PRIVATE ${APITRACE_DEFINITIONS})
 
 target_include_directories (apitrace PRIVATE

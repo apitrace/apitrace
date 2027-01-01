@@ -47,15 +47,14 @@ String
 getProcessName(void)
 {
     String path;
-    DWORD size = MAX_PATH;
-    char *buf = path.buf(size);
-
-    DWORD nWritten = GetModuleFileNameA(NULL, buf, size);
-    (void)nWritten;
-
-    path.truncate();
-
-    return path;
+    // A path shorter than MAX_PATH characters can take more bytes in UTF-8.
+    for (DWORD size = MAX_PATH; ; size *= 2) {
+        DWORD length = GetModuleFileNameA(NULL, path.buf(size), size);
+        if (length < size) {
+            path.truncate(length);
+            return path;
+        }
+    }
 }
 
 String
@@ -72,15 +71,15 @@ getCurrentDir(void)
 {
     String path;
     DWORD size = MAX_PATH;
-    char *buf = path.buf(size);
-    
-    DWORD ret = GetCurrentDirectoryA(size, buf);
-    (void)ret;
-    
-    buf[size - 1] = 0;
-    path.truncate();
-
-    return path;
+    for (;;) {
+        DWORD length = GetCurrentDirectoryA(size, path.buf(size));
+        if (length < size) {
+            path.truncate(length);
+            return path;
+        }
+        // On insufficient space the required size includes the terminator.
+        size = length;
+    }
 }
 
 String

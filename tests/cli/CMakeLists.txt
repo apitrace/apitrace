@@ -15,4 +15,15 @@ if (APITRACE_EXECUTABLE)
             ENVIRONMENT "APITRACE_SOURCE_DIR=${APITRACE_SOURCE_DIR};${TEST_ENVIRONMENT}"
         )
     endforeach ()
+
+    # Native Windows gained support for activeCodePage in version 1903.
+    if (WIN32 AND NOT CMAKE_CROSSCOMPILING AND
+        CMAKE_HOST_SYSTEM_VERSION VERSION_GREATER_EQUAL "10.0.18362")
+        set (unicode_trace "${CMAKE_CURRENT_BINARY_DIR}/café-東京.trace")
+        configure_file (../traces/fixup-use-recreated.trace "${unicode_trace}" COPYONLY)
+        add_test (NAME cli_unicode_path
+            COMMAND ${APITRACE_EXECUTABLE} dump --color=never "${unicode_trace}")
+        set_tests_properties (cli_unicode_path PROPERTIES
+            PASS_REGULAR_EXPRESSION "IFoo::Draw")
+    endif ()
 endif ()
