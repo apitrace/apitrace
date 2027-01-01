@@ -66,6 +66,7 @@ these.  See also `docs/INSTALL.markdown` and `ci/README.md`.
 * `frametrim/`: `gltrim`, which trims OpenGL traces to a few frames.
 * `gui/`: `qapitrace`.
 * `tests/`: application and command line tests, see `tests/README.markdown`.
+* `tools/`: tools for development, which aren't installed.
 * `thirdparty/`: submodules and bundled sources.
 
 To change generated code, change the spec or the generator, never the output
@@ -87,6 +88,9 @@ workflows.  Both only look for bugs, not style.
 `--since REV` to skip findings in old code, as most aren't bugs.
 
 The `codeql` workflow only runs manually (`gh workflow run codeql.yml`), and takes hours.
+
+Run 3rd-party Linux applications, e.g., to reproduce an issue, and replay their traces,
+with `tools/linux-sandbox.py`, which only gives them access to the current directory.
 
 ## Updating dependencies
 
