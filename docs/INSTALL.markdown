@@ -1,6 +1,21 @@
 [![Build Status](https://github.com/apitrace/apitrace/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/apitrace/apitrace/actions/workflows/build.yml)
 
 
+# Source code #
+
+Get the source code, including the third-party code it needs, from either:
+
+* the `apitrace-*-src.tar.xz` file of a
+  [release](https://github.com/apitrace/apitrace/releases), but not the _Source
+  code_ ones that GitHub adds, as they lack the Git submodules;
+
+* Git, with the submodules:
+
+      git clone https://github.com/apitrace/apitrace.git
+      cd apitrace
+      git submodule update --init --depth 1 --recursive
+
+
 # Requirements #
 
 Requirements common for all platforms:

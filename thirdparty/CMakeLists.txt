@@ -37,7 +37,7 @@ foreach (path IN ITEMS
     endif ()
 endforeach ()
 if (SUBMODULES_MISSING)
-    message (FATAL_ERROR "Update Git submodules by running\ngit submodule update --init --depth 1 --recursive")
+    message (FATAL_ERROR "Update Git submodules by running\ngit submodule update --init --depth 1 --recursive\nor, if this is not a Git clone, use the apitrace-*-src.tar.xz from https://github.com/apitrace/apitrace/releases, which includes them")
 endif ()
 
 if (ENABLE_STATIC_SNAPPY OR NOT Snappy_FOUND)
