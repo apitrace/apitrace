@@ -29,6 +29,7 @@
 
 
 #include <assert.h>
+#include <locale.h>
 #include <string.h>
 
 #include <sstream>

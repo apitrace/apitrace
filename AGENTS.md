@@ -60,7 +60,7 @@ these.  See also `docs/INSTALL.markdown` and `ci/README.md`.
 * `retrace/`: generates the replayers, plus the state dumping code.
 * `helpers/`: sizes of arrays and blobs, used by tracers and replayers.
 * `lib/`: common code: `trace` (trace file reading, writing and model), `os`,
-  `image`, `guids`, `highlight`, `ubjson`.
+  `image`, `guids`, `highlight`, `json`, `ubjson`.
 * `cli/`: the `apitrace` command; `scripts/`: Python scripts it runs.
 * `inject/`: DLL injection on Windows.
 * `frametrim/`: `gltrim`, which trims OpenGL traces to a few frames.

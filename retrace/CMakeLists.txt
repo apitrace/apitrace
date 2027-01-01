@@ -33,7 +33,6 @@ if (WIN32)
 endif ()
 
 add_library (retrace_common STATIC
-    json.cpp
     process_name.hpp
     process_name.cpp
     retrace.cpp
@@ -55,6 +54,7 @@ target_include_directories (retrace_common PUBLIC
 )
 target_link_libraries (retrace_common PUBLIC
     image
+    json
     common
     getopt
 )
