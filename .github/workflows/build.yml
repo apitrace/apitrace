@@ -212,7 +212,7 @@ jobs:
     - uses: actions/cache@v6
       with:
         path: downloads
-        key: mingw-downloads-${{ hashFiles('ci/build-mingw.sh') }}
+        key: mingw-downloads-${{ hashFiles('ci/build-mingw.sh', 'ci/mesa.txt') }}
         restore-keys: mingw-downloads-
     - run: ci/build-mingw.sh ${{ matrix.target }}
       env:
@@ -242,7 +242,7 @@ jobs:
     - uses: actions/cache@v6
       with:
         path: downloads
-        key: mingw-clang-sanitize-downloads-${{ hashFiles('ci/build-mingw.sh', 'ci/dependencies-clang.sh') }}
+        key: mingw-clang-sanitize-downloads-${{ hashFiles('ci/build-mingw.sh', 'ci/mesa.txt', 'ci/dependencies-clang.sh') }}
         restore-keys: mingw-clang-sanitize-downloads-
     - run: ci/build-mingw.sh x86_64-w64-mingw32-clang
       env:
@@ -269,7 +269,7 @@ jobs:
       uses: actions/cache@v6
       with:
         path: downloads
-        key: mingw-clang-arm64-downloads-${{ hashFiles('ci/build-mingw.sh', 'ci/dependencies-clang.sh') }}
+        key: mingw-clang-arm64-downloads-${{ hashFiles('ci/build-mingw.sh', 'ci/mesa.txt', 'ci/dependencies-clang.sh') }}
         restore-keys: mingw-clang-arm64-downloads-
     - run: ci/build-mingw.sh aarch64-w64-mingw32-clang
     - name: Upload test logs

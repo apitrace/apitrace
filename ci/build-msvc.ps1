@@ -133,10 +133,16 @@ if ($arch -eq 'x86') {
 # https://docs.mesa3d.org/drivers/llvmpipe.html#windows
 $traceLibGl = $Env:TRACE_LIBGL
 if (($arch -eq 'x86' -or $target -eq 'win64') -and !$traceLibGl) {
-    # The release tag is the Mesa version, plus -N for rebuilds
-    $mesaRelease = '26.3.1-1'
-    $mesaVersion = '26.3.1'
     $mesaArch = if ($arch -eq 'arm') { 'arm64' } elseif ($target -eq 'win64') { 'x64' } else { 'x86' }
+    $mesaDigests = @{}
+    foreach ($line in Get-Content ci\mesa.txt) {
+        $release, $build, $digest = $line.Split(' ')
+        if ($build -eq $mesaArch -or $build -eq "$mesaArch-pdb") {
+            $mesaRelease = $release
+            $mesaDigests[$build] = $digest
+        }
+    }
+    $mesaVersion = $mesaRelease -replace '-.*'
     # A directory of its own, so archives of other origins with the same names
     # (e.g. formerly from mmozeiko/build-mesa) aren't picked up.
     $mesaDownloadsDir = "downloads\apitrace-build-mesa-$mesaRelease"
@@ -145,20 +151,12 @@ if (($arch -eq 'x86' -or $target -eq 'win64') -and !$traceLibGl) {
     # symbolized backtraces of crashes in the tests (on x86, without it the
     # stack walk can't even get through Mesa's frames), as replay_crash checks.
     $mesaFiles = @(
-        ,@("mesa-llvmpipe-$mesaArch-$mesaVersion.7z", 'opengl32.dll')
-        ,@("mesa-llvmpipe-$mesaArch-$mesaVersion-pdb.7z", 'opengl32.pdb')
+        ,@("mesa-llvmpipe-$mesaArch-$mesaVersion.7z", 'opengl32.dll', $mesaDigests[$mesaArch])
+        ,@("mesa-llvmpipe-$mesaArch-$mesaVersion-pdb.7z", 'opengl32.pdb', $mesaDigests["$mesaArch-pdb"])
     )
-    $mesaDigests = @{
-        "mesa-llvmpipe-arm64-$mesaVersion.7z" = '103a59b009cd2ec808cacadbeff6a0facde5235ec0f5162abe9ffb1a9bfb6539'
-        "mesa-llvmpipe-arm64-$mesaVersion-pdb.7z" = 'dc66ccd4831036509c91917a027bbfd3afeaafce35ddf97295f8e20a1b4f2ded'
-        "mesa-llvmpipe-x64-$mesaVersion.7z" = '75380fb55a34102b2bd43dfe860ff87caff17a965c3d19de58354c43982ba290'
-        "mesa-llvmpipe-x64-$mesaVersion-pdb.7z" = '91d11e9271b1826d5edb55c9f304fa962a5fb8dd993d7469724fa3bc4869920a'
-        "mesa-llvmpipe-x86-$mesaVersion.7z" = '1516ed42693d0638eb9336fd178966dd6512d9a2cb964d8150e4fcc348afecf4'
-        "mesa-llvmpipe-x86-$mesaVersion-pdb.7z" = '5bd7be47b2d10e28958e03a48faa66ea52fb9c321276a1d5f9120d179dc9d47b'
-    }
 
     foreach ($mesaFile in $mesaFiles) {
-        $mesaArchive, $mesaMember = $mesaFile
+        $mesaArchive, $mesaMember, $expectedDigest = $mesaFile
         if (Test-Path "$mesaDir\$mesaMember" -PathType Leaf) {
             continue
         }
@@ -172,9 +170,9 @@ if (($arch -eq 'x86' -or $target -eq 'win64') -and !$traceLibGl) {
         }
 
         $mesaDigest = (Get-FileHash $mesaArchivePath -Algorithm SHA256).Hash.ToLower()
-        if ($mesaDigest -ne $mesaDigests[$mesaArchive]) {
+        if ($mesaDigest -ne $expectedDigest) {
             Remove-Item $mesaArchivePath
-            throw "SHA-256 mismatch for ${mesaArchive}: expected $($mesaDigests[$mesaArchive]), got $mesaDigest"
+            throw "SHA-256 mismatch for ${mesaArchive}: expected $expectedDigest, got $mesaDigest"
         }
 
         Write-Host "Extracting $mesaArchive to $mesaDir ..."

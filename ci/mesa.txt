@@ -1,0 +1,11 @@
+# Mesa llvmpipe builds for Windows that ci/build-mingw.sh and ci/build-msvc.ps1
+# download from https://github.com/apitrace/build-mesa/releases, and their
+# SHA-256.  The release is the Mesa version, plus -N for rebuilds.
+#
+# Updated by Renovate, whose renovate.json matches the format of these lines.
+26.3.1-1 arm64 103a59b009cd2ec808cacadbeff6a0facde5235ec0f5162abe9ffb1a9bfb6539
+26.3.1-1 arm64-pdb dc66ccd4831036509c91917a027bbfd3afeaafce35ddf97295f8e20a1b4f2ded
+26.3.1-1 x64 75380fb55a34102b2bd43dfe860ff87caff17a965c3d19de58354c43982ba290
+26.3.1-1 x64-pdb 91d11e9271b1826d5edb55c9f304fa962a5fb8dd993d7469724fa3bc4869920a
+26.3.1-1 x86 1516ed42693d0638eb9336fd178966dd6512d9a2cb964d8150e4fcc348afecf4
+26.3.1-1 x86-pdb 5bd7be47b2d10e28958e03a48faa66ea52fb9c321276a1d5f9120d179dc9d47b

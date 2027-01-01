@@ -170,6 +170,7 @@ install_d3dcompiler () {
 # memory.  WINE's Direct3D 10 and 11 need its own DXGI, hence the separate
 # prefix.  DXVK 3 needs a newer Vulkan driver than Ubuntu 24.04's lavapipe.
 install_vkd3d_proton () {
+    # Updated by Renovate, whose renovate.json matches these two lines
     local vkd3dVersion=3.2
     local vkd3dDigest=48c7bec7ce0846d045d97998a66a9d1a34bc7643ef6dae75a3cb81e810d08d9b
     local vkd3dArchive=$DOWNLOADS/vkd3d-proton-$vkd3dVersion.tar.zst
@@ -278,14 +279,15 @@ wine_init () {
 #
 # Set TRACE_LIBGL to override (a Windows or Unix path to an opengl32.dll).
 mesa_llvmpipe() {
-    # The release tag is the Mesa version, plus -N for rebuilds
-    local mesaRelease=26.3.1-1 mesaVersion=26.3.1 mesaArch mesaDigest
+    local mesaRelease mesaVersion mesaArch mesaDigest
     case $1 in
-    mingw64|x86_64-w64-mingw32-clang) mesaArch=x64 mesaDigest=75380fb55a34102b2bd43dfe860ff87caff17a965c3d19de58354c43982ba290;;
-    mingw32|i686-w64-mingw32-clang) mesaArch=x86 mesaDigest=1516ed42693d0638eb9336fd178966dd6512d9a2cb964d8150e4fcc348afecf4;;
-    aarch64-w64-mingw32-clang) mesaArch=arm64 mesaDigest=103a59b009cd2ec808cacadbeff6a0facde5235ec0f5162abe9ffb1a9bfb6539;;
+    mingw64|x86_64-w64-mingw32-clang) mesaArch=x64;;
+    mingw32|i686-w64-mingw32-clang) mesaArch=x86;;
+    aarch64-w64-mingw32-clang) mesaArch=arm64;;
     *) return 0;;
     esac
+    read -r mesaRelease mesaDigest < <(awk -v arch=$mesaArch '$2 == arch { print $1, $3 }' ci/mesa.txt)
+    mesaVersion=${mesaRelease%-*}
     local mesaArchive=mesa-llvmpipe-$mesaArch-$mesaVersion.7z
     local mesaDir=$DOWNLOADS/apitrace-build-mesa-$mesaRelease/$mesaArch
     if [ ! -f $mesaDir/opengl32.dll ]
