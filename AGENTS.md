@@ -90,15 +90,37 @@ The `codeql` workflow only runs manually (`gh workflow run codeql.yml`), and tak
 
 ## Updating dependencies
 
-`ci/check-updates.py` reports the pinned dependencies that have updates, and the
-"Dependency updates" GitHub issue has its monthly report.  To update them, make
-one commit for each, on a branch, and let CI test it:
+These run periodically.  Those with a workflow can also be started with
+`gh workflow run <name>`:
 
-* Submodules: check out the release's tag, and update `thirdparty/<name>.cmake`
-  for any source files added or removed.
-* Downloads in `ci/`: update the version and the checksums.
+* Renovate (`renovate.yml` and `renovate.json`) opens PRs for new releases of the
+  submodules that have a `branch` in `.gitmodules`, and of llvm-mingw, Mesa and
+  vkd3d-proton, with their checksums.
+* Dependabot (`.github/dependabot.yml`) opens PRs for the GitHub actions, and for
+  the submodules of projects that make no releases.
+* `ci/check-updates.py` (`check-updates.yml`) reports the rest, and security
+  advisories, in the "Dependency updates" GitHub issue.  Make one commit for
+  each, on a branch, and let CI test it.
+
+When updating:
+
+* Update `thirdparty/<name>.cmake` for any source files added or removed.
+  Renovate doesn't, but leaves alone its branches that have others' commits.
 * Test the compression libraries (brotli, snappy, zlib and zstd) by reading
   traces compressed with the previous versions.
+* Closing a Renovate PR without merging skips that version.
+* DXVK, in `ci/build-mingw.sh`, stays at version 2.
+
+`renovate.json` has regular expressions that match the versions and checksums in
+`ci/`, so change both together.  To try changes to it, push a branch where:
+
+* something is pinned to an older version;
+* `renovate.yml` also runs on pushes to that branch;
+* its Renovate step sets `RENOVATE_BASE_BRANCH_PATTERNS` to `["<branch>"]`, and
+  `RENOVATE_USE_BASE_BRANCH_CONFIG` to `merge`, as otherwise Renovate reads the
+  configuration from `main`, and opens the PRs against it.
+
+With `RENOVATE_DRY_RUN=full` it only logs what it would do, without opening PRs.
 
 ## Conventions
 
