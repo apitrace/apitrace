@@ -8,6 +8,8 @@ on:
   schedule:
   - cron: '0 5 1 * *'
   workflow_dispatch:
+  push:
+    branches: [renovate-trial]
 
 # Renovate uses its own token
 permissions: {}
@@ -46,7 +48,10 @@ jobs:
         RENOVATE_TOKEN: ${{ secrets.RENOVATE_TOKEN }}
         RENOVATE_REPOSITORIES: apitrace/apitrace
         RENOVATE_ONBOARDING: 'false'
+        RENOVATE_REQUIRE_CONFIG: optional
+        RENOVATE_BASE_BRANCH_PATTERNS: '["renovate-trial"]'
         RENOVATE_GIT_AUTHOR: 'Renovate Bot <renovate@localhost>'
       run: |
         export RENOVATE_BASE_DIR="$GITHUB_WORKSPACE/renovate"
+        export RENOVATE_CONFIG="$(cat "$RENOVATE_BASE_DIR/repos/github/apitrace/apitrace/renovate.json")"
         renovate
