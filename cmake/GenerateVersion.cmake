@@ -1,5 +1,12 @@
+# git archive replaces this file's placeholder with the version, see
+# .gitattributes.  Takes precedence over everything else, which would describe
+# the repository or the workflow that is building the archive, not apitrace.
+file (STRINGS "${CMAKE_CURRENT_LIST_DIR}/ArchiveVersion.txt" ARCHIVE_VERSION LIMIT_COUNT 1)
+
 # https://docs.github.com/en/actions/reference/environment-variables#default-environment-variables
-if ("$ENV{GITHUB_ACTIONS}" STREQUAL "true")
+if (ARCHIVE_VERSION AND NOT ARCHIVE_VERSION MATCHES "[$%]")
+    set (APITRACE_VERSION "${ARCHIVE_VERSION}")
+elseif ("$ENV{GITHUB_ACTIONS}" STREQUAL "true")
     if ("$ENV{GITHUB_REF}" MATCHES [[^refs/tags/([^/]*)$]])
         set (APITRACE_VERSION "${CMAKE_MATCH_1}")
     else ()

@@ -1,0 +1,2 @@
+# Have git archive record the version
+cmake/ArchiveVersion.txt export-subst
