@@ -11,6 +11,7 @@ set (api d3d9)
 set (targets
     freelibrary
     fvf
+    getprocaddress
     map_cubemap
     map_nested
     map_readonly

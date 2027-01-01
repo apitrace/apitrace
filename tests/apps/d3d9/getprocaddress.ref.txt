@@ -1,0 +1,3 @@
+//!getprocaddress
+Direct3DCreate9(SDKVersion = 32) = <pD3D>
+IDirect3D9::Release(this = <pD3D>) = 0

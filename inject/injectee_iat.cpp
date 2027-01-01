@@ -1164,7 +1164,11 @@ MyGetProcAddress(HMODULE hModule, LPCSTR lpProcName) {
     if (!NOOP) {
         char szModule[MAX_PATH];
         DWORD dwRet = GetModuleFileNameA(hModule, szModule, sizeof szModule);
-        assert(dwRet);
+        if (!dwRet) {
+            // Applications can pass invalid modules, so leave the real function
+            // to handle them
+            return GetProcAddress(hModule, lpProcName);
+        }
         const char *szBaseName = getBaseName(szModule);
 
         ModulesMap::const_iterator modIt;
