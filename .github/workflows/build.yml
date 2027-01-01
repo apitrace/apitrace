@@ -2,6 +2,13 @@ name: build
 
 on:
   push:
+    # Their PRs already run this
+    branches-ignore:
+    - 'dependabot/**'
+    - 'renovate/**'
+    # Otherwise, with only branches above, tags would be ignored
+    tags:
+    - '**'
   pull_request:
 
 # Cancel the previous run of this workflow for the same branch/PR when a new one
