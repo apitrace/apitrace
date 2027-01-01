@@ -1,0 +1,26 @@
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: ci
+    # A single PR for all
+    groups:
+      actions:
+        patterns: ["*"]
+  # Only the submodules of projects that make no releases, or none lately, as
+  # Dependabot updates them to the latest commit of a branch.  See renovate.json
+  # for the others.
+  - package-ecosystem: gitsubmodule
+    directory: /
+    allow:
+      - dependency-name: thirdparty/detours
+      - dependency-name: thirdparty/libbacktrace
+    # There may be a PR every time, no matter how small the changes
+    schedule:
+      interval: quarterly
+    commit-message:
+      prefix: thirdparty
