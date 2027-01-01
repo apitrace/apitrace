@@ -91,6 +91,7 @@ The `codeql` workflow only runs manually (`gh workflow run codeql.yml`), and tak
 
 Run 3rd-party Linux applications, e.g., to reproduce an issue, and replay their traces,
 with `tools/linux-sandbox.py`, which only gives them access to the current directory.
+Use `tools/wine-sandbox.py` for Windows ones, with WINE.
 
 ## Updating dependencies
 
