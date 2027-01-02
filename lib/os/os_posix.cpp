@@ -281,6 +281,30 @@ String::exists(void) const
     return true;
 }
 
+bool
+removeFile(const String &fileName)
+{
+    return unlink(fileName) == 0;
+}
+
+bool
+createNewFile(const String &fileName)
+{
+    int fd = open(fileName, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
+    if (fd < 0) {
+        return false;
+    }
+    close(fd);
+    return true;
+}
+
+bool
+isSpecialFile(const String &fileName)
+{
+    struct stat st;
+    return stat(fileName, &st) == 0 && !S_ISREG(st.st_mode) && !S_ISDIR(st.st_mode);
+}
+
 int execute(char * const * args)
 {
     pid_t pid = fork();

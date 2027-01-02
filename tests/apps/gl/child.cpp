@@ -73,12 +73,15 @@ int
 main(int argc, char **argv)
 {
     GLboolean child = GL_FALSE;
+    GLboolean both = GL_FALSE;
     int i;
 
     for (i = 1; i < argc; ++i) {
         const char *arg = argv[i];
         if (strcmp(arg, "-child") == 0) {
             child = GL_TRUE;
+        } else if (strcmp(arg, "-both") == 0) {
+            both = GL_TRUE;
         } else {
             fprintf(stderr, "error: unknown arg %s\n", arg);
             exit(1);
@@ -114,6 +117,14 @@ main(int argc, char **argv)
         args[0] = argv[0];
         args[1] = "-child";
         args[2] = NULL;
-        return execute((char * const *)args);
+        int ret = execute((char * const *)args);
+
+        if (both) {
+            /* Must go to another trace, and not overwrite the child's.  It's
+             * traced even without a context. */
+            glFinish();
+        }
+
+        return ret;
     }
 }

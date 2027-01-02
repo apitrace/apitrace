@@ -441,5 +441,17 @@ bool copyFile(const String &srcFileName, const String &dstFileName, bool overrid
 
 bool removeFile(const String &fileName);
 
+/**
+ * Create an empty file.  Fails if it already exists, so only one process can
+ * succeed.
+ */
+bool createNewFile(const String &fileName);
+
+/**
+ * Whether this is a device, pipe, etc., as opposed to a regular file, a
+ * directory, or something that doesn't exist.
+ */
+bool isSpecialFile(const String &fileName);
+
 } /* namespace os */
 

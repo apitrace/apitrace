@@ -145,6 +145,27 @@ removeFile(const String &srcFilename)
     return DeleteFileA(srcFilename);
 }
 
+bool
+createNewFile(const String &fileName)
+{
+    HANDLE hFile = CreateFileA(fileName, GENERIC_WRITE,
+                               FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                               NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (hFile == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+    CloseHandle(hFile);
+    return true;
+}
+
+bool
+isSpecialFile(const String &fileName)
+{
+    // Once absolute, the paths of devices and pipes have a \\.\ prefix, even
+    // NUL.  Don't open it to find out, as that would connect to a pipe.
+    return strncmp(getAbsolutePath(fileName), "\\\\.\\", 4) == 0;
+}
+
 /**
  * Determine whether an argument should be quoted.
  */

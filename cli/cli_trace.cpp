@@ -326,7 +326,19 @@ traceProgram(trace::API api,
 
         if (output) {
             /* The program might run from, or change to, another directory */
-            os::setEnvironment("TRACE_FILE", os::getAbsolutePath(output));
+            os::String path = os::getAbsolutePath(output);
+
+            /* Replace the trace of a previous run, but not those of other
+             * processes of this one.  With a timestamp it has another name. */
+            if (!os::isSpecialFile(path)) {
+                if (!timestamp && path.exists() && !os::removeFile(path)) {
+                    std::cerr << "error: failed to overwrite " << path.str() << "\n";
+                    goto exit;
+                }
+                os::setEnvironment("TRACE_NO_OVERWRITE", "1");
+            }
+
+            os::setEnvironment("TRACE_FILE", path);
         }
         if (timestamp) {
             os::setEnvironment("TRACE_TIMESTAMP", "1");
@@ -377,6 +389,7 @@ exit:
 
     if (output) {
         os::unsetEnvironment("TRACE_FILE");
+        os::unsetEnvironment("TRACE_NO_OVERWRITE");
     }
     
     return status;
@@ -408,6 +421,7 @@ usage(void)
         "                        default is `gl`\n"
         "    -o, --output=TRACE  specify output trace file;\n"
         "                        default is `PROGRAM.trace`\n"
+        "                        other processes of PROGRAM add a number to it\n"
         "    -t, --timestamp     append timestamp to output trace filename\n"
 #ifdef TRACE_VARIABLE
         "    -d,  --debug        run inside debugger (gdb)\n"

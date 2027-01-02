@@ -115,23 +115,38 @@ LocalWriter::~LocalWriter()
     os::log("apitrace: unloaded from %s\n", process.str());
 }
 
-void
-LocalWriter::open(void) {
-    os::String szFileName;
-
-    const char *lpFileName;
+/**
+ * Choose the name of the trace file.
+ *
+ * Unless it's fine to overwrite it, this also creates the file, with a number
+ * in its name if necessary, so that no other process chooses the same one.
+ */
+static os::String
+getTraceFileName(void)
+{
     char suffix[17] = "";
-    bool hasTimestamp;
-
-    hasTimestamp = boolOption(getenv("TRACE_TIMESTAMP"), false);
+    bool hasTimestamp = boolOption(getenv("TRACE_TIMESTAMP"), false);
     if (hasTimestamp) {
         std::time_t time = std::time({});
         strftime(suffix, sizeof(suffix), ".%Y%m%dT%H%M%S", std::localtime(&time));
     }
 
-    lpFileName = getenv("TRACE_FILE");
-    if (!lpFileName) {
-        static unsigned dwCounter = 0;
+    // Split the name into prefix and extension
+    os::String prefix;
+    os::String ext;
+    bool overwrite;
+    const char *lpFileName = getenv("TRACE_FILE");
+    if (lpFileName) {
+        overwrite = !boolOption(getenv("TRACE_NO_OVERWRITE"), false);
+
+        os::String baseName(lpFileName);
+        baseName.trimDirectory();
+        const char *dot = strrchr(baseName, '.');
+        ext = dot ? dot : "";
+        prefix = lpFileName;
+        prefix.truncate(prefix.length() - ext.length());
+    } else {
+        overwrite = false;
 
         os::String process = os::getProcessName();
 #ifdef _WIN32
@@ -139,7 +154,7 @@ LocalWriter::open(void) {
 #endif
         process.trimDirectory();
 
-        os::String prefix = os::getCurrentDir();
+        prefix = os::getCurrentDir();
 #ifdef _WIN32
         // Default to user's desktop, as current directory often points to
         // system directory or program files, which are not generally writable.
@@ -150,31 +165,26 @@ LocalWriter::open(void) {
         }
 #endif
         prefix.join(process);
-
-        for (;;) {
-            FILE *file;
-
-            if (dwCounter)
-                szFileName = os::String::format("%s.%s%u.trace", prefix.str(), suffix, dwCounter);
-            else
-                szFileName = os::String::format("%s%s.trace", prefix.str(), suffix);
-
-            lpFileName = szFileName;
-            file = fopen(lpFileName, "rb");
-            if (file == NULL)
-                break;
-
-            fclose(file);
-
-            ++dwCounter;
-        }
-    } else if (hasTimestamp) {
-        const char *ext = strrchr(lpFileName, '.');
-        int length = ext ? ext - lpFileName : strlen(lpFileName);
-
-        szFileName = os::String::format("%.*s%s%s", length, lpFileName, suffix, ext ? ext : "");
-        lpFileName = szFileName;
+        ext = ".trace";
     }
+
+    os::String szFileName = os::String::format("%s%s%s", prefix.str(), suffix, ext.str());
+    if (!overwrite) {
+        // If it fails for another reason, then so will opening it
+        unsigned counter = 0;
+        while (!os::createNewFile(szFileName) && szFileName.exists()) {
+            ++counter;
+            szFileName = os::String::format("%s%s.%u%s", prefix.str(), suffix, counter, ext.str());
+        }
+    }
+
+    return szFileName;
+}
+
+void
+LocalWriter::open(void) {
+    os::String szFileName = getTraceFileName();
+    const char *lpFileName = szFileName;
 
     os::log("apitrace: tracing to %s\n", lpFileName);
 
@@ -220,7 +230,9 @@ void LocalWriter::checkProcessId(void) {
         // trace, so we effectively leak the old file object.
         m_file = nullptr;
         // Don't want to open the same file again
-        os::unsetEnvironment("TRACE_FILE");
+        if (!boolOption(getenv("TRACE_NO_OVERWRITE"), false)) {
+            os::unsetEnvironment("TRACE_FILE");
+        }
         open();
     }
 }

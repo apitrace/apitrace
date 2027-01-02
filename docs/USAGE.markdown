@@ -119,7 +119,10 @@ Run the GLX application you want to trace as
 
 and it will generate a trace named `application.trace` in the current
 directory.  You can specify the written trace filename by setting the
-`TRACE_FILE` environment variable before running.
+`TRACE_FILE` environment variable before running, which overwrites it if it
+exists.  If the application has several processes, also set
+`TRACE_NO_OVERWRITE=1`, so that each writes a separate trace, such as
+`foo.trace` and `foo.1.trace`, as `apitrace trace -o` does.
 
 For EGL applications you will need to use `egltrace.so` instead of
 `glxtrace.so`.
@@ -192,7 +195,8 @@ application you want to trace.
 Then run the application as usual.
 
 You can specify the written trace filename by setting the `TRACE_FILE`
-environment variable before running.
+environment variable before running, and `TRACE_NO_OVERWRITE=1` if the
+application has several processes, as described for Linux above.
 
 For D3D10 and higher you really must use `apitrace trace -a dxgi ...`. This is
 because D3D10-11 API span many DLLs which depend on each other, and once a DLL
