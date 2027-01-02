@@ -84,6 +84,29 @@ getCurrentDir(void)
 }
 
 String
+getAbsolutePath(const String &path)
+{
+    DWORD size = GetFullPathNameA(path, 0, NULL, NULL);
+    if (!size) {
+        return path;
+    }
+
+    String result;
+    DWORD length = GetFullPathNameA(path, size, result.buf(size), NULL);
+    if (!length || length >= size) {
+        return path;
+    }
+    result.truncate();
+
+    // The current directory might not be representable in the ANSI code page
+    if (strchr(result, '?') && !strchr(path, '?')) {
+        return path;
+    }
+
+    return result;
+}
+
+String
 getConfigDir(void)
 {
     String path;

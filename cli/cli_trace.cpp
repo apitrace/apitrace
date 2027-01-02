@@ -325,7 +325,8 @@ traceProgram(trace::API api,
 #endif /* TRACE_VARIABLE */
 
         if (output) {
-            os::setEnvironment("TRACE_FILE", output);
+            /* The program might run from, or change to, another directory */
+            os::setEnvironment("TRACE_FILE", os::getAbsolutePath(output));
         }
         if (timestamp) {
             os::setEnvironment("TRACE_TIMESTAMP", "1");

@@ -426,6 +426,13 @@ String getProcessName();
 String getProcessCommandLine(void);
 String getCurrentDir();
 
+/**
+ * Make a path absolute, so that it still works from another directory.
+ *
+ * Symbolic links are also resolved, if it exists.
+ */
+String getAbsolutePath(const String &path);
+
 String getConfigDir();
 
 bool createDirectory(const String &path);

@@ -213,6 +213,28 @@ getCurrentDir(void)
 }
 
 String
+getAbsolutePath(const String &path)
+{
+    char *resolved = realpath(path, nullptr);
+    if (resolved) {
+        String result(resolved);
+        free(resolved);
+        return result;
+    }
+
+    if (path.str()[0] == OS_DIR_SEP) {
+        return path;
+    }
+
+    String result = getCurrentDir();
+    if (!result.length()) {
+        return path;
+    }
+    result.join(path);
+    return result;
+}
+
+String
 getConfigDir(void)
 {
     String path;
