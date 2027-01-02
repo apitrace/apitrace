@@ -238,9 +238,6 @@ traceProgram(trace::API api,
         if (mhook) {
             args.push_back("-m");
         }
-        if (timestamp) {
-            args.push_back("-t");
-        }
         for (int i = 1; i < verbose; ++i) {
             args.push_back("-v");
         }
