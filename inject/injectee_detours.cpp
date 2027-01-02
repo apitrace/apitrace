@@ -93,6 +93,7 @@ DetourRemoveHook(PVOID *ppPointer, PVOID pDetour)
 
 
 static int VERBOSITY = 0;
+static Settings g_settings;
 #define NOOP 0
 
 
@@ -193,7 +194,7 @@ MyCreateProcessCommon(BOOL bRet,
         char szDllPath[MAX_PATH];
         GetModuleFileNameA(g_hThisModule, szDllPath, sizeof szDllPath);
 
-        if (!injectDll(lpProcessInformation->hProcess, szDllPath)) {
+        if (!injectChild(lpProcessInformation, szDllPath, &g_settings)) {
             debugPrintf("inject: warning: failed to inject into child process %lu\n",
                         GetProcessId(lpProcessInformation->hProcess));
         }
@@ -475,8 +476,8 @@ patchModule(HMODULE hModule,
             g_pRealFunctions[lpOrigAddress] = lpRealAddress;
             LeaveCriticalSection(&g_Mutex);
             
-            if (pSharedMem) {
-                pSharedMem->bReplaced = TRUE;
+            if (g_settings.pRootSharedMem) {
+                g_settings.pRootSharedMem->bReplaced = TRUE;
             }
         }
     }
@@ -779,11 +780,11 @@ DllMain(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved)
          * - http://msdn.microsoft.com/en-us/library/ms682583
          */
 
-        static char szDllName[MAX_PATH];
-        if (!getSettings(szDllName, sizeof szDllName, &VERBOSITY)) {
+        if (!getSettings(&g_settings)) {
             return FALSE;
         }
-        szNewDllName = szDllName;
+        VERBOSITY = g_settings.nVerbosity;
+        szNewDllName = g_settings.szDllName;
 
         if (VERBOSITY > 0) {
             debugPrintf("inject: DLL_PROCESS_ATTACH\n");

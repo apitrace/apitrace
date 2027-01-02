@@ -41,7 +41,6 @@
 #include <string.h>
 
 #include <windows.h>
-#include <sddl.h>
 
 
 static void
@@ -132,112 +131,178 @@ getModuleName(char *szModuleName, size_t n, const char *szFilename) {
 }
 
 
+/*
+ * Settings for a process, passed to the injectee through shared memory.
+ *
+ * Each process has its own, named after its ID, so that several can be traced
+ * at the same time.  This works for both new and running processes, and doesn't
+ * depend on the environment, which applications can replace when they create
+ * child processes.
+ */
 struct SharedMem
 {
+    // Process that the injector created or attached to, i.e., the process
+    // itself, or an ancestor of it.
+    DWORD dwRootProcessId;
+
+    // Whether any function was replaced, in the root process or its
+    // descendants.  Only used in the shared memory of the root process.
     BOOL bReplaced;
-    char cVerbosity;
-    char szDllName[4096 - sizeof(BOOL)];
+
+    int nVerbosity;
+
+    char szDllName[4096 - 2 * sizeof(DWORD) - sizeof(int)];
 };
 
 
-static SharedMem *pSharedMem = NULL;
-static HANDLE hFileMapping = NULL;
-
-
-static SharedMem *
-OpenSharedMemory(SECURITY_DESCRIPTOR *lpSecurityDescriptor)
+static inline void
+getSharedMemName(char *szName, size_t n, DWORD dwProcessId)
 {
-    if (pSharedMem) {
-        return pSharedMem;
-    }
+    _snprintf(szName, n, "apitrace-inject-%lu", dwProcessId);
+    szName[n - 1] = '\0';
+}
 
+
+/*
+ * Create the shared memory for a process, before injecting into it.
+ *
+ * It lasts while there are handles to it, or views of it.
+ */
+static SharedMem *
+createSharedMem(DWORD dwProcessId, DWORD dwRootProcessId, const char *szDllName, int nVerbosity, HANDLE *phFileMapping)
+{
+    // Use a NULL DACL to enable the shared memory being accessed by any process
+    // we attach to, or that is created with different privileges.
+    SECURITY_DESCRIPTOR sd;
     SECURITY_ATTRIBUTES sa;
     ZeroMemory(&sa, sizeof sa);
     sa.nLength = sizeof sa;
-    sa.bInheritHandle = TRUE;
-    sa.lpSecurityDescriptor = lpSecurityDescriptor;
+    if (InitializeSecurityDescriptor(&sd, SECURITY_DESCRIPTOR_REVISION) &&
+        SetSecurityDescriptorDacl(&sd, TRUE, NULL, FALSE)) {
+        sa.lpSecurityDescriptor = &sd;
+    }
 
-    hFileMapping = CreateFileMapping(
+    char szName[64];
+    getSharedMemName(szName, sizeof szName, dwProcessId);
+
+    HANDLE hFileMapping = CreateFileMappingA(
         INVALID_HANDLE_VALUE,   // system paging file
         &sa,                    // lpAttributes
         PAGE_READWRITE,         // read/write access
         0,                      // dwMaximumSizeHigh
         sizeof(SharedMem),      // dwMaximumSizeLow
-        TEXT("injectfilemap")); // name of map object
-
-    if (hFileMapping == NULL) {
+        szName);                // name of map object
+    if (!hFileMapping) {
         logLastError("failed to create file mapping");
         return NULL;
     }
 
-    BOOL bAlreadyExists = (GetLastError() == ERROR_ALREADY_EXISTS);
-
-    pSharedMem = (SharedMem *)MapViewOfFile(
-        hFileMapping,
-        FILE_MAP_WRITE, // read/write access
-        0,              // dwFileOffsetHigh
-        0,              // dwFileOffsetLow
-        0);             // dwNumberOfBytesToMap (entire file)
-    if (pSharedMem == NULL) {
+    SharedMem *pSharedMem = (SharedMem *)MapViewOfFile(hFileMapping, FILE_MAP_WRITE, 0, 0, sizeof *pSharedMem);
+    if (!pSharedMem) {
         logLastError("failed to map view");
+        CloseHandle(hFileMapping);
         return NULL;
     }
 
-    if (!bAlreadyExists) {
-        memset(pSharedMem, 0, sizeof *pSharedMem);
+    // It might already exist, if the process ID was reused, or if it was
+    // injected into before.
+    pSharedMem->dwRootProcessId = dwRootProcessId;
+    pSharedMem->bReplaced = FALSE;
+    pSharedMem->nVerbosity = nVerbosity;
+    lstrcpynA(pSharedMem->szDllName, szDllName, sizeof pSharedMem->szDllName);
+
+    *phFileMapping = hFileMapping;
+    return pSharedMem;
+}
+
+
+static inline void
+closeSharedMem(SharedMem *pSharedMem, HANDLE hFileMapping)
+{
+    UnmapViewOfFile(pSharedMem);
+    CloseHandle(hFileMapping);
+}
+
+
+/*
+ * Open the shared memory of a process, from inside the target process.
+ */
+static inline SharedMem *
+openSharedMem(DWORD dwProcessId, DWORD dwDesiredAccess)
+{
+    char szName[64];
+    getSharedMemName(szName, sizeof szName, dwProcessId);
+
+    HANDLE hFileMapping = OpenFileMappingA(dwDesiredAccess, FALSE, szName);
+    if (!hFileMapping) {
+        return NULL;
     }
+
+    SharedMem *pSharedMem = (SharedMem *)MapViewOfFile(hFileMapping, dwDesiredAccess, 0, 0, sizeof *pSharedMem);
+
+    // The view keeps it alive
+    CloseHandle(hFileMapping);
 
     return pSharedMem;
 }
 
 
-static inline VOID
-CloseSharedMem(void) {
-    if (!pSharedMem) {
-        return;
-    }
+/*
+ * Settings of the injectee, which are passed on to child processes.
+ */
+struct Settings
+{
+    char szDllName[MAX_PATH];
+    int nVerbosity;
+    DWORD dwRootProcessId;
 
-    UnmapViewOfFile(pSharedMem);
-    pSharedMem = NULL;
-
-    CloseHandle(hFileMapping);
-    hFileMapping = NULL;
-}
+    // Shared memory of the root process.  NULL if inaccessible, e.g., when the
+    // injector has already finished.
+    SharedMem *pRootSharedMem;
+};
 
 
 /*
- * Get the wrapper DLL's path and the verbosity, from inside the target process.
+ * Get the settings, from inside the target process.
  *
- * The preloader passes them through the INJECT_DLL and INJECT_VERBOSITY
- * environment variables, whereas the injector passes them through shared
- * memory, as it can also attach to running processes.
+ * The injector passes them through shared memory, whereas the preloader passes
+ * the wrapper DLL's path and the verbosity through the INJECT_DLL and
+ * INJECT_VERBOSITY environment variables.
  */
 static inline BOOL
-getSettings(char *szDllName, DWORD nSize, int *pVerbosity)
+getSettings(Settings *pSettings)
 {
-    // Not getenv(), as the C runtime might have copied the environment before
-    DWORD dwRet = GetEnvironmentVariableA("INJECT_DLL", szDllName, nSize);
-    if (dwRet >= nSize) {
-        debugPrintf("inject: error: INJECT_DLL too long\n");
-        return FALSE;
-    }
-    if (dwRet) {
-        char szVerbosity[16];
-        dwRet = GetEnvironmentVariableA("INJECT_VERBOSITY", szVerbosity, sizeof szVerbosity);
-        if (dwRet && dwRet < sizeof szVerbosity) {
-            *pVerbosity = atoi(szVerbosity);
+    SharedMem *pSharedMem = openSharedMem(GetCurrentProcessId(), FILE_MAP_READ);
+    if (pSharedMem) {
+        BOOL bRet = lstrlenA(pSharedMem->szDllName) < (int)sizeof pSettings->szDllName;
+        if (bRet) {
+            lstrcpynA(pSettings->szDllName, pSharedMem->szDllName, sizeof pSettings->szDllName);
+            pSettings->nVerbosity = pSharedMem->nVerbosity;
+            pSettings->dwRootProcessId = pSharedMem->dwRootProcessId;
+            pSettings->pRootSharedMem = openSharedMem(pSettings->dwRootProcessId, FILE_MAP_WRITE);
+        } else {
+            debugPrintf("inject: error: DLL path too long\n");
         }
-        return TRUE;
+        UnmapViewOfFile(pSharedMem);
+        return bRet;
     }
 
-    if (!OpenSharedMemory(NULL)) {
+    // Not getenv(), as the C runtime might have copied the environment before
+    DWORD dwRet = GetEnvironmentVariableA("INJECT_DLL", pSettings->szDllName, sizeof pSettings->szDllName);
+    if (!dwRet) {
         debugPrintf("inject: error: failed to open shared memory\n");
         return FALSE;
     }
+    if (dwRet >= sizeof pSettings->szDllName) {
+        debugPrintf("inject: error: INJECT_DLL too long\n");
+        return FALSE;
+    }
 
-    *pVerbosity = pSharedMem->cVerbosity;
-
-    lstrcpynA(szDllName, pSharedMem->szDllName, nSize);
+    char szVerbosity[16];
+    dwRet = GetEnvironmentVariableA("INJECT_VERBOSITY", szVerbosity, sizeof szVerbosity);
+    pSettings->nVerbosity = dwRet && dwRet < sizeof szVerbosity ? atoi(szVerbosity) : 0;
+    pSettings->dwRootProcessId = GetCurrentProcessId();
+    pSettings->pRootSharedMem = NULL;
     return TRUE;
 }
 
@@ -321,5 +386,30 @@ injectDll(HANDLE hProcess, const char *szDllPath)
 no_thread:
     VirtualFreeEx(hProcess, lpMemory, 0, MEM_RELEASE);
 no_memory:
+    return bRet;
+}
+
+
+/*
+ * Inject the injectee into a child process, from inside the parent process.
+ */
+static inline BOOL
+injectChild(const PROCESS_INFORMATION *pProcessInformation, const char *szDllPath, const Settings *pSettings)
+{
+    HANDLE hFileMapping;
+    SharedMem *pSharedMem = createSharedMem(pProcessInformation->dwProcessId,
+                                            pSettings->dwRootProcessId,
+                                            pSettings->szDllName,
+                                            pSettings->nVerbosity,
+                                            &hFileMapping);
+    if (!pSharedMem) {
+        return FALSE;
+    }
+
+    // The injectee has read the settings by the time this returns
+    BOOL bRet = injectDll(pProcessInformation->hProcess, szDllPath);
+
+    closeSharedMem(pSharedMem, hFileMapping);
+
     return bRet;
 }

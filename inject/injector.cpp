@@ -477,7 +477,7 @@ main(int argc, char *argv[])
     BOOL bAttach = FALSE;
     DWORD dwProcessId = 0;
     DWORD dwThreadId = 0;
-    char cVerbosity = 0;
+    int nVerbosity = 0;
 
     const char *szDllName = "injectee_iat.dll";
     const char *szDll = nullptr;
@@ -510,7 +510,7 @@ main(int argc, char *argv[])
                 bAttach = TRUE;
                 break;
             case 'v':
-                ++cVerbosity;
+                ++nVerbosity;
                 break;
             default:
                 debugPrintf("inject: invalid option '%c'\n", optopt);
@@ -545,47 +545,6 @@ main(int argc, char *argv[])
         help();
         return 1;
     }
-
-    // Pass the settings through shared memory, and not through the environment
-    // like the preloader does, which would take precedence if inherited.
-    SetEnvironmentVariableA("INJECT_DLL", NULL);
-
-    HANDLE hSemaphore = CreateSemaphore(NULL, 1, 1, "inject_semaphore");
-    if (hSemaphore == NULL) {
-        debugPrintf("error: failed to create semaphore\n");
-        return 1;
-    }
-
-    DWORD dwWait = WaitForSingleObject(hSemaphore, 0);
-    if (dwWait == WAIT_TIMEOUT) {
-        debugPrintf("info: waiting for another inject instance to finish\n");
-        dwWait = WaitForSingleObject(hSemaphore, INFINITE);
-    }
-    if (dwWait != WAIT_OBJECT_0) {
-        debugPrintf("error: failed to enter semaphore gate\n");
-        return 1;
-    }
-
-    // Create a NULL DACL to enable the shared memory being accessed by any
-    // process we attach to.
-    SECURITY_DESCRIPTOR sd;
-    SECURITY_DESCRIPTOR *lpSD = NULL;
-    if (InitializeSecurityDescriptor(&sd, SECURITY_DESCRIPTOR_REVISION) &&
-        SetSecurityDescriptorDacl(&sd, TRUE, NULL, FALSE))
-    {
-        lpSD = &sd;
-    }
-
-    SharedMem *pSharedMem = OpenSharedMemory(lpSD);
-    if (!pSharedMem) {
-        debugPrintf("error: failed to open shared memory\n");
-        return 1;
-    }
-
-    pSharedMem->cVerbosity = cVerbosity;
-
-    strncpy(pSharedMem->szDllName, szDll, _countof(pSharedMem->szDllName) - 1);
-    pSharedMem->szDllName[_countof(pSharedMem->szDllName) - 1] = '\0';
 
     BOOL bAttachDwm = FALSE;
     PROCESS_INFORMATION processInfo;
@@ -720,14 +679,18 @@ main(int argc, char *argv[])
         }
     }
 
-#if 1
-    if (!injectDll(hProcess, szDllPath)) {
+    // Pass the settings through shared memory.  Keep it until the end, as the
+    // process and its descendants also use it to tell whether they used the DLL.
+    dwProcessId = GetProcessId(hProcess);
+    HANDLE hFileMapping;
+    SharedMem *pSharedMem = createSharedMem(dwProcessId, dwProcessId, szDll, nVerbosity, &hFileMapping);
+
+    if (!pSharedMem || !injectDll(hProcess, szDllPath)) {
         if (!bAttach) {
             TerminateProcess(hProcess, 1);
         }
         return 1;
     }
-#endif
 
     DWORD exitCode;
 
@@ -761,7 +724,7 @@ main(int argc, char *argv[])
         // Wait for it to finish
         WaitForSingleObject(hProcess, INFINITE);
 
-        if (pSharedMem && !pSharedMem->bReplaced) {
+        if (!pSharedMem->bReplaced) {
             debugPrintf("warning: %s was never used: application probably does not use this API\n", szDll);
         }
 
@@ -773,10 +736,7 @@ main(int argc, char *argv[])
 
     CloseHandle(hProcess);
 
-    if (hSemaphore) {
-        ReleaseSemaphore(hSemaphore, 1, NULL);
-        CloseHandle(hSemaphore);
-    }
+    closeSharedMem(pSharedMem, hFileMapping);
 
     return (int)exitCode;
 }

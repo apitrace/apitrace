@@ -59,6 +59,7 @@
 
 
 static int VERBOSITY = 0;
+static Settings g_settings;
 #define NOOP 0
 
 
@@ -124,7 +125,7 @@ MyCreateProcessCommon(BOOL bRet,
         char szDllPath[MAX_PATH];
         GetModuleFileNameA(g_hThisModule, szDllPath, sizeof szDllPath);
 
-        if (!injectDll(lpProcessInformation->hProcess, szDllPath)) {
+        if (!injectChild(lpProcessInformation, szDllPath, &g_settings)) {
             debugPrintf("inject: warning: failed to inject into child process %lu\n",
                         GetProcessId(lpProcessInformation->hProcess));
         }
@@ -822,8 +823,8 @@ patchDescriptor(HMODULE hModule,
 
             BOOL bPatched;
             bPatched = patchFunction(hModule, szModule, szMatchModule, pImportDescriptor, szFunctionName, lpOldAddress, lpNewAddress);
-            if (action == ACTION_HOOK && bPatched && !module.bInternal && pSharedMem) {
-                pSharedMem->bReplaced = TRUE;
+            if (action == ACTION_HOOK && bPatched && !module.bInternal && g_settings.pRootSharedMem) {
+                g_settings.pRootSharedMem->bReplaced = TRUE;
             }
         }
     }
@@ -1211,8 +1212,8 @@ MyGetProcAddress(HMODULE hModule, LPCSTR lpProcName) {
                 if (VERBOSITY > 0) {
                     debugPrintf("inject: replacing %s!%s\n", szBaseName, lpProcName);
                 }
-                if (!module.bInternal && pSharedMem) {
-                    pSharedMem->bReplaced = TRUE;
+                if (!module.bInternal && g_settings.pRootSharedMem) {
+                    g_settings.pRootSharedMem->bReplaced = TRUE;
                 }
                 return (FARPROC)pProcAddress;
             } else {
@@ -1376,11 +1377,11 @@ DllMain(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved)
          * - http://msdn.microsoft.com/en-us/library/ms682583
          */
 
-        static char szDllName[MAX_PATH];
-        if (!getSettings(szDllName, sizeof szDllName, &VERBOSITY)) {
+        if (!getSettings(&g_settings)) {
             return FALSE;
         }
-        szNewDllName = szDllName;
+        VERBOSITY = g_settings.nVerbosity;
+        szNewDllName = g_settings.szDllName;
 
         if (VERBOSITY > 0) {
             debugPrintf("inject: DLL_PROCESS_ATTACH\n");
